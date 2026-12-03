@@ -1,0 +1,64 @@
+name: full-stack e2e
+
+# Run by hand: Actions → "full-stack e2e" → Run workflow.
+# This app in a real browser against the real Plate Vista API (not the mock server):
+# guests at every table order from their phones, the kitchen and bar screens work the
+# tickets, every table pays a different way, and every guest gets a TSE-signed receipt.
+# The API runs on an in-memory database with Stripe and the TSE faked, so no secrets are needed.
+on:
+  workflow_dispatch:
+    inputs:
+      api_ref:
+        description: "Branch, tag or commit of RopeJuve/plate-vista-api to test against"
+        required: true
+        default: "main"
+      tables:
+        description: "Tables served at the same time (1-12)"
+        required: true
+        default: "6"
+
+concurrency:
+  group: fullstack-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: RopeJuve/plate-vista-api
+          ref: ${{ inputs.api_ref }}
+          path: plate-vista-api
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            plate-vista-api/package-lock.json
+      # mongodb-memory-server downloads a mongod binary on first use.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('plate-vista-api/package-lock.json') }}
+      - run: npm ci
+      - run: npm ci
+        working-directory: plate-vista-api
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:fullstack
+        env:
+          CI: "true"
+          PLATE_VISTA_API_DIR: plate-vista-api
+          E2E_TABLES: ${{ inputs.tables }}
+      # Receipts, the floor after service, and traces/screenshots of anything that failed.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fullstack-e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

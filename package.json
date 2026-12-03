@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "test:e2e:fullstack": "playwright test --config playwright.fullstack.config.ts",
     "preview": "vite preview",
     "afk": "tsx .sandcastle/afk.mts",
     "afk:plan": "tsx .sandcastle/afk.mts --dry-run",
