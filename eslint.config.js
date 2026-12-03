@@ -98,7 +98,7 @@ export default [
   },
   {
     // Unit/component tests and Playwright specs: a blank line between consecutive test and describe blocks.
-    files: ["src/**/*.test.{ts,tsx}", "e2e/**/*.spec.ts", "eslint-rules/**/*.test.js"],
+    files: ["src/**/*.test.{ts,tsx}", "e2e/**/*.spec.ts", "e2e-fullstack/**/*.spec.ts", "eslint-rules/**/*.test.js"],
     plugins: {
       "test-blocks": { rules: { "padding-between-test-blocks": paddingBetweenTestBlocks } },
     },
