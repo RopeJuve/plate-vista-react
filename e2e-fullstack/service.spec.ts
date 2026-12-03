@@ -32,6 +32,20 @@ const PLANS: Plan[] = [
 ];
 
 const API = "http://127.0.0.1:5199";
+// As many as the API's e2e server sets up (playwright.fullstack.config.ts passes it on).
+const TABLE_COUNT = Number(process.env.E2E_TABLES ?? "6");
+
+// The restaurant is in Germany: its receipts print German time, and so do its screens.
+const berlin = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", ...options });
+const berlinDate = berlin({ day: "2-digit", month: "2-digit", year: "numeric" });
+const berlinClock = berlin({ hour: "2-digit", minute: "2-digit" });
+/** Every "HH:MM" a German wall clock showed from `from` until now. */
+const clockTimesSince = (from: number) => {
+  const times = new Set<string>();
+  for (let at = from - 60_000; at <= Date.now() + 60_000; at += 30_000) times.add(berlinClock.format(at));
+  return times;
+};
 const STEPS = ["Accept", "Start", "Ready", "Served"] as const;
 
 const dishFor = (menu: Dish[], station: Dish["station"], index: number) => {
@@ -130,7 +144,7 @@ const recordPayment = async (bar: Page, button: "Paid in cash" | "Paid by card",
   await expect(dialog).toBeHidden();
 };
 
-test("six tables order, eat and pay at the same time", async ({ browser, request }, testInfo) => {
+test(`${TABLE_COUNT} tables order, eat and pay at the same time`, async ({ browser, request }, testInfo) => {
   const fixtureResponse = await request.get(`${API}/__e2e/fixture`);
   expect(fixtureResponse.ok()).toBe(true);
   const fixture = (await fixtureResponse.json()) as Fixture;
@@ -248,10 +262,20 @@ test("six tables order, eat and pay at the same time", async ({ browser, request
       await guest.reload();
       await expect(guest.getByRole("region", { name: "TSE-Signatur" })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+    if (plan.payment === "ONLINE" || plan.payment === "CARD_READER") {
+      // The card was charged today, the day the receipt is dated.
+      const today = berlinDate.format(Date.now());
+      await expect(guest.locator("dt", { hasText: "Datum" }).locator("+ dd")).toContainText(today);
+      await expect(
+        guest.locator('dl[aria-label="Zahlungsdetails"] dt', { hasText: "Zeit" }).locator("+ dd"),
+        `table ${number}: the card payment's time on the receipt`
+      ).toContainText(today);
+    }
     await guest.screenshot({ path: testInfo.outputPath(`receipt-table-${number}.png`), fullPage: true });
   }
 
   // --- Closing time: the bar closes every table and the floor is empty again.
+  const closingFrom = Date.now();
   for (const table of tables) {
     await openTableOnFloor(bar, table.number);
     await bar.getByRole("button", { name: "Close table" }).click();
@@ -260,6 +284,13 @@ test("six tables order, eat and pay at the same time", async ({ browser, request
   }
   await goToFloor(bar);
   await expect(bar.getByText(/0 seated/)).toBeVisible();
+  // "Recently closed" shows the closing times on the restaurant's clock.
+  const closedNow = clockTimesSince(closingFrom);
+  for (const { number } of tables) {
+    const row = bar.getByRole("button", { name: new RegExp(`^Show bill for table ${number}, closed `) });
+    const closedAt = (await row.getAttribute("aria-label"))?.match(/closed (\d{2}:\d{2})$/)?.[1];
+    expect(closedNow, `table ${number} closed at ${closedAt}, German time is ${[...closedNow].join("/")}`).toContain(closedAt);
+  }
   await bar.screenshot({ path: testInfo.outputPath("floor-after-service.png"), fullPage: true });
 
   for (const table of tables) await table.context.close();
