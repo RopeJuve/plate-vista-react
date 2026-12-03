@@ -26,6 +26,8 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: appUrl,
+    // The screens and phones are in the restaurant, in Germany, wherever the test runs.
+    timezoneId: "Europe/Berlin",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
