@@ -56,3 +56,9 @@ export const menuSourceProblem = (file: { name: string; type: string; size: numb
   }
   return null;
 };
+
+/** How often the dashboard asks again while a draft is `reading`. */
+export const READING_POLL_MS = 3000;
+
+/** A new import can start when no draft is open: none at all, or only a failed one. */
+export const canStartImport = (draft: ImportDraft | null) => !draft || draft.status === "failed";

@@ -1,0 +1,50 @@
+import type { ImportDraft } from "../../features/menu/importDraft";
+import type { MenuItem } from "../../types";
+
+const MB = 1024 * 1024;
+
+/** What `POST /menu-imports/upload-signature` answers: photos only, 5 MB each. */
+export const menuSourceSignature = {
+  cloudName: "demo",
+  apiKey: "key-1",
+  folder: "plate-vista/r1/imports",
+  timestamp: 1765382400,
+  allowedFormats: "jpg,png,webp",
+  maxBytes: 5 * MB,
+  signature: "signed",
+};
+
+const base = {
+  id: "draft-1",
+  sources: [
+    {
+      url: "https://res.cloudinary.com/demo/image/upload/v1/plate-vista/r1/imports/card.jpg",
+      kind: "photo" as const,
+      bytes: MB,
+      name: "card.jpg",
+    },
+  ],
+  createdAt: "2026-12-10T10:00:00.000Z",
+  expiresAt: "2026-12-17T10:00:00.000Z",
+};
+
+/** One Import Draft in each status the API sends (categories match `fixtures/categories`). */
+export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> = {
+  reading: { ...base, status: "reading", items: [] },
+  ready: {
+    ...base,
+    status: "ready",
+    items: [
+      { title: "Pils 0,3 l", description: null, priceCents: 350, categoryId: "cat-drinks" },
+      { title: "Schnitzel", description: "Mit Pommes und Salat", priceCents: 1490, categoryId: "cat-mains" },
+      { title: "Pils 0,5 l", description: null, priceCents: 480, categoryId: "cat-drinks" },
+      { title: "Tagessuppe", description: null, priceCents: null, categoryId: null },
+    ],
+  },
+  failed: { ...base, status: "failed", items: [] },
+};
+
+/** `GET /menu-items` for a restaurant that has some of its menu already. */
+export const menuItems: MenuItem[] = [
+  { _id: "item-cola", title: "Cola", priceCents: 300, categoryId: "cat-drinks", category: "Drinks" },
+];

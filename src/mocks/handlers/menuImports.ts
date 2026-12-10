@@ -1,0 +1,27 @@
+import { http, HttpResponse } from "msw";
+import type { MenuSource } from "../../features/menu/importDraft";
+import { importDrafts, menuItems, menuSourceSignature } from "../fixtures/menuImports";
+import { apiPaths } from "./paths";
+
+/**
+ * Menu Import (plate-vista-api `menuImport.routes.js`). No draft is open by
+ * default; starting one answers 202 with a `reading` draft of the sent sources.
+ */
+export const menuImportHandlers = [
+  http.get(apiPaths.menuItems, () => HttpResponse.json(menuItems)),
+  http.post(apiPaths.menuImportSignature, () => HttpResponse.json(menuSourceSignature)),
+  // The body is not read: jsdom's File never finishes streaming into a fetch body.
+  http.post(apiPaths.cloudinaryUpload, () =>
+    HttpResponse.json({
+      secure_url: `https://res.cloudinary.com/demo/image/upload/v1/plate-vista/r1/imports/${crypto.randomUUID()}.jpg`,
+    })
+  ),
+  http.post(apiPaths.menuImports, async ({ request }) => {
+    const { sources } = (await request.json()) as { sources: MenuSource[] };
+    return HttpResponse.json({ ...importDrafts.reading, sources }, { status: 202 });
+  }),
+  http.get(apiPaths.currentMenuImport, () =>
+    HttpResponse.json({ code: "NOT_FOUND", message: "No menu import is open" }, { status: 404 })
+  ),
+  http.delete(apiPaths.currentMenuImport, () => new HttpResponse(null, { status: 204 })),
+];
