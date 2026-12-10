@@ -2,6 +2,7 @@
  * Sandcastle AFK orchestrator — portable, drop into any Node/TS repo.
  *
  * Flow:  fetch issues (label: ready-for-agent), drop those with an open "Blocked by: #n"
+ *        or an open native GitHub dependency (any repo)
  *        → PLAN    (picks a safe, parallelizable subset)
  *        → IMPLEMENT (one Docker sandbox + branch per issue, TDD loop)
  *        → VERIFY  (typecheck / lint / test — real exit codes, not vibes)
@@ -171,8 +172,35 @@ function isOpen(n: number): boolean {
   return issueStates.get(n) !== "closed";
 }
 
-function openBlockers(issue: Issue): number[] {
-  return parseBlockers(issue.body ?? "").filter(isOpen);
+// GitHub's native issue dependencies ("Blocked by" in the issue sidebar), which
+// can point at an issue in another repo. Same-repo blockers come back as "#n",
+// others as "owner/repo#n". If they can't be read, the issue counts as blocked.
+const thisRepo = tryCmd("gh", ["api", "repos/{owner}/{repo}", "--jq", ".full_name"]);
+function nativeOpenBlockers(n: number): string[] {
+  try {
+    const out = gh([
+      "api",
+      `repos/{owner}/{repo}/issues/${n}/dependencies/blocked_by?per_page=100`,
+      "--jq",
+      '.[] | select(.state == "open") | .html_url',
+    ]);
+    return out
+      .split("\n")
+      .filter(Boolean)
+      .map((url) => {
+        const m = url.match(/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)/);
+        if (!m) return url;
+        return m[1] === thisRepo ? `#${m[2]}` : `${m[1]}#${m[2]}`;
+      });
+  } catch {
+    return ["(dependencies unreadable)"];
+  }
+}
+
+// Open blockers from both the "Blocked by:" line and native dependencies.
+function openBlockers(issue: Issue): string[] {
+  const fromBody = parseBlockers(issue.body ?? "").filter(isOpen).map((n) => `#${n}`);
+  return [...new Set([...fromBody, ...nativeOpenBlockers(issue.number)])];
 }
 
 // ───────────────────────── phase: plan ─────────────────────────
@@ -442,7 +470,7 @@ const fetched = fetchIssues();
 const issues = fetched.filter((issue) => {
   const waiting = openBlockers(issue);
   if (waiting.length === 0) return true;
-  const list = waiting.map((n) => "#" + n).join(", ");
+  const list = waiting.join(", ");
   if (ONLY_ISSUE) {
     log(`warn: #${issue.number} is blocked by open ${list}; running it anyway because it was named with --issue.`);
     return true;
