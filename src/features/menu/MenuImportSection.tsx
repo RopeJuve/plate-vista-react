@@ -51,7 +51,7 @@ const MenuImportSection = ({
           </p>
           <MenuPhotoPicker variant="default" size="lg" disabled={startImport.uploading} onPhotos={startImport.start}>
             <Camera aria-hidden="true" />
-            Take or choose photos of your menu
+            Import menu
           </MenuPhotoPicker>
         </div>
       )}

@@ -69,7 +69,7 @@ describe("Menu import entry points", () => {
 
     const section = await screen.findByRole("region", { name: "Menu import" });
     expect(within(section).getByRole("heading", { name: "Import your menu from photos" })).toBeInTheDocument();
-    expect(within(section).getByLabelText("Take or choose photos of your menu")).toHaveAttribute(
+    expect(within(section).getByLabelText("Import menu")).toHaveAttribute(
       "accept",
       "image/jpeg,image/png,image/webp"
     );
