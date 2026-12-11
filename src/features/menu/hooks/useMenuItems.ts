@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { MenuItemValues } from "../../../lib/schemas";
 import type { MenuItem } from "../../../types";
@@ -7,7 +7,8 @@ import { fetchCategoryList, type Category } from "../categoriesApi";
 import { createMenuItem, deleteMenuItem, fetchMenuItemList, updateMenuItem } from "../menuItemsApi";
 
 /**
- * The restaurant's menu for the admin, with its categories. Every change
+ * The restaurant's menu for the admin, with its categories; `reload` asks
+ * for both again (after a Menu Import adds to them). Every change
  * reports its own errors and resolves false when nothing changed.
  */
 export const useMenuItems = () => {
@@ -16,15 +17,23 @@ export const useMenuItems = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loaded, setLoaded] = useState(false);
 
+  const reload = useCallback(
+    () =>
+      Promise.all([
+        fetchMenuItemList(restaurantId)
+          .then(setMenuItems)
+          .catch((error) => notify(apiMessage(error, "Could not load menu items")))
+          .finally(() => setLoaded(true)),
+        fetchCategoryList()
+          .then(setCategories)
+          .catch((error) => notify(apiMessage(error, "Could not load categories"))),
+      ]),
+    [restaurantId]
+  );
+
   useEffect(() => {
-    fetchMenuItemList(restaurantId)
-      .then(setMenuItems)
-      .catch((error) => notify(apiMessage(error, "Could not load menu items")))
-      .finally(() => setLoaded(true));
-    fetchCategoryList()
-      .then(setCategories)
-      .catch((error) => notify(apiMessage(error, "Could not load categories")));
-  }, [restaurantId]);
+    void reload();
+  }, [reload]);
 
   const settle = async (change: () => Promise<void>, success: string, fallback: string) => {
     try {
@@ -67,5 +76,5 @@ export const useMenuItems = () => {
       "Could not delete menu item"
     );
 
-  return { menuItems, categories, loaded, addItem, saveItem, removeItem };
+  return { menuItems, categories, loaded, reload, addItem, saveItem, removeItem };
 };

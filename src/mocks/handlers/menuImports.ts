@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { MenuSource } from "../../features/menu/importDraft";
-import { importDrafts, menuItems, menuSourceSignature } from "../fixtures/menuImports";
+import { confirmCounts, importDrafts, menuItems, menuSourceSignature } from "../fixtures/menuImports";
 import { apiPaths } from "./paths";
 
 /**
@@ -23,5 +23,6 @@ export const menuImportHandlers = [
   http.get(apiPaths.currentMenuImport, () =>
     HttpResponse.json({ code: "NOT_FOUND", message: "No menu import is open" }, { status: 404 })
   ),
+  http.post(apiPaths.confirmMenuImport, () => HttpResponse.json(confirmCounts)),
   http.delete(apiPaths.currentMenuImport, () => new HttpResponse(null, { status: 204 })),
 ];

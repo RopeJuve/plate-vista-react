@@ -1,10 +1,11 @@
-import { Camera, LoaderCircle, Trash2 } from "lucide-react";
+import { Camera, LoaderCircle } from "lucide-react";
 import type { Category } from "./categoriesApi";
+import type { ConfirmMenuImport } from "./hooks/useConfirmMenuImport";
 import type { ImportDraftState } from "./hooks/useImportDraft";
 import type { StartMenuImport } from "./hooks/useStartMenuImport";
-import ImportDraftItems from "./ImportDraftItems";
+import { confirmSummary } from "./importDraft";
 import MenuPhotoPicker from "./MenuPhotoPicker";
-import { Button } from "@/components/ui/button";
+import ReadyImportDraft from "./ReadyImportDraft";
 
 const Reading = ({ text }: { text: string }) => (
   <p role="status" className="flex items-center gap-2 font-semibold">
@@ -15,22 +16,26 @@ const Reading = ({ text }: { text: string }) => (
 
 /**
  * The menu page's import area: the main call to action on an empty menu,
- * then the photos being read, then the Import Draft read-only.
+ * then the photos being read, then the Import Draft to confirm, then what
+ * the confirmed import added.
  */
 const MenuImportSection = ({
   importDraft,
   startImport,
+  confirmImport,
   categories,
   menuIsEmpty,
 }: {
   importDraft: ImportDraftState;
   startImport: StartMenuImport;
+  confirmImport: ConfirmMenuImport;
   categories: Category[];
   menuIsEmpty: boolean;
 }) => {
   const { draft, discard } = importDraft;
   const offerImport = menuIsEmpty && (!draft || draft.status === "failed");
-  if (!draft && !offerImport && !startImport.uploading && !startImport.error) {
+  const confirmed = !draft && confirmImport.counts;
+  if (!draft && !offerImport && !startImport.uploading && !startImport.error && !confirmed) {
     return null;
   }
 
@@ -66,18 +71,18 @@ const MenuImportSection = ({
       )}
       {draft?.status === "reading" && <Reading text="Reading your menu…" />}
       {draft?.status === "ready" && (
-        <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">
-              Import draft: {draft.items.length} {draft.items.length === 1 ? "item" : "items"} found
-            </h2>
-            <Button type="button" variant="outline" className="border-ink/15" onClick={handleDiscard}>
-              <Trash2 aria-hidden="true" />
-              Discard import
-            </Button>
-          </div>
-          <ImportDraftItems items={draft.items} categories={categories} />
-        </>
+        <ReadyImportDraft
+          draft={draft}
+          categories={categories}
+          confirmImport={confirmImport}
+          onDiscard={handleDiscard}
+        />
+      )}
+      {confirmed && (
+        <div role="status">
+          <h2 className="text-lg font-bold">Menu import confirmed</h2>
+          <p className="mt-1 text-sm text-ink-soft">{confirmSummary(confirmed)}</p>
+        </div>
       )}
     </section>
   );

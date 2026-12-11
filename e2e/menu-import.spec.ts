@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * An owner imports their menu from a photo: it uploads, is read, they check
+ * the Import Draft and confirm it, and the items are on the menu. The mock
+ * API reads every photo as the same three beers; Lager is already on the menu.
+ */
+test("an owner imports menu items from a photo and confirms them", async ({ page }) => {
+  // Cloudinary is outside the mock API: answer the signed upload here.
+  const uploads: string[] = [];
+  await page.route("https://api.cloudinary.com/v1_1/e2e/image/upload", async (route) => {
+    uploads.push(route.request().url());
+    await route.fulfill({
+      json: { secure_url: "https://res.cloudinary.com/e2e/image/upload/v1/plate-vista/rest-1/imports/card.jpg" },
+    });
+  });
+
+  await page.goto("/register");
+  await page.getByLabel("Restaurant name").fill("Reef");
+  await page.getByLabel("URL slug").fill("reef");
+  await page.getByLabel("Your name").fill("Mara");
+  await page.getByLabel("Email").fill("mara@reef.test");
+  await page.getByLabel("Password").fill("secret1");
+  await page.getByRole("button", { name: "Create restaurant" }).click();
+  await expect(page).toHaveURL(/\/admin/);
+
+  await page.goto("/admin/menu");
+  await expect(page.getByText("1 item on the menu.")).toBeVisible();
+
+  await page.getByLabel("Import menu").setInputFiles({
+    name: "menu-card.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("not really a photo"),
+  });
+
+  const importArea = page.getByRole("region", { name: "Menu import" });
+  await expect(importArea.getByText("Reading your menu…")).toBeVisible();
+  expect(uploads).toHaveLength(1);
+
+  // The draft is ready on the next poll: the owner checks it.
+  await expect(importArea.getByRole("heading", { name: "Import draft: 3 items found" })).toBeVisible();
+  const beers = importArea.getByRole("list", { name: "beer" });
+  await expect(beers.getByRole("listitem")).toHaveCount(3);
+  await expect(beers).toContainText("Hefeweizen vom Fass");
+  await expect(beers).toContainText(/5,20\s€/);
+
+  await importArea.getByRole("button", { name: "Confirm import" }).click();
+
+  await expect(importArea.getByText("2 added, 0 updated, 1 skipped")).toBeVisible();
+  await expect(importArea.getByRole("button", { name: "Confirm import" })).toBeHidden();
+  await expect(page.getByText("3 items on the menu.")).toBeVisible();
+  for (const title of ["Lager", "Pils 0,3 l", "Weizen"]) {
+    await expect(page.getByRole("article").filter({ hasText: title })).toHaveCount(1);
+  }
+
+  // The draft is gone: a new import can start.
+  await page.reload();
+  await expect(page.getByLabel("Import menu")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Menu import" })).toHaveCount(0);
+});

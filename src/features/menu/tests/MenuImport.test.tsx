@@ -5,9 +5,14 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
 import { AuthProvider } from "../../../contexts/AuthContext";
-import { importDrafts } from "../../../mocks/fixtures/menuImports";
+import { importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
 import { apiPaths } from "../../../mocks/handlers/paths";
-import { mockCurrentImportResponse, mockResponse, mockStartImportResponse } from "../../../mocks/overrides";
+import {
+  mockConfirmImportResponse,
+  mockCurrentImportResponse,
+  mockResponse,
+  mockStartImportResponse,
+} from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
 import Menu from "../../../pages/Menu";
 
@@ -208,6 +213,58 @@ describe("A ready Import Draft", () => {
     await waitFor(() => expect(deletes).toHaveLength(1));
     await waitFor(() => expect(screen.queryByText("Schnitzel")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Import menu")).toBeInTheDocument();
+  });
+});
+
+describe("Confirming a ready Import Draft", () => {
+  it("adds the items to the menu and says how many were added, updated and skipped", async () => {
+    mockCurrentImportResponse(200, importDrafts.ready);
+    let confirmed = false;
+    server.use(
+      http.post(apiPaths.confirmMenuImport, () => {
+        confirmed = true;
+        return HttpResponse.json({ added: 3, updated: 1, restored: 0, skipped: 0 });
+      }),
+      http.get(apiPaths.menuItems, () =>
+        HttpResponse.json(
+          confirmed
+            ? [
+                ...menuItems,
+                { _id: "item-schnitzel", title: "Schnitzel", priceCents: 1490, categoryId: "cat-mains", category: "Mains" },
+              ]
+            : menuItems
+        )
+      )
+    );
+    const user = renderMenu();
+
+    await user.click(await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", { name: "Confirm import" }));
+
+    expect(await within(importSection()).findByText("3 added, 1 updated, 0 skipped")).toBeInTheDocument();
+    expect(within(importSection()).queryByRole("list", { name: "Mains" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getAllByRole("article").map((card) => card.textContent)).toContainEqual(
+        expect.stringContaining("Schnitzel")
+      )
+    );
+    expect(screen.getByText("2 items on the menu.")).toBeInTheDocument();
+  });
+
+  it("explains a failed confirm and keeps the draft to try again", async () => {
+    mockCurrentImportResponse(200, importDrafts.ready);
+    mockConfirmImportResponse(400, {
+      code: "VALIDATION",
+      message: "Some items cannot be added to the menu yet",
+    });
+    const user = renderMenu();
+
+    await user.click(await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", { name: "Confirm import" }));
+
+    expect(await within(importSection()).findByRole("alert")).toHaveTextContent(
+      "Some items cannot be added to the menu yet"
+    );
+    expect(within(importSection()).getByText("Schnitzel")).toBeInTheDocument();
+    expect(within(importSection()).getByRole("button", { name: "Confirm import" })).toBeEnabled();
   });
 });
 

@@ -7,6 +7,7 @@ import CategoryFilter from "../features/menu/CategoryFilter";
 import MenuImportSection from "../features/menu/MenuImportSection";
 import MenuItemDialog from "../features/menu/MenuItemDialog";
 import MenuPhotoPicker from "../features/menu/MenuPhotoPicker";
+import { useConfirmMenuImport } from "../features/menu/hooks/useConfirmMenuImport";
 import { useImportDraft } from "../features/menu/hooks/useImportDraft";
 import { useMenuItems } from "../features/menu/hooks/useMenuItems";
 import { useStartMenuImport } from "../features/menu/hooks/useStartMenuImport";
@@ -19,9 +20,13 @@ import type { MenuItem } from "@/types";
 
 /** The admin's menu: every dish, filtered by category, with add, edit, delete and import from photos. */
 const Menu = () => {
-  const { menuItems, categories, loaded, addItem, saveItem, removeItem } = useMenuItems();
+  const { menuItems, categories, loaded, reload, addItem, saveItem, removeItem } = useMenuItems();
   const importDraft = useImportDraft();
   const startImport = useStartMenuImport(importDraft.setDraft);
+  const confirmImport = useConfirmMenuImport(() => {
+    importDraft.setDraft(null);
+    void reload();
+  });
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -75,6 +80,7 @@ const Menu = () => {
       <MenuImportSection
         importDraft={importDraft}
         startImport={startImport}
+        confirmImport={confirmImport}
         categories={categories}
         menuIsEmpty={menuIsEmpty}
       />

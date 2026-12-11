@@ -9,6 +9,7 @@ export const apiPaths = {
   menuImports: "*/menu-imports",
   menuImportSignature: "*/menu-imports/upload-signature",
   currentMenuImport: "*/menu-imports/current",
+  confirmMenuImport: "*/menu-imports/current/confirm",
   cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/image/upload",
   legal: "*/restaurant/legal",
   profile: "*/restaurant/profile",

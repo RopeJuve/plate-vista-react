@@ -44,6 +44,9 @@ export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> =
   failed: { ...base, status: "failed", items: [] },
 };
 
+/** `POST /menu-imports/current/confirm` for `importDrafts.ready`: every item is new. */
+export const confirmCounts = { added: 4, updated: 0, restored: 0, skipped: 0 };
+
 /** `GET /menu-items` for a restaurant that has some of its menu already. */
 export const menuItems: MenuItem[] = [
   { _id: "item-cola", title: "Cola", priceCents: 300, categoryId: "cat-drinks", category: "Drinks" },
