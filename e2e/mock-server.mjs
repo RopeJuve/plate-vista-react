@@ -25,6 +25,18 @@ const guestTokens = new Map();
 let sessionCounter = 0;
 const sockets = new Set();
 
+/**
+ * The one Menu Import a restaurant can have open. It is `reading` when
+ * started and `ready` by the next time the dashboard asks, as if the menu
+ * reader had found `importedItems` on the photos.
+ */
+let importDraft = null;
+const importedItems = [
+  { title: "Pils 0,3 l", description: null, priceCents: 380, categoryId: "cat-beer" },
+  { title: "Weizen", description: "Hefeweizen vom Fass", priceCents: 520, categoryId: "cat-beer" },
+  { title: "Lager", description: null, priceCents: 450, categoryId: "cat-beer" },
+];
+
 /** Fault injection for the E2E only — see POST /_test/faults. */
 const faults = { dropNextOrderCreate: false, failNextBoard: false };
 
@@ -281,6 +293,7 @@ const server = http.createServer(async (req, res) => {
     faults.failNextBoard = false;
     menu.length = initialMenuLength;
     categories.length = 1;
+    importDraft = null;
     restaurant.id = "rest-1";
     restaurant.slug = String(body.slug || "harbor");
     restaurant.name = String(body.restaurantName || "Restaurant");
@@ -576,6 +589,86 @@ const server = http.createServer(async (req, res) => {
       openingHours: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
       timezone: "Europe/Berlin",
     });
+    return;
+  }
+
+  // Menu Import: the browser uploads to Cloudinary itself (the spec stubs it).
+  if (req.method === "POST" && route === "/menu-imports/upload-signature") {
+    sendJson(res, 200, {
+      cloudName: "e2e",
+      apiKey: "key-e2e",
+      folder: `plate-vista/${restaurant.id}/imports`,
+      timestamp: Math.floor(Date.now() / 1000),
+      allowedFormats: "jpg,png,webp",
+      maxBytes: 5 * 1024 * 1024,
+      signature: "signed",
+    });
+    return;
+  }
+
+  if (req.method === "POST" && route === "/menu-imports") {
+    if (importDraft) {
+      sendJson(res, 409, { code: "IMPORT_DRAFT_OPEN", message: "A menu import is already open" });
+      return;
+    }
+    const now = new Date();
+    importDraft = {
+      id: `draft-${randomUUID()}`,
+      status: "reading",
+      sources: body.sources ?? [],
+      items: [],
+      createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
+    };
+    sendJson(res, 202, importDraft);
+    return;
+  }
+
+  if (req.method === "GET" && route === "/menu-imports/current") {
+    if (!importDraft) {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "No menu import is open" });
+      return;
+    }
+    if (importDraft.status === "reading") {
+      importDraft = { ...importDraft, status: "ready", items: importedItems };
+    }
+    sendJson(res, 200, importDraft);
+    return;
+  }
+
+  if (req.method === "DELETE" && route === "/menu-imports/current") {
+    importDraft = null;
+    sendJson(res, 204, {});
+    return;
+  }
+
+  // Like the API: a title already on the menu is skipped, the rest are added.
+  if (req.method === "POST" && route === "/menu-imports/current/confirm") {
+    if (importDraft?.status !== "ready") {
+      sendJson(res, 409, { code: "INVALID_TRANSITION", message: "Only a ready menu import can be confirmed" });
+      return;
+    }
+    const counts = { added: 0, updated: 0, restored: 0, skipped: 0 };
+    for (const item of importDraft.items) {
+      if (menu.some((entry) => entry.title.trim().toLowerCase() === item.title.trim().toLowerCase())) {
+        counts.skipped += 1;
+        continue;
+      }
+      menu.push({
+        _id: `item-${randomUUID()}`,
+        title: item.title,
+        description: item.description ?? "",
+        priceCents: item.priceCents,
+        image: null,
+        categoryId: item.categoryId,
+        inStock: true,
+        popular: false,
+        archived: false,
+      });
+      counts.added += 1;
+    }
+    importDraft = null;
+    sendJson(res, 200, counts);
     return;
   }
 
