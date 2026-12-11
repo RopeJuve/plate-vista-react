@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import type { Category } from "../categoriesApi";
+import { groupDraftItems, menuSourceProblem, type ImportDraftItem } from "../importDraft";
+
+const categories: Category[] = [
+  { _id: "cat-mains", name: "Mains", station: "kitchen", position: 0, vatRate: "REDUCED_1" },
+  { _id: "cat-drinks", name: "Drinks", station: "bar", position: 1, vatRate: "NORMAL" },
+];
+
+const item = (title: string, categoryId: string | null): ImportDraftItem => ({
+  title,
+  description: null,
+  priceCents: 500,
+  categoryId,
+});
+
+describe("groupDraftItems", () => {
+  it("groups items by category in menu order, keeping their order inside a group", () => {
+    const groups = groupDraftItems(
+      [item("Cola", "cat-drinks"), item("Schnitzel", "cat-mains"), item("Pils 0,3 l", "cat-drinks")],
+      categories
+    );
+
+    expect(groups.map((group) => [group.name, group.items.map((entry) => entry.title)])).toEqual([
+      ["Mains", ["Schnitzel"]],
+      ["Drinks", ["Cola", "Pils 0,3 l"]],
+    ]);
+  });
+
+  it("puts items without a known category last, under their own heading", () => {
+    const groups = groupDraftItems([item("Tiramisu", null), item("Soup", "cat-gone"), item("Cola", "cat-drinks")], categories);
+
+    expect(groups.map((group) => [group.name, group.items.map((entry) => entry.title)])).toEqual([
+      ["Drinks", ["Cola"]],
+      ["No category yet", ["Tiramisu", "Soup"]],
+    ]);
+  });
+
+  it("has no groups for a draft without items", () => {
+    expect(groupDraftItems([], categories)).toEqual([]);
+  });
+});
+
+describe("menuSourceProblem", () => {
+  const MB = 1024 * 1024;
+
+  it("accepts JPG, PNG and WebP photos within the size limit", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp"]) {
+      expect(menuSourceProblem({ name: "menu", type, size: MB }, 5 * MB)).toBeNull();
+    }
+  });
+
+  it("refuses other file types, naming the file", () => {
+    expect(menuSourceProblem({ name: "menu.pdf", type: "application/pdf", size: MB }, 5 * MB)).toBe(
+      "menu.pdf: use a JPG, PNG or WebP photo"
+    );
+  });
+
+  it("refuses a photo over the size limit", () => {
+    expect(menuSourceProblem({ name: "big.jpg", type: "image/jpeg", size: 6 * MB }, 5 * MB)).toBe(
+      "big.jpg: the photo must be 5 MB or smaller"
+    );
+  });
+});

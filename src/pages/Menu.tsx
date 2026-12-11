@@ -1,25 +1,33 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Camera, Plus } from "lucide-react";
 import { Header } from "../Components/AdminComponents";
 import AdminMenuItemCard from "../features/menu/AdminMenuItemCard";
 import CategoryFilter from "../features/menu/CategoryFilter";
+import MenuImportSection from "../features/menu/MenuImportSection";
 import MenuItemDialog from "../features/menu/MenuItemDialog";
+import MenuPhotoPicker from "../features/menu/MenuPhotoPicker";
+import { useImportDraft } from "../features/menu/hooks/useImportDraft";
 import { useMenuItems } from "../features/menu/hooks/useMenuItems";
+import { useStartMenuImport } from "../features/menu/hooks/useStartMenuImport";
+import { canStartImport } from "../features/menu/importDraft";
 import { vatRateOf } from "../features/menu/categoryVat";
 import { EMPTY_MENU_ITEM, categoriesInUse, itemsInCategory, toFormValues } from "../features/menu/menuItemForm";
 import { Button } from "@/components/ui/button";
 import type { MenuItemValues } from "@/lib/schemas";
 import type { MenuItem } from "@/types";
 
-/** The admin's menu: every dish, filtered by category, with add, edit and delete. */
+/** The admin's menu: every dish, filtered by category, with add, edit, delete and import from photos. */
 const Menu = () => {
-  const { menuItems, categories, addItem, saveItem, removeItem } = useMenuItems();
+  const { menuItems, categories, loaded, addItem, saveItem, removeItem } = useMenuItems();
+  const importDraft = useImportDraft();
+  const startImport = useStartMenuImport(importDraft.setDraft);
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
 
   const usedCategories = useMemo(() => categoriesInUse(categories, menuItems), [categories, menuItems]);
+  const menuIsEmpty = loaded && importDraft.loaded && menuItems.length === 0;
   const editingValues = useMemo(() => (editing ? toFormValues(editing) : EMPTY_MENU_ITEM), [editing]);
 
   const handleSave = async (values: MenuItemValues) => {
@@ -47,6 +55,12 @@ const Menu = () => {
         description={`${menuItems.length} ${menuItems.length === 1 ? "item" : "items"} on the menu.`}
         actions={
           <>
+            {importDraft.loaded && canStartImport(importDraft.draft) && !menuIsEmpty && (
+              <MenuPhotoPicker disabled={startImport.uploading} className="border-ink/15" onPhotos={startImport.start}>
+                <Camera aria-hidden="true" />
+                Import menu
+              </MenuPhotoPicker>
+            )}
             <Button type="button" variant="outline" className="border-ink/15" asChild>
               <Link to="/admin/categories">Categories</Link>
             </Button>
@@ -56,6 +70,13 @@ const Menu = () => {
             </Button>
           </>
         }
+      />
+
+      <MenuImportSection
+        importDraft={importDraft}
+        startImport={startImport}
+        categories={categories}
+        menuIsEmpty={menuIsEmpty}
       />
 
       <div className="mb-6">

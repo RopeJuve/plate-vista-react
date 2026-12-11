@@ -1,0 +1,58 @@
+import api from "../../services/api";
+import type { ImportDraft, MenuSource } from "./importDraft";
+
+/** What the browser needs to upload one Menu Source straight to Cloudinary. */
+export type MenuSourceSignature = {
+  cloudName: string;
+  apiKey: string;
+  folder: string;
+  timestamp: number;
+  allowedFormats: string;
+  maxBytes: number;
+  signature: string;
+};
+
+const quiet = { skipErrorToast: true };
+
+export const fetchMenuSourceSignature = async () =>
+  (await api.post<MenuSourceSignature>("/menu-imports/upload-signature", undefined, quiet)).data;
+
+/** Uploads one photo with the signature; resolves to the Menu Source the API takes. */
+export const uploadMenuSource = async (file: File, signature: MenuSourceSignature): Promise<MenuSource> => {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", signature.apiKey);
+  form.append("timestamp", String(signature.timestamp));
+  form.append("signature", signature.signature);
+  form.append("folder", signature.folder);
+  form.append("allowed_formats", signature.allowedFormats);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, {
+    method: "POST",
+    body: form,
+  });
+  const body = (await response.json().catch(() => ({}))) as { secure_url?: string; error?: { message?: string } };
+  if (!response.ok || !body.secure_url) {
+    throw new Error(body.error?.message || `${file.name} could not be uploaded`);
+  }
+  return { url: body.secure_url, kind: "photo", bytes: file.size, name: file.name };
+};
+
+/** Answers at once with a `reading` draft; the API reads the photos in the background. */
+export const startMenuImport = async (sources: MenuSource[]) =>
+  (await api.post<ImportDraft>("/menu-imports", { sources }, quiet)).data;
+
+/** The open draft (or the last failed one), or null when there is none. */
+export const fetchCurrentDraft = async (): Promise<ImportDraft | null> => {
+  try {
+    return (await api.get<ImportDraft>("/menu-imports/current", quiet)).data;
+  } catch (error) {
+    if ((error as { response?: { status?: number } }).response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+};
+
+export const discardCurrentDraft = async () => {
+  await api.delete("/menu-imports/current", quiet);
+};

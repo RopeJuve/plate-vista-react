@@ -100,3 +100,11 @@ export const mockAddSimulatedReaderResponse = (status: number, body?: unknown) =
 
 export const mockRemoveCardReaderResponse = (status: number, body?: unknown) =>
   mockResponse("delete", "cardReader", status, body);
+
+/** Menu Import: `(200, importDrafts.ready)` from `fixtures/menuImports`, or `(404)` when none is open. */
+export const mockCurrentImportResponse = (status: number, body?: unknown) =>
+  mockResponse("get", "currentMenuImport", status, body);
+
+/** `(409, { code: "IMPORT_DRAFT_OPEN", message })`, `(503, ...)` or `(400, { code: "VALIDATION", ... })`. */
+export const mockStartImportResponse = (status: number, body?: unknown) =>
+  mockResponse("post", "menuImports", status, body);

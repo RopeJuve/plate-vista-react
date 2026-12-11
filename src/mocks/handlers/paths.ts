@@ -5,6 +5,11 @@
 export const apiPaths = {
   categories: "*/categories",
   category: "*/categories/:id",
+  menuItems: "*/menu-items",
+  menuImports: "*/menu-imports",
+  menuImportSignature: "*/menu-imports/upload-signature",
+  currentMenuImport: "*/menu-imports/current",
+  cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/image/upload",
   legal: "*/restaurant/legal",
   profile: "*/restaurant/profile",
   publicProfile: "*/r/:slug/profile",

@@ -1,0 +1,64 @@
+import type { Category } from "./categoriesApi";
+
+/** `reading` until the API has read the Menu Sources; then `ready`, or `failed`. */
+export type ImportDraftStatus = "reading" | "ready" | "failed";
+
+/** One uploaded photo of the menu card. */
+export type MenuSource = { url: string; kind: "photo"; bytes: number; name: string };
+
+/** A menu item the import found; the price is null when the menu prints none. */
+export type ImportDraftItem = {
+  title: string;
+  description: string | null;
+  priceCents: number | null;
+  categoryId: string | null;
+};
+
+/** `GET /menu-imports/current` (plate-vista-api `serializeDraft`). */
+export type ImportDraft = {
+  id: string;
+  status: ImportDraftStatus;
+  sources: MenuSource[];
+  items: ImportDraftItem[];
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type DraftGroup = { id: string; name: string; items: ImportDraftItem[] };
+
+export const UNCATEGORISED = "No category yet";
+
+/** Draft items under their categories in menu order; items with no known category come last. */
+export const groupDraftItems = (items: ImportDraftItem[], categories: Category[]): DraftGroup[] => {
+  const known = new Set(categories.map((category) => category._id));
+  const groups = categories.map((category) => ({
+    id: category._id,
+    name: category.name,
+    items: items.filter((item) => item.categoryId === category._id),
+  }));
+  const rest = items.filter((item) => !item.categoryId || !known.has(item.categoryId));
+  return [...groups, { id: "", name: UNCATEGORISED, items: rest }].filter((group) => group.items.length > 0);
+};
+
+/** What the file picker offers: the photo types the API reads. */
+export const MENU_SOURCE_ACCEPT = "image/jpeg,image/png,image/webp";
+const MENU_SOURCE_TYPES = MENU_SOURCE_ACCEPT.split(",");
+
+const megabytes = (bytes: number) => `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
+
+/** Why a file cannot be a Menu Source, or null when it can. */
+export const menuSourceProblem = (file: { name: string; type: string; size: number }, maxBytes: number) => {
+  if (!MENU_SOURCE_TYPES.includes(file.type)) {
+    return `${file.name}: use a JPG, PNG or WebP photo`;
+  }
+  if (file.size > maxBytes) {
+    return `${file.name}: the photo must be ${megabytes(maxBytes)} or smaller`;
+  }
+  return null;
+};
+
+/** How often the dashboard asks again while a draft is `reading`. */
+export const READING_POLL_MS = 3000;
+
+/** A new import can start when no draft is open: none at all, or only a failed one. */
+export const canStartImport = (draft: ImportDraft | null) => !draft || draft.status === "failed";

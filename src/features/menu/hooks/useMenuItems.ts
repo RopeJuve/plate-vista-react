@@ -14,11 +14,13 @@ export const useMenuItems = () => {
   const { restaurantId } = useAuth();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     fetchMenuItemList(restaurantId)
       .then(setMenuItems)
-      .catch((error) => notify(apiMessage(error, "Could not load menu items")));
+      .catch((error) => notify(apiMessage(error, "Could not load menu items")))
+      .finally(() => setLoaded(true));
     fetchCategoryList()
       .then(setCategories)
       .catch((error) => notify(apiMessage(error, "Could not load categories")));
@@ -65,5 +67,5 @@ export const useMenuItems = () => {
       "Could not delete menu item"
     );
 
-  return { menuItems, categories, addItem, saveItem, removeItem };
+  return { menuItems, categories, loaded, addItem, saveItem, removeItem };
 };
