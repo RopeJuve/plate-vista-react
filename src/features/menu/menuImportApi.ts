@@ -1,5 +1,5 @@
 import api from "../../services/api";
-import type { ImportDraft, MenuSource } from "./importDraft";
+import type { ConfirmCounts, ImportDraft, MenuSource } from "./importDraft";
 
 /** What the browser needs to upload one Menu Source straight to Cloudinary. */
 export type MenuSourceSignature = {
@@ -56,3 +56,7 @@ export const fetchCurrentDraft = async (): Promise<ImportDraft | null> => {
 export const discardCurrentDraft = async () => {
   await api.delete("/menu-imports/current", quiet);
 };
+
+/** Adds the `ready` draft's items to the menu in one go; on any error the menu is unchanged. */
+export const confirmCurrentDraft = async () =>
+  (await api.post<ConfirmCounts>("/menu-imports/current/confirm", undefined, quiet)).data;

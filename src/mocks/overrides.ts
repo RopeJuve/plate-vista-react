@@ -108,3 +108,7 @@ export const mockCurrentImportResponse = (status: number, body?: unknown) =>
 /** `(409, { code: "IMPORT_DRAFT_OPEN", message })`, `(503, ...)` or `(400, { code: "VALIDATION", ... })`. */
 export const mockStartImportResponse = (status: number, body?: unknown) =>
   mockResponse("post", "menuImports", status, body);
+
+/** `(400, { code: "VALIDATION", message, fields })` or `(409, { code: "INVALID_TRANSITION", ... })`. */
+export const mockConfirmImportResponse = (status: number, body?: unknown) =>
+  mockResponse("post", "confirmMenuImport", status, body);

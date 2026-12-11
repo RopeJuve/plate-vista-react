@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "../categoriesApi";
-import { groupDraftItems, menuSourceProblem, type ImportDraftItem } from "../importDraft";
+import { confirmSummary, groupDraftItems, menuSourceProblem, type ImportDraftItem } from "../importDraft";
 
 const categories: Category[] = [
   { _id: "cat-mains", name: "Mains", station: "kitchen", position: 0, vatRate: "REDUCED_1" },
@@ -59,6 +59,18 @@ describe("menuSourceProblem", () => {
   it("refuses a photo over the size limit", () => {
     expect(menuSourceProblem({ name: "big.jpg", type: "image/jpeg", size: 6 * MB }, 5 * MB)).toBe(
       "big.jpg: the photo must be 5 MB or smaller"
+    );
+  });
+});
+
+describe("confirmSummary", () => {
+  it("says how many items were added, updated and skipped", () => {
+    expect(confirmSummary({ added: 12, updated: 2, restored: 0, skipped: 3 })).toBe("12 added, 2 updated, 3 skipped");
+  });
+
+  it("names items brought back from the archive only when there are any", () => {
+    expect(confirmSummary({ added: 1, updated: 0, restored: 2, skipped: 0 })).toBe(
+      "1 added, 0 updated, 2 restored, 0 skipped"
     );
   });
 });

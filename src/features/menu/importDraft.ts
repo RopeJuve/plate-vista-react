@@ -62,3 +62,12 @@ export const READING_POLL_MS = 3000;
 
 /** A new import can start when no draft is open: none at all, or only a failed one. */
 export const canStartImport = (draft: ImportDraft | null) => !draft || draft.status === "failed";
+
+/** `POST /menu-imports/current/confirm`: what happened to the draft's items. */
+export type ConfirmCounts = { added: number; updated: number; restored: number; skipped: number };
+
+/** "12 added, 2 updated, 3 skipped"; archived items brought back are named only when there are any. */
+export const confirmSummary = ({ added, updated, restored, skipped }: ConfirmCounts) =>
+  [`${added} added`, `${updated} updated`, restored > 0 && `${restored} restored`, `${skipped} skipped`]
+    .filter(Boolean)
+    .join(", ");
