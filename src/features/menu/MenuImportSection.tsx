@@ -6,6 +6,7 @@ import type { StartMenuImport } from "./hooks/useStartMenuImport";
 import { confirmSummary } from "./importDraft";
 import MenuPhotoPicker from "./MenuPhotoPicker";
 import ReadyImportDraft from "./ReadyImportDraft";
+import RefusedMenuSources from "./RefusedMenuSources";
 
 const Reading = ({ text }: { text: string }) => (
   <p role="status" className="flex items-center gap-2 font-semibold">
@@ -35,7 +36,8 @@ const MenuImportSection = ({
   const { draft, discard, setDraft } = importDraft;
   const offerImport = menuIsEmpty && (!draft || draft.status === "failed");
   const confirmed = !draft && confirmImport.counts;
-  if (!draft && !offerImport && !startImport.uploading && !startImport.error && !confirmed) {
+  const refused = startImport.refused.length > 0;
+  if (!draft && !offerImport && !startImport.uploading && !startImport.error && !refused && !confirmed) {
     return null;
   }
 
@@ -49,10 +51,10 @@ const MenuImportSection = ({
     <section aria-label="Menu import" className="mb-6 rounded-xl bg-white p-5 ring-1 ring-ink/[0.07]">
       {offerImport && (
         <div className="flex flex-col items-start gap-3">
-          <h2 className="text-lg font-bold">Import your menu from photos</h2>
+          <h2 className="text-lg font-bold">Import your menu from photos or files</h2>
           <p className="max-w-xl text-sm text-ink-soft">
-            Take or choose photos of your menu card. We read the dishes and prices, and you check them before anything
-            goes on your menu.
+            Take or choose photos of your menu card, or choose a PDF or a spreadsheet (XLSX or CSV): up to 10 files,
+            10 MB each. We read the dishes and prices, and you check them before anything goes on your menu.
           </p>
           <MenuPhotoPicker variant="default" size="lg" disabled={startImport.uploading} onPhotos={startImport.start}>
             <Camera aria-hidden="true" />
@@ -60,7 +62,8 @@ const MenuImportSection = ({
           </MenuPhotoPicker>
         </div>
       )}
-      {startImport.uploading && <Reading text="Uploading your photos…" />}
+      {startImport.uploading && <Reading text="Uploading your menu…" />}
+      {refused && <RefusedMenuSources reasons={startImport.refused} />}
       {startImport.error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-alert-ink">
           {startImport.error}

@@ -1,11 +1,12 @@
 import type { VatRate } from "../../shared/api/payments";
 import type { Category, Station } from "./categoriesApi";
+import type { MenuSourceKind } from "./menuSourceFiles";
 
 /** `reading` until the API has read the Menu Sources; then `ready`, or `failed`. */
 export type ImportDraftStatus = "reading" | "ready" | "failed";
 
-/** One uploaded photo of the menu card. */
-export type MenuSource = { url: string; kind: "photo"; bytes: number; name: string };
+/** One uploaded file of the menu: a photo, a PDF or a spreadsheet. */
+export type MenuSource = { url: string; kind: MenuSourceKind; bytes: number; name: string };
 
 /** A menu item the import found; the price is null when the menu prints none. */
 export type ImportDraftItem = {
@@ -79,23 +80,6 @@ export const groupDraftItems = (
   return [...groups, { id: "", name: UNCATEGORISED, proposed: false, items: rest }].filter(
     (group) => group.items.length > 0
   );
-};
-
-/** What the file picker offers: the photo types the API reads. */
-export const MENU_SOURCE_ACCEPT = "image/jpeg,image/png,image/webp";
-const MENU_SOURCE_TYPES = MENU_SOURCE_ACCEPT.split(",");
-
-const megabytes = (bytes: number) => `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
-
-/** Why a file cannot be a Menu Source, or null when it can. */
-export const menuSourceProblem = (file: { name: string; type: string; size: number }, maxBytes: number) => {
-  if (!MENU_SOURCE_TYPES.includes(file.type)) {
-    return `${file.name}: use a JPG, PNG or WebP photo`;
-  }
-  if (file.size > maxBytes) {
-    return `${file.name}: the photo must be ${megabytes(maxBytes)} or smaller`;
-  }
-  return null;
 };
 
 /** How often the dashboard asks again while a draft is `reading`. */

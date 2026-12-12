@@ -1,5 +1,5 @@
 import type { ChangeEvent, ReactNode } from "react";
-import { MENU_SOURCE_ACCEPT } from "./importDraft";
+import { MENU_SOURCE_ACCEPT } from "./menuSourceFiles";
 import { buttonVariants, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

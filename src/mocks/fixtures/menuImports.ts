@@ -3,14 +3,14 @@ import type { MenuItem } from "../../types";
 
 const MB = 1024 * 1024;
 
-/** What `POST /menu-imports/upload-signature` answers: photos only, 5 MB each. */
+/** What `POST /menu-imports/upload-signature` answers: photos, PDFs and spreadsheets, 10 MB each. */
 export const menuSourceSignature = {
   cloudName: "demo",
   apiKey: "key-1",
   folder: "plate-vista/r1/imports",
   timestamp: 1765382400,
-  allowedFormats: "jpg,png,webp",
-  maxBytes: 5 * MB,
+  allowedFormats: "jpg,png,webp,heic,pdf,xlsx,csv",
+  maxBytes: 10 * MB,
   signature: "signed",
 };
 

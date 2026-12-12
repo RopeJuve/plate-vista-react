@@ -604,8 +604,8 @@ const server = http.createServer(async (req, res) => {
       apiKey: "key-e2e",
       folder: `plate-vista/${restaurant.id}/imports`,
       timestamp: Math.floor(Date.now() / 1000),
-      allowedFormats: "jpg,png,webp",
-      maxBytes: 5 * 1024 * 1024,
+      allowedFormats: "jpg,png,webp,heic,pdf,xlsx,csv",
+      maxBytes: 10 * 1024 * 1024,
       signature: "signed",
     });
     return;

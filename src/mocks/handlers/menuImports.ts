@@ -20,9 +20,9 @@ export const menuImportHandlers = [
   http.get(apiPaths.menuItems, () => HttpResponse.json(menuItems)),
   http.post(apiPaths.menuImportSignature, () => HttpResponse.json(menuSourceSignature)),
   // The body is not read: jsdom's File never finishes streaming into a fetch body.
-  http.post(apiPaths.cloudinaryUpload, () =>
+  http.post(apiPaths.cloudinaryUpload, ({ params }) =>
     HttpResponse.json({
-      secure_url: `https://res.cloudinary.com/demo/image/upload/v1/plate-vista/r1/imports/${crypto.randomUUID()}.jpg`,
+      secure_url: `https://res.cloudinary.com/demo/${String(params.resourceType)}/upload/v1/plate-vista/r1/imports/${crypto.randomUUID()}`,
     })
   ),
   http.post(apiPaths.menuImports, async ({ request }) => {

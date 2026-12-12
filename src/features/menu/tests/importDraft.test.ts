@@ -4,7 +4,6 @@ import {
   confirmSummary,
   draftCategoryOptions,
   groupDraftItems,
-  menuSourceProblem,
   type ImportDraftItem,
   type ProposedCategory,
 } from "../importDraft";
@@ -79,28 +78,6 @@ describe("draftCategoryOptions", () => {
       { id: "cat-drinks", name: "Drinks", proposed: false },
       { id: "new-desserts", name: "Desserts", proposed: true },
     ]);
-  });
-});
-
-describe("menuSourceProblem", () => {
-  const MB = 1024 * 1024;
-
-  it("accepts JPG, PNG and WebP photos within the size limit", () => {
-    for (const type of ["image/jpeg", "image/png", "image/webp"]) {
-      expect(menuSourceProblem({ name: "menu", type, size: MB }, 5 * MB)).toBeNull();
-    }
-  });
-
-  it("refuses other file types, naming the file", () => {
-    expect(menuSourceProblem({ name: "menu.pdf", type: "application/pdf", size: MB }, 5 * MB)).toBe(
-      "menu.pdf: use a JPG, PNG or WebP photo"
-    );
-  });
-
-  it("refuses a photo over the size limit", () => {
-    expect(menuSourceProblem({ name: "big.jpg", type: "image/jpeg", size: 6 * MB }, 5 * MB)).toBe(
-      "big.jpg: the photo must be 5 MB or smaller"
-    );
   });
 });
 
