@@ -1,5 +1,5 @@
 import api from "../../services/api";
-import type { ConfirmCounts, DraftItemChanges, ImportDraft, MenuSource } from "./importDraft";
+import type { ConfirmCounts, DraftItemChanges, ImportDraft, MenuSource, ProposedCategoryChanges } from "./importDraft";
 
 /** What the browser needs to upload one Menu Source straight to Cloudinary. */
 export type MenuSourceSignature = {
@@ -64,3 +64,8 @@ export const confirmCurrentDraft = async () =>
 /** Saves one correction to an item of the `ready` draft; resolves to the whole draft as it now is. */
 export const editDraftItem = async (itemId: string, changes: DraftItemChanges) =>
   (await api.patch<ImportDraft>(`/menu-imports/current/items/${encodeURIComponent(itemId)}`, changes, quiet)).data;
+
+/** Renames a proposed category or sets its Station and VAT Rate, and marks it confirmed; resolves to the whole draft. */
+export const editProposedCategory = async (categoryId: string, changes: ProposedCategoryChanges) =>
+  (await api.patch<ImportDraft>(`/menu-imports/current/categories/${encodeURIComponent(categoryId)}`, changes, quiet))
+    .data;

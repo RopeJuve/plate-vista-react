@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "../categoriesApi";
-import { confirmSummary, groupDraftItems, menuSourceProblem, type ImportDraftItem } from "../importDraft";
+import {
+  confirmSummary,
+  draftCategoryOptions,
+  groupDraftItems,
+  menuSourceProblem,
+  type ImportDraftItem,
+  type ProposedCategory,
+} from "../importDraft";
 
 const categories: Category[] = [
   { _id: "cat-mains", name: "Mains", station: "kitchen", position: 0, vatRate: "REDUCED_1" },
@@ -40,6 +47,38 @@ describe("groupDraftItems", () => {
 
   it("has no groups for a draft without items", () => {
     expect(groupDraftItems([], categories)).toEqual([]);
+  });
+
+  it("puts items in a proposed new category after the restaurant's own, marked as new", () => {
+    const groups = groupDraftItems(
+      [item("Tiramisu", "new-desserts"), item("Cola", "cat-drinks"), item("Soup", null)],
+      categories,
+      [desserts]
+    );
+
+    expect(groups.map((group) => [group.name, group.proposed, group.items.map((entry) => entry.title)])).toEqual([
+      ["Drinks", false, ["Cola"]],
+      ["Desserts", true, ["Tiramisu"]],
+      ["No category yet", false, ["Soup"]],
+    ]);
+  });
+});
+
+const desserts: ProposedCategory = {
+  id: "new-desserts",
+  name: "Desserts",
+  station: "kitchen",
+  vatRate: "REDUCED_1",
+  confirmed: false,
+};
+
+describe("draftCategoryOptions", () => {
+  it("offers the restaurant's categories in menu order, then the proposed new ones", () => {
+    expect(draftCategoryOptions(categories, [desserts])).toEqual([
+      { id: "cat-mains", name: "Mains", proposed: false },
+      { id: "cat-drinks", name: "Drinks", proposed: false },
+      { id: "new-desserts", name: "Desserts", proposed: true },
+    ]);
   });
 });
 

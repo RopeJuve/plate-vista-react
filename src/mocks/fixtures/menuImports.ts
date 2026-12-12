@@ -26,6 +26,7 @@ const base = {
   ],
   createdAt: "2026-12-10T10:00:00.000Z",
   expiresAt: "2026-12-17T10:00:00.000Z",
+  proposedCategories: [],
 };
 
 /** One Import Draft in each status the API sends (categories match `fixtures/categories`). */
@@ -48,6 +49,24 @@ export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> =
     ].map((item) => ({ ...item, included: true })),
   },
   failed: { ...base, status: "failed", items: [] },
+};
+
+/**
+ * A ready draft whose menu card had two headings the restaurant has no
+ * category for: Desserts (with Tiramisu in it) and Wine (nothing in it).
+ * Neither is confirmed yet.
+ */
+export const draftWithNewCategories: ImportDraft = {
+  ...base,
+  status: "ready",
+  items: [
+    { id: "draft-item-schnitzel", title: "Schnitzel", description: null, priceCents: 1490, categoryId: "cat-mains" },
+    { id: "draft-item-tiramisu", title: "Tiramisu", description: null, priceCents: 650, categoryId: "new-desserts" },
+  ].map((item) => ({ ...item, included: true })),
+  proposedCategories: [
+    { id: "new-desserts", name: "Desserts", station: "kitchen", vatRate: "REDUCED_1", confirmed: false },
+    { id: "new-wine", name: "Wine", station: "bar", vatRate: "NORMAL", confirmed: false },
+  ],
 };
 
 /** `POST /menu-imports/current/confirm` for `importDrafts.ready`: every item is new. */
