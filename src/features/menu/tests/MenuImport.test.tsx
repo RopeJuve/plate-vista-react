@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
+import type { ImportDraft } from "../importDraft";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
   mockConfirmImportResponse,
@@ -16,9 +17,12 @@ import {
 import { server } from "../../../mocks/server";
 import Menu from "../../../pages/Menu";
 
-// The category filter measures and scrolls its row, which jsdom cannot.
+// The category filter measures and scrolls its row, which jsdom cannot;
+// Radix Select also uses pointer capture.
 beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => undefined;
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => undefined;
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -165,7 +169,7 @@ describe("An Import Draft being read", () => {
     draft = importDrafts.ready;
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
-    expect(await screen.findByText("Schnitzel")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("Schnitzel")).toBeInTheDocument();
     expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
   });
 });
@@ -176,18 +180,19 @@ describe("A ready Import Draft", () => {
     renderMenu();
 
     const mains = await screen.findByRole("list", { name: "Mains" });
-    expect(within(mains).getByText("Schnitzel")).toBeInTheDocument();
-    expect(within(mains).getByText(/14,90\s€/)).toBeInTheDocument();
-    expect(within(mains).getByText("Mit Pommes und Salat")).toBeInTheDocument();
+    expect(within(mains).getByRole("textbox", { name: "Title of Schnitzel" })).toHaveValue("Schnitzel");
+    expect(within(mains).getByRole("textbox", { name: "Price of Schnitzel" })).toHaveValue("14,90");
+    expect(within(mains).getByRole("textbox", { name: "Description of Schnitzel" })).toHaveValue("Mit Pommes und Salat");
 
     const drinks = screen.getByRole("list", { name: "Drinks" });
-    expect(within(drinks).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Pils 0,3 l.*3,50\s€/),
-      expect.stringMatching(/Pils 0,5 l.*4,80\s€/),
+    const fields = (item: HTMLElement) => within(item).getAllByRole("textbox").map((field) => (field as HTMLInputElement).value);
+    expect(within(drinks).getAllByRole("listitem").map(fields)).toEqual([
+      ["Pils 0,3 l", "3,50", ""],
+      ["Pils 0,5 l", "4,80", ""],
     ]);
 
     const rest = screen.getByRole("list", { name: "No category yet" });
-    expect(within(rest).getByText("Tagessuppe")).toBeInTheDocument();
+    expect(within(rest).getByDisplayValue("Tagessuppe")).toBeInTheDocument();
     expect(within(rest).getByText("No price")).toBeInTheDocument();
   });
 
@@ -206,19 +211,195 @@ describe("A ready Import Draft", () => {
     await user.click(await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", { name: "Discard import" }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(deletes).toEqual([]);
-    expect(screen.getByText("Schnitzel")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Schnitzel")).toBeInTheDocument();
 
     await user.click(within(importSection()).getByRole("button", { name: "Discard import" }));
 
     await waitFor(() => expect(deletes).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText("Schnitzel")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByDisplayValue("Schnitzel")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Import menu")).toBeInTheDocument();
   });
 });
 
+/**
+ * Answers `GET /menu-imports/current` with `draft` and applies every
+ * `PATCH /menu-imports/current/items/:itemId` to it, as the API does.
+ * Returns the bodies of the edits, by item id.
+ */
+const serveDraft = (draft: ImportDraft) => {
+  let current = draft;
+  const edits: Array<[string, Record<string, unknown>]> = [];
+  server.use(
+    http.get(apiPaths.currentMenuImport, () => HttpResponse.json(current)),
+    http.patch(apiPaths.menuImportItem, async ({ request, params }) => {
+      const changes = (await request.json()) as Record<string, unknown>;
+      edits.push([String(params.itemId), changes]);
+      current = {
+        ...current,
+        items: current.items.map((item) => (item.id === params.itemId ? { ...item, ...changes } : item)),
+      };
+      return HttpResponse.json(current);
+    })
+  );
+  return edits;
+};
+
+/** Renders the menu and waits for the draft's items to sit under the restaurant's categories. */
+const renderReview = async () => {
+  const user = renderMenu();
+  await screen.findByRole("list", { name: "Mains" });
+  return user;
+};
+
+const row = (title: string) =>
+  within(importSection())
+    .getAllByRole("listitem")
+    .find((item) => within(item).queryByDisplayValue(title))!;
+
+describe("Reviewing an Import Draft", () => {
+  it("saves a corrected title and description as soon as the owner leaves the field", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    const title = await screen.findByRole("textbox", { name: "Title of Schnitzel" });
+    await user.clear(title);
+    await user.type(title, "Wiener Schnitzel");
+    await user.tab();
+    await waitFor(() => expect(edits).toEqual([["draft-item-schnitzel", { title: "Wiener Schnitzel" }]]));
+
+    const description = screen.getByRole("textbox", { name: "Description of Wiener Schnitzel" });
+    await user.clear(description);
+    await user.tab();
+    await waitFor(() => expect(edits).toHaveLength(2));
+    expect(edits[1]).toEqual(["draft-item-schnitzel", { description: null }]);
+  });
+
+  it("does not save a field the owner only passed through", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    await user.click(await screen.findByRole("textbox", { name: "Title of Schnitzel" }));
+    await user.tab();
+    await user.tab();
+
+    expect(edits).toEqual([]);
+  });
+
+  it("accepts a price with a comma or a point and saves it in cents", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    const pils = await screen.findByRole("textbox", { name: "Price of Pils 0,3 l" });
+    expect(pils).toHaveValue("3,50");
+    await user.clear(pils);
+    await user.type(pils, "3.80{Enter}");
+    await waitFor(() => expect(edits).toEqual([["draft-item-pils-03", { priceCents: 380 }]]));
+
+    const soup = screen.getByRole("textbox", { name: "Price of Tagessuppe" });
+    await user.type(soup, "4,50");
+    await user.tab();
+    await waitFor(() => expect(edits).toHaveLength(2));
+    expect(edits[1]).toEqual(["draft-item-soup", { priceCents: 450 }]);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Price of Tagessuppe" })).toHaveValue("4,50"));
+  });
+
+  it("explains a price it cannot read and does not save it", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    const pils = await screen.findByRole("textbox", { name: "Price of Pils 0,3 l" });
+    await user.clear(pils);
+    await user.type(pils, "free");
+    await user.tab();
+
+    expect(pils).toHaveAccessibleDescription("Enter a price like 4,50");
+    expect(pils).toBeInvalid();
+    expect(edits).toEqual([]);
+  });
+
+  it("shows the API's reason when a change is not saved", async () => {
+    mockCurrentImportResponse(200, importDrafts.ready);
+    mockResponse("patch", "menuImportItem", 400, { code: "VALIDATION", message: "Title is too long" });
+    const user = await renderReview();
+
+    const title = await screen.findByRole("textbox", { name: "Title of Schnitzel" });
+    await user.type(title, "!");
+    await user.tab();
+
+    expect(await screen.findByText("Title is too long")).toBeInTheDocument();
+  });
+
+  it("moves an item to another category", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    await user.click(await screen.findByRole("combobox", { name: "Category of Tagessuppe" }));
+    await user.click(await screen.findByRole("option", { name: "Mains" }));
+
+    await waitFor(() => expect(edits).toEqual([["draft-item-soup", { categoryId: "cat-mains" }]]));
+    const mains = await screen.findByRole("list", { name: "Mains" });
+    await waitFor(() => expect(within(mains).getByDisplayValue("Tagessuppe")).toBeInTheDocument());
+    expect(screen.queryByRole("list", { name: "No category yet" })).not.toBeInTheDocument();
+  });
+
+  it("leaves an item out and includes it again", async () => {
+    const edits = serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    await user.click(within(await waitFor(() => row("Pils 0,5 l"))).getByRole("button", { name: "Leave out" }));
+    await waitFor(() => expect(edits).toEqual([["draft-item-pils-05", { included: false }]]));
+    expect(await within(row("Pils 0,5 l")).findByText("Left out")).toBeInTheDocument();
+
+    await user.click(within(row("Pils 0,5 l")).getByRole("button", { name: "Include again" }));
+    await waitFor(() => expect(edits).toHaveLength(2));
+    expect(edits[1]).toEqual(["draft-item-pils-05", { included: true }]);
+    await waitFor(() => expect(within(row("Pils 0,5 l")).queryByText("Left out")).not.toBeInTheDocument());
+  });
+
+  it("flags an item without a price and keeps Confirm disabled, saying why, until it has one", async () => {
+    serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    const confirm = await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", {
+      name: "Confirm import",
+    });
+    expect(within(row("Tagessuppe")).getByText("No price")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Price of Tagessuppe" })).toBeInvalid();
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription("Tagessuppe has no price: add one or leave it out.");
+
+    await user.type(screen.getByRole("textbox", { name: "Price of Tagessuppe" }), "5{Enter}");
+
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(within(row("Tagessuppe")).queryByText("No price")).not.toBeInTheDocument();
+    expect(screen.queryByText(/has no price/)).not.toBeInTheDocument();
+  });
+
+  it("lets the draft be confirmed once the item without a price is left out", async () => {
+    serveDraft(importDrafts.ready);
+    const user = await renderReview();
+
+    const confirm = await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", {
+      name: "Confirm import",
+    });
+    expect(confirm).toBeDisabled();
+
+    await user.click(within(row("Tagessuppe")).getByRole("button", { name: "Leave out" }));
+
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(within(row("Tagessuppe")).queryByText("No price")).not.toBeInTheDocument();
+  });
+});
+
+/** `importDrafts.ready` with a price on the soup, so it can be confirmed. */
+const pricedDraft: ImportDraft = {
+  ...importDrafts.ready,
+  items: importDrafts.ready.items.map((item) => ({ ...item, priceCents: item.priceCents ?? 450 })),
+};
+
 describe("Confirming a ready Import Draft", () => {
   it("adds the items to the menu and says how many were added, updated and skipped", async () => {
-    mockCurrentImportResponse(200, importDrafts.ready);
+    mockCurrentImportResponse(200, pricedDraft);
     let confirmed = false;
     server.use(
       http.post(apiPaths.confirmMenuImport, () => {
@@ -251,7 +432,7 @@ describe("Confirming a ready Import Draft", () => {
   });
 
   it("explains a failed confirm and keeps the draft to try again", async () => {
-    mockCurrentImportResponse(200, importDrafts.ready);
+    mockCurrentImportResponse(200, pricedDraft);
     mockConfirmImportResponse(400, {
       code: "VALIDATION",
       message: "Some items cannot be added to the menu yet",
@@ -263,7 +444,7 @@ describe("Confirming a ready Import Draft", () => {
     expect(await within(importSection()).findByRole("alert")).toHaveTextContent(
       "Some items cannot be added to the menu yet"
     );
-    expect(within(importSection()).getByText("Schnitzel")).toBeInTheDocument();
+    expect(within(importSection()).getByDisplayValue("Schnitzel")).toBeInTheDocument();
     expect(within(importSection()).getByRole("button", { name: "Confirm import" })).toBeEnabled();
   });
 });

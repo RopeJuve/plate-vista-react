@@ -32,7 +32,7 @@ const MenuImportSection = ({
   categories: Category[];
   menuIsEmpty: boolean;
 }) => {
-  const { draft, discard } = importDraft;
+  const { draft, discard, setDraft } = importDraft;
   const offerImport = menuIsEmpty && (!draft || draft.status === "failed");
   const confirmed = !draft && confirmImport.counts;
   if (!draft && !offerImport && !startImport.uploading && !startImport.error && !confirmed) {
@@ -76,6 +76,7 @@ const MenuImportSection = ({
           categories={categories}
           confirmImport={confirmImport}
           onDiscard={handleDiscard}
+          onSaved={setDraft}
         />
       )}
       {confirmed && (

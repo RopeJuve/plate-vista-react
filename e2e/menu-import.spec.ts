@@ -2,10 +2,11 @@ import { expect, test } from "@playwright/test";
 
 /**
  * An owner imports their menu from a photo: it uploads, is read, they check
- * the Import Draft and confirm it, and the items are on the menu. The mock
- * API reads every photo as the same three beers; Lager is already on the menu.
+ * and correct the Import Draft and confirm it, and the items are on the menu.
+ * The mock API reads every photo as the same four beers, Radler without a
+ * price; Lager is already on the menu.
  */
-test("an owner imports menu items from a photo and confirms them", async ({ page }) => {
+test("an owner imports menu items from a photo, corrects them and confirms them", async ({ page }) => {
   // Cloudinary is outside the mock API: answer the signed upload here.
   const uploads: string[] = [];
   await page.route("https://api.cloudinary.com/v1_1/e2e/image/upload", async (route) => {
@@ -38,20 +39,43 @@ test("an owner imports menu items from a photo and confirms them", async ({ page
   expect(uploads).toHaveLength(1);
 
   // The draft is ready on the next poll: the owner checks it.
-  await expect(importArea.getByRole("heading", { name: "Import draft: 3 items found" })).toBeVisible();
+  await expect(importArea.getByRole("heading", { name: "Import draft: 4 items found" })).toBeVisible();
   const beers = importArea.getByRole("list", { name: "beer" });
-  await expect(beers.getByRole("listitem")).toHaveCount(3);
-  await expect(beers).toContainText("Hefeweizen vom Fass");
-  await expect(beers).toContainText(/5,20\s€/);
+  await expect(beers.getByRole("listitem")).toHaveCount(4);
+  await expect(beers.getByRole("textbox", { name: "Description of Weizen" })).toHaveValue("Hefeweizen vom Fass");
+  await expect(beers.getByRole("textbox", { name: "Price of Weizen" })).toHaveValue("5,20");
 
-  await importArea.getByRole("button", { name: "Confirm import" }).click();
+  // Radler has no price: Confirm waits until it has one.
+  const confirm = importArea.getByRole("button", { name: "Confirm import" });
+  await expect(confirm).toBeDisabled();
+  await expect(importArea.getByText("Radler has no price: add one or leave it out.")).toBeVisible();
+  await beers.getByRole("textbox", { name: "Price of Radler" }).fill("4.20");
+  await beers.getByRole("textbox", { name: "Price of Radler" }).press("Enter");
+  await expect(confirm).toBeEnabled();
+  await expect(beers.getByRole("textbox", { name: "Price of Radler" })).toHaveValue("4,20");
+
+  // The owner fixes a title and leaves the small Pils out.
+  await beers.getByRole("textbox", { name: "Title of Weizen" }).fill("Hefeweizen 0,5 l");
+  await beers.getByRole("textbox", { name: "Title of Weizen" }).press("Tab");
+  await expect(beers.getByRole("textbox", { name: "Title of Hefeweizen 0,5 l" })).toBeVisible();
+  const pils = beers.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Title of Pils 0,3 l" }) });
+  await pils.getByRole("button", { name: "Leave out" }).click();
+  await expect(pils.getByText("Left out")).toBeVisible();
+
+  // The changes are saved: they are still there after a reload.
+  await page.reload();
+  await expect(importArea.getByRole("textbox", { name: "Price of Radler" })).toHaveValue("4,20");
+  await expect(pils.getByText("Left out")).toBeVisible();
+
+  await confirm.click();
 
   await expect(importArea.getByText("2 added, 0 updated, 1 skipped")).toBeVisible();
-  await expect(importArea.getByRole("button", { name: "Confirm import" })).toBeHidden();
+  await expect(confirm).toBeHidden();
   await expect(page.getByText("3 items on the menu.")).toBeVisible();
-  for (const title of ["Lager", "Pils 0,3 l", "Weizen"]) {
+  for (const title of ["Lager", "Hefeweizen 0,5 l", "Radler"]) {
     await expect(page.getByRole("article").filter({ hasText: title })).toHaveCount(1);
   }
+  await expect(page.getByRole("article").filter({ hasText: "Pils 0,3 l" })).toHaveCount(0);
 
   // The draft is gone: a new import can start.
   await page.reload();

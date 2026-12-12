@@ -28,14 +28,15 @@ const sockets = new Set();
 /**
  * The one Menu Import a restaurant can have open. It is `reading` when
  * started and `ready` by the next time the dashboard asks, as if the menu
- * reader had found `importedItems` on the photos.
+ * reader had found `importedItems` on the photos (Radler without a price).
  */
 let importDraft = null;
 const importedItems = [
-  { title: "Pils 0,3 l", description: null, priceCents: 380, categoryId: "cat-beer" },
-  { title: "Weizen", description: "Hefeweizen vom Fass", priceCents: 520, categoryId: "cat-beer" },
-  { title: "Lager", description: null, priceCents: 450, categoryId: "cat-beer" },
-];
+  { id: "draft-item-pils", title: "Pils 0,3 l", description: null, priceCents: 380, categoryId: "cat-beer" },
+  { id: "draft-item-weizen", title: "Weizen", description: "Hefeweizen vom Fass", priceCents: 520, categoryId: "cat-beer" },
+  { id: "draft-item-lager", title: "Lager", description: null, priceCents: 450, categoryId: "cat-beer" },
+  { id: "draft-item-radler", title: "Radler", description: null, priceCents: null, categoryId: "cat-beer" },
+].map((item) => ({ ...item, included: true }));
 
 /** Fault injection for the E2E only — see POST /_test/faults. */
 const faults = { dropNextOrderCreate: false, failNextBoard: false };
@@ -642,14 +643,44 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Like the API: one correction to an item of the ready draft, answered with the whole draft.
+  const draftItem = /^\/menu-imports\/current\/items\/([^/]+)$/.exec(route);
+  if (req.method === "PATCH" && draftItem) {
+    if (importDraft?.status !== "ready") {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "No menu import is open" });
+      return;
+    }
+    const id = decodeURIComponent(draftItem[1]);
+    if (!importDraft.items.some((item) => item.id === id)) {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "This item is not in the menu import" });
+      return;
+    }
+    if ("priceCents" in body && !(Number.isInteger(body.priceCents) && body.priceCents > 0)) {
+      sendJson(res, 400, { code: "VALIDATION", message: "Price must be more than 0" });
+      return;
+    }
+    const fields = ["title", "description", "priceCents", "categoryId", "included"];
+    const changes = Object.fromEntries(Object.entries(body).filter(([field]) => fields.includes(field)));
+    importDraft = {
+      ...importDraft,
+      items: importDraft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)),
+    };
+    sendJson(res, 200, importDraft);
+    return;
+  }
+
   // Like the API: a title already on the menu is skipped, the rest are added.
   if (req.method === "POST" && route === "/menu-imports/current/confirm") {
     if (importDraft?.status !== "ready") {
       sendJson(res, 409, { code: "INVALID_TRANSITION", message: "Only a ready menu import can be confirmed" });
       return;
     }
+    if (importDraft.items.some((item) => item.included && item.priceCents == null)) {
+      sendJson(res, 400, { code: "IMPORT_DRAFT_PRICE_MISSING", message: "Add a price to every item, or leave it out" });
+      return;
+    }
     const counts = { added: 0, updated: 0, restored: 0, skipped: 0 };
-    for (const item of importDraft.items) {
+    for (const item of importDraft.items.filter((entry) => entry.included)) {
       if (menu.some((entry) => entry.title.trim().toLowerCase() === item.title.trim().toLowerCase())) {
         counts.skipped += 1;
         continue;

@@ -8,11 +8,19 @@ export type MenuSource = { url: string; kind: "photo"; bytes: number; name: stri
 
 /** A menu item the import found; the price is null when the menu prints none. */
 export type ImportDraftItem = {
+  id: string;
   title: string;
   description: string | null;
   priceCents: number | null;
   categoryId: string | null;
+  /** False when the owner left the item out: confirming does not add it. */
+  included: boolean;
 };
+
+/** `PATCH /menu-imports/current/items/:itemId`: any of these, saved at once. */
+export type DraftItemChanges = Partial<
+  Pick<ImportDraftItem, "title" | "description" | "categoryId" | "included"> & { priceCents: number }
+>;
 
 /** `GET /menu-imports/current` (plate-vista-api `serializeDraft`). */
 export type ImportDraft = {
