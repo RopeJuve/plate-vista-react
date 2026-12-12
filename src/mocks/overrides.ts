@@ -105,7 +105,7 @@ export const mockRemoveCardReaderResponse = (status: number, body?: unknown) =>
 export const mockCurrentImportResponse = (status: number, body?: unknown) =>
   mockResponse("get", "currentMenuImport", status, body);
 
-/** `(409, { code: "IMPORT_DRAFT_OPEN", message })`, `(503, ...)` or `(400, { code: "VALIDATION", ... })`. */
+/** `(409, { code: "IMPORT_DRAFT_OPEN", message })`, `(429, ...)` at the daily limit, `(503, ...)` or `(400, { code: "VALIDATION", ... })`. */
 export const mockStartImportResponse = (status: number, body?: unknown) =>
   mockResponse("post", "menuImports", status, body);
 
