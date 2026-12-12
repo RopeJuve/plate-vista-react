@@ -2,15 +2,20 @@ import { isAxiosError } from "axios";
 import { useState } from "react";
 import { apiMessage } from "../../../utils/notify";
 import type { ImportDraft } from "../importDraft";
+import { startImportFailure } from "../menuImportFailures";
 import { fetchMenuSourceSignature, startMenuImport, uploadMenuSource } from "../menuImportApi";
 import { menuSourceProblems } from "../menuSourceFiles";
 
 const FALLBACK = "The menu import could not be started";
 
-/** The API's own reason, or the upload's, so the owner knows what to change. */
+/**
+ * An open draft, the daily limit or an unavailable import in the dashboard's
+ * own words; otherwise the API's own reason, or the upload's, so the owner
+ * knows what to change.
+ */
 const startMessage = (error: unknown) => {
   if (isAxiosError(error)) {
-    return apiMessage(error, FALLBACK);
+    return startImportFailure(error.response?.status) ?? apiMessage(error, FALLBACK);
   }
   return error instanceof Error && error.message ? error.message : FALLBACK;
 };
@@ -19,9 +24,10 @@ const startMessage = (error: unknown) => {
  * Checks the chosen files, uploads them with the signed upload and starts
  * the import. Hands the new `reading` draft to `onStarted`. Files it cannot
  * take are listed in `refused`, one reason each, before anything is sent; any
- * other problem keeps its reason in `error`. Either way nothing starts.
+ * other problem keeps its reason in `error`. Either way nothing starts. When
+ * a draft is already open, `onDraftOpen` lets the page load it to finish or discard.
  */
-export const useStartMenuImport = (onStarted: (draft: ImportDraft) => void) => {
+export const useStartMenuImport = (onStarted: (draft: ImportDraft) => void, onDraftOpen: () => void) => {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [refused, setRefused] = useState<string[]>([]);
@@ -48,6 +54,9 @@ export const useStartMenuImport = (onStarted: (draft: ImportDraft) => void) => {
       onStarted(await startMenuImport(sources));
     } catch (startError) {
       setError(startMessage(startError));
+      if (isAxiosError(startError) && startError.response?.status === 409) {
+        onDraftOpen();
+      }
     } finally {
       setUploading(false);
     }

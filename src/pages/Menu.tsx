@@ -22,7 +22,7 @@ import type { MenuItem } from "@/types";
 const Menu = () => {
   const { menuItems, categories, loaded, reload, addItem, saveItem, removeItem } = useMenuItems();
   const importDraft = useImportDraft();
-  const startImport = useStartMenuImport(importDraft.setDraft);
+  const startImport = useStartMenuImport(importDraft.setDraft, () => void importDraft.refresh());
   const confirmImport = useConfirmMenuImport(() => {
     importDraft.setDraft(null);
     void reload();

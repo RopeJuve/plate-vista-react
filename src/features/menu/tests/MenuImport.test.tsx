@@ -200,17 +200,46 @@ describe("Uploading menu files", () => {
     expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
   });
 
-  it("explains why the API refused to start the import", async () => {
+  it("says a menu import is already open, and shows it to finish or discard", async () => {
+    const user = renderMenu();
+    const picker = await screen.findByLabelText("Import menu");
     mockStartImportResponse(409, {
       code: "IMPORT_DRAFT_OPEN",
       message: "A menu import is already open; discard it to start another",
     });
+    mockCurrentImportResponse(200, importDrafts.ready);
+
+    await user.upload(picker, [photo("page-1.jpg")]);
+
+    expect(await within(importSection()).findByRole("alert")).toHaveTextContent(
+      "A menu import is already open. Finish or discard it before you start a new one."
+    );
+    expect(await within(importSection()).findByDisplayValue("Schnitzel")).toBeInTheDocument();
+    expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
+  });
+
+  it("says when today's menu imports are used up", async () => {
+    mockStartImportResponse(429, { code: "RATE_LIMITED", message: "Too many requests" });
     const user = renderMenu();
 
     await user.upload(await screen.findByLabelText("Import menu"), [photo("page-1.jpg")]);
 
-    expect(await screen.findByText("A menu import is already open; discard it to start another")).toBeInTheDocument();
+    expect(await within(importSection()).findByRole("alert")).toHaveTextContent(
+      "You have reached today’s limit for menu imports. Try again tomorrow, or add items by hand."
+    );
     expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
+  });
+
+  it("says when menu import is unavailable and the owner can add items by hand", async () => {
+    mockStartImportResponse(503, { code: "INTERNAL", message: "Menu import is not configured" });
+    const user = renderMenu();
+
+    await user.upload(await screen.findByLabelText("Import menu"), [photo("page-1.jpg")]);
+
+    expect(await within(importSection()).findByRole("alert")).toHaveTextContent(
+      "Menu import is unavailable right now. Add items by hand, or try again later."
+    );
+    expect(screen.getByRole("button", { name: "Add New Item" })).toBeEnabled();
   });
 });
 
@@ -663,11 +692,23 @@ describe("Confirming a ready Import Draft", () => {
 });
 
 describe("A failed Import Draft", () => {
-  it("says the menu could not be read and lets the owner try again", async () => {
+  it("says no menu items were found and lets the owner try again", async () => {
     mockCurrentImportResponse(200, importDrafts.failed);
     renderMenu();
 
-    expect(await screen.findByText("We couldn’t read a menu from these photos.")).toBeInTheDocument();
+    expect(await screen.findByText("We couldn’t find any menu items in these files.")).toBeInTheDocument();
     expect(screen.getByLabelText("Import menu")).toBeInTheDocument();
+  });
+
+  it("starts a new import after a failed one", async () => {
+    mockResponse("get", "menuItems", 200, []);
+    mockCurrentImportResponse(200, importDrafts.failed);
+    const user = renderMenu();
+
+    expect(await screen.findByText("We couldn’t find any menu items in these files.")).toBeInTheDocument();
+    await user.upload(screen.getByLabelText("Import menu"), [photo("page-1.jpg")]);
+
+    expect(await screen.findByText("Reading your menu…")).toBeInTheDocument();
+    expect(screen.queryByText("We couldn’t find any menu items in these files.")).not.toBeInTheDocument();
   });
 });

@@ -45,7 +45,7 @@ export const useImportDraft = () => {
     }
   };
 
-  return { draft, loaded, setDraft, discard };
+  return { draft, loaded, setDraft, discard, refresh };
 };
 
 export type ImportDraftState = ReturnType<typeof useImportDraft>;
