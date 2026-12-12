@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * An owner imports their menu from a photo: it uploads, is read, they check
- * and correct the Import Draft and confirm it, and the items are on the menu.
- * The mock API reads every photo as the same four beers, Radler without a
+ * An owner imports their menu from a photo and a PDF: a Word file is refused,
+ * the two upload and are read, they check and correct the Import Draft and
+ * confirm it, and the items are on the menu. The mock API reads every import as the same four beers, Radler without a
  * price, and a Riesling under "Wein", a category the restaurant does not have
  * yet; Lager is already on the menu.
  */
-test("an owner imports menu items from a photo, corrects them and confirms them", async ({ page }) => {
+test("an owner imports menu items from a photo and a PDF, corrects them and confirms them", async ({ page }) => {
   // Cloudinary is outside the mock API: answer the signed upload here.
   const uploads: string[] = [];
   await page.route("https://api.cloudinary.com/v1_1/e2e/image/upload", async (route) => {
@@ -29,15 +29,27 @@ test("an owner imports menu items from a photo, corrects them and confirms them"
   await page.goto("/admin/menu");
   await expect(page.getByText("1 item on the menu.")).toBeVisible();
 
+  // A Word file is refused before anything is uploaded.
   await page.getByLabel("Import menu").setInputFiles({
-    name: "menu-card.jpg",
-    mimeType: "image/jpeg",
-    buffer: Buffer.from("not really a photo"),
+    name: "menu.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: Buffer.from("not a menu the import reads"),
   });
-
   const importArea = page.getByRole("region", { name: "Menu import" });
+  await expect(importArea.getByRole("list", { name: "Files that cannot be imported" })).toContainText(
+    "menu.docx: choose a photo (JPG, PNG, WebP or HEIC), a PDF, or an XLSX or CSV spreadsheet"
+  );
+  expect(uploads).toHaveLength(0);
+
+  // A photo and a PDF of the menu card go up together.
+  await page.getByLabel("Import menu").setInputFiles([
+    { name: "menu-card.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not really a photo") },
+    { name: "menu-card.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not really a PDF") },
+  ]);
+
   await expect(importArea.getByText("Reading your menu…")).toBeVisible();
-  expect(uploads).toHaveLength(1);
+  await expect(importArea.getByRole("list", { name: "Files that cannot be imported" })).toHaveCount(0);
+  expect(uploads).toHaveLength(2);
 
   // The draft is ready on the next poll: the owner checks it.
   await expect(importArea.getByRole("heading", { name: "Import draft: 5 items found" })).toBeVisible();

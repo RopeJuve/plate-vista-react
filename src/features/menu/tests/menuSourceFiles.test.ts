@@ -32,7 +32,7 @@ describe("menuSourceKind", () => {
   });
 
   it("reads nothing else", () => {
-    expect(menuSourceKind(file("menu.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))).toBeNull();
+    expect(menuSourceKind(file("menu.docx", "application/msword"))).toBeNull();
     expect(menuSourceKind(file("menu.gif", "image/gif"))).toBeNull();
     expect(menuSourceKind(file("menu"))).toBeNull();
   });
