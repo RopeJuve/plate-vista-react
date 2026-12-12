@@ -1,8 +1,7 @@
 import { Ban, Undo2 } from "lucide-react";
-import type { Category } from "./categoriesApi";
 import DraftCategorySelect from "./DraftCategorySelect";
 import DraftField, { type FieldReading } from "./DraftField";
-import type { DraftItemChanges, ImportDraftItem } from "./importDraft";
+import type { DraftCategoryOption, DraftItemChanges, ImportDraftItem } from "./importDraft";
 import { needsPrice, parsePrice, priceText } from "./importDraftReview";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,11 +21,11 @@ const readPrice = (text: string): FieldReading<number | null> => {
 /** One menu item the import found, corrected in place before it goes on the menu. */
 const DraftItemRow = ({
   item,
-  categories,
+  categoryOptions,
   onEdit,
 }: {
   item: ImportDraftItem;
-  categories: Category[];
+  categoryOptions: DraftCategoryOption[];
   onEdit: (changes: DraftItemChanges) => void;
 }) => {
   const noPrice = needsPrice(item);
@@ -70,7 +69,7 @@ const DraftItemRow = ({
         <DraftCategorySelect
           label={`Category of ${item.title}`}
           value={item.categoryId}
-          categories={categories}
+          options={categoryOptions}
           onChange={(categoryId) => onEdit({ categoryId })}
         />
         {!item.included && <span className="text-sm font-semibold text-ink-soft">Left out</span>}

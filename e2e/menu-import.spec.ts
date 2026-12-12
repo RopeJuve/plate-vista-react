@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
  * An owner imports their menu from a photo: it uploads, is read, they check
  * and correct the Import Draft and confirm it, and the items are on the menu.
  * The mock API reads every photo as the same four beers, Radler without a
- * price; Lager is already on the menu.
+ * price, and a Riesling under "Wein", a category the restaurant does not have
+ * yet; Lager is already on the menu.
  */
 test("an owner imports menu items from a photo, corrects them and confirms them", async ({ page }) => {
   // Cloudinary is outside the mock API: answer the signed upload here.
@@ -39,14 +40,26 @@ test("an owner imports menu items from a photo, corrects them and confirms them"
   expect(uploads).toHaveLength(1);
 
   // The draft is ready on the next poll: the owner checks it.
-  await expect(importArea.getByRole("heading", { name: "Import draft: 4 items found" })).toBeVisible();
+  await expect(importArea.getByRole("heading", { name: "Import draft: 5 items found" })).toBeVisible();
   const beers = importArea.getByRole("list", { name: "beer" });
   await expect(beers.getByRole("listitem")).toHaveCount(4);
   await expect(beers.getByRole("textbox", { name: "Description of Weizen" })).toHaveValue("Hefeweizen vom Fass");
   await expect(beers.getByRole("textbox", { name: "Price of Weizen" })).toHaveValue("5,20");
 
-  // Radler has no price: Confirm waits until it has one.
+  // Wein is a new category: Confirm waits until the owner has checked it.
   const confirm = importArea.getByRole("button", { name: "Confirm import" });
+  await expect(confirm).toBeDisabled();
+  const wein = importArea.getByRole("list", { name: "New categories" }).getByRole("listitem");
+  await expect(wein.getByText("Needs confirming")).toBeVisible();
+  await expect(wein.getByRole("combobox", { name: "Station for Wein" })).toHaveText("Bar");
+  await expect(wein.getByRole("combobox", { name: "VAT rate for Wein" })).toHaveText("Drinks, 19 %");
+  await expect(importArea.getByRole("list", { name: "Wein" }).getByRole("textbox", { name: "Title of Riesling 0,2 l" })).toBeVisible();
+  await wein.getByRole("textbox", { name: "Name of new category Wein" }).fill("Weine");
+  await wein.getByRole("textbox", { name: "Name of new category Wein" }).press("Enter");
+  await expect(wein.getByText("Confirmed")).toBeVisible();
+  await expect(importArea.getByRole("list", { name: "Weine" }).getByRole("listitem")).toHaveCount(1);
+
+  // Radler has no price: Confirm waits until it has one.
   await expect(confirm).toBeDisabled();
   await expect(importArea.getByText("Radler has no price: add one or leave it out.")).toBeVisible();
   await beers.getByRole("textbox", { name: "Price of Radler" }).fill("4.20");
@@ -66,16 +79,21 @@ test("an owner imports menu items from a photo, corrects them and confirms them"
   await page.reload();
   await expect(importArea.getByRole("textbox", { name: "Price of Radler" })).toHaveValue("4,20");
   await expect(pils.getByText("Left out")).toBeVisible();
+  await expect(wein.getByText("Confirmed")).toBeVisible();
 
   await confirm.click();
 
-  await expect(importArea.getByText("2 added, 0 updated, 1 skipped")).toBeVisible();
+  await expect(importArea.getByText("3 added, 0 updated, 1 skipped")).toBeVisible();
   await expect(confirm).toBeHidden();
-  await expect(page.getByText("3 items on the menu.")).toBeVisible();
-  for (const title of ["Lager", "Hefeweizen 0,5 l", "Radler"]) {
+  await expect(page.getByText("4 items on the menu.")).toBeVisible();
+  for (const title of ["Lager", "Hefeweizen 0,5 l", "Radler", "Riesling 0,2 l"]) {
     await expect(page.getByRole("article").filter({ hasText: title })).toHaveCount(1);
   }
   await expect(page.getByRole("article").filter({ hasText: "Pils 0,3 l" })).toHaveCount(0);
+  // Weine is now one of the restaurant's categories, with Riesling in it.
+  await page.getByRole("tab", { name: "Weine" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toContainText("Riesling 0,2 l");
 
   // The draft is gone: a new import can start.
   await page.reload();
