@@ -112,3 +112,39 @@ test("an owner imports menu items from a photo and a PDF, corrects them and conf
   await expect(page.getByLabel("Import menu")).toBeVisible();
   await expect(page.getByRole("region", { name: "Menu import" })).toHaveCount(0);
 });
+
+test("an owner whose files have no menu on them is told so and imports other files", async ({ page }) => {
+  await page.route("https://api.cloudinary.com/v1_1/e2e/image/upload", (route) =>
+    route.fulfill({
+      json: { secure_url: "https://res.cloudinary.com/e2e/image/upload/v1/plate-vista/rest-1/imports/page.jpg" },
+    })
+  );
+
+  await page.goto("/register");
+  await page.getByLabel("Restaurant name").fill("Dune");
+  await page.getByLabel("URL slug").fill("dune");
+  await page.getByLabel("Your name").fill("Ines");
+  await page.getByLabel("Email").fill("ines@dune.test");
+  await page.getByLabel("Password").fill("secret1");
+  await page.getByRole("button", { name: "Create restaurant" }).click();
+  await expect(page).toHaveURL(/\/admin/);
+
+  await page.goto("/admin/menu");
+  const importArea = page.getByRole("region", { name: "Menu import" });
+
+  await page.getByLabel("Import menu").setInputFiles({
+    name: "blank-page.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("a photo of a wall"),
+  });
+  await expect(importArea.getByText("We couldn’t find any menu items in these files.")).toBeVisible();
+
+  // The failed draft does not block a new import.
+  await page.getByLabel("Import menu").setInputFiles({
+    name: "menu-card.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("not really a photo"),
+  });
+  await expect(importArea.getByRole("heading", { name: "Import draft: 5 items found" })).toBeVisible();
+  await expect(importArea.getByText("We couldn’t find any menu items in these files.")).toHaveCount(0);
+});
