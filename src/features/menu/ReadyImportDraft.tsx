@@ -1,22 +1,32 @@
 import { Check, LoaderCircle, Trash2 } from "lucide-react";
 import type { Category } from "./categoriesApi";
 import type { ConfirmMenuImport } from "./hooks/useConfirmMenuImport";
+import { useEditDraftItem } from "./hooks/useEditDraftItem";
 import type { ImportDraft } from "./importDraft";
+import { confirmBlocker } from "./importDraftReview";
 import ImportDraftItems from "./ImportDraftItems";
 import { Button } from "@/components/ui/button";
 
-/** A `ready` Import Draft: its items, and confirming or discarding it. */
+const BLOCKER_ID = "import-confirm-blocker";
+
+/** A `ready` Import Draft: its items to correct, and confirming or discarding it. */
 const ReadyImportDraft = ({
   draft,
   categories,
   confirmImport,
   onDiscard,
+  onSaved,
 }: {
   draft: ImportDraft;
   categories: Category[];
   confirmImport: ConfirmMenuImport;
   onDiscard: () => void;
-}) => (
+  onSaved: (draft: ImportDraft) => void;
+}) => {
+  const { editItem } = useEditDraftItem(onSaved);
+  const blocker = confirmBlocker(draft.items);
+
+  return (
   <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-bold">
@@ -33,7 +43,12 @@ const ReadyImportDraft = ({
           <Trash2 aria-hidden="true" />
           Discard import
         </Button>
-        <Button type="button" disabled={confirmImport.confirming} onClick={() => void confirmImport.confirm()}>
+        <Button
+          type="button"
+          disabled={confirmImport.confirming || blocker !== null}
+          aria-describedby={blocker ? BLOCKER_ID : undefined}
+          onClick={() => void confirmImport.confirm()}
+        >
           {confirmImport.confirming ? (
             <LoaderCircle className="animate-spin" aria-hidden="true" />
           ) : (
@@ -43,13 +58,19 @@ const ReadyImportDraft = ({
         </Button>
       </div>
     </div>
+    {blocker && (
+      <p id={BLOCKER_ID} className="mb-4 text-sm font-semibold text-alert-ink">
+        {blocker}
+      </p>
+    )}
     {confirmImport.error && (
       <p role="alert" className="mb-4 text-sm font-semibold text-alert-ink">
         {confirmImport.error}
       </p>
     )}
-    <ImportDraftItems items={draft.items} categories={categories} />
+    <ImportDraftItems items={draft.items} categories={categories} onEdit={editItem} />
   </>
-);
+  );
+};
 
 export default ReadyImportDraft;
