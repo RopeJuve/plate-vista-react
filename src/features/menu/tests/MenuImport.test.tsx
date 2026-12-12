@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
 import { AuthProvider } from "../../../contexts/AuthContext";
-import { importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
+import { draftWithNewCategories, importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
 import type { ImportDraft } from "../importDraft";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
@@ -223,8 +223,9 @@ describe("A ready Import Draft", () => {
 
 /**
  * Answers `GET /menu-imports/current` with `draft` and applies every
- * `PATCH /menu-imports/current/items/:itemId` to it, as the API does.
- * Returns the bodies of the edits, by item id.
+ * `PATCH /menu-imports/current/items/:itemId` and
+ * `PATCH /menu-imports/current/categories/:categoryId` to it, as the API does.
+ * Returns the bodies of the edits, by item or category id.
  */
 const serveDraft = (draft: ImportDraft) => {
   let current = draft;
@@ -237,6 +238,17 @@ const serveDraft = (draft: ImportDraft) => {
       current = {
         ...current,
         items: current.items.map((item) => (item.id === params.itemId ? { ...item, ...changes } : item)),
+      };
+      return HttpResponse.json(current);
+    }),
+    http.patch(apiPaths.menuImportCategory, async ({ request, params }) => {
+      const changes = (await request.json()) as Record<string, unknown>;
+      edits.push([String(params.categoryId), changes]);
+      current = {
+        ...current,
+        proposedCategories: current.proposedCategories.map((category) =>
+          category.id === params.categoryId ? { ...category, ...changes, confirmed: true } : category
+        ),
       };
       return HttpResponse.json(current);
     })
@@ -388,6 +400,150 @@ describe("Reviewing an Import Draft", () => {
 
     await waitFor(() => expect(confirm).toBeEnabled());
     expect(within(row("Tagessuppe")).queryByText("No price")).not.toBeInTheDocument();
+  });
+});
+
+const newCategories = () => within(importSection()).getByRole("list", { name: "New categories" });
+
+const proposal = (name: string) =>
+  within(newCategories())
+    .getAllByRole("listitem")
+    .find((entry) => within(entry).queryByDisplayValue(name))!;
+
+const confirmButton = async () =>
+  within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", { name: "Confirm import" });
+
+/** Renders the menu and waits for the draft's proposed categories. */
+const renderNewCategories = async () => {
+  const user = renderMenu();
+  await screen.findByRole("list", { name: "New categories" });
+  return user;
+};
+
+describe("New categories an Import Draft proposes", () => {
+  it("shows each one with its suggested station and VAT rate, waiting to be confirmed", async () => {
+    serveDraft(draftWithNewCategories);
+    await renderNewCategories();
+
+    const desserts = proposal("Desserts");
+    expect(within(desserts).getByRole("textbox", { name: "Name of new category Desserts" })).toHaveValue("Desserts");
+    expect(within(desserts).getByRole("combobox", { name: "Station for Desserts" })).toHaveTextContent("Kitchen");
+    expect(within(desserts).getByRole("combobox", { name: "VAT rate for Desserts" })).toHaveTextContent("Food, 7 %");
+    expect(within(desserts).getByText("Needs confirming")).toBeInTheDocument();
+
+    const wine = proposal("Wine");
+    expect(within(wine).getByRole("combobox", { name: "Station for Wine" })).toHaveTextContent("Bar");
+    expect(within(wine).getByRole("combobox", { name: "VAT rate for Wine" })).toHaveTextContent("Drinks, 19 %");
+    expect(within(wine).getByText("No items: it will not be added")).toBeInTheDocument();
+
+    const dessertItems = within(importSection()).getByRole("list", { name: "Desserts" });
+    expect(within(dessertItems).getByDisplayValue("Tiramisu")).toBeInTheDocument();
+  });
+
+  it("keeps Confirm import disabled, saying why, until a used new category is confirmed as suggested", async () => {
+    const edits = serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    const confirm = await confirmButton();
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription("Confirm the new category Desserts: check its station and VAT rate.");
+
+    await user.click(within(proposal("Desserts")).getByRole("button", { name: "Confirm Desserts" }));
+
+    await waitFor(() => expect(edits).toEqual([["new-desserts", {}]]));
+    expect(await within(proposal("Desserts")).findByText("Confirmed")).toBeInTheDocument();
+    expect(within(proposal("Desserts")).queryByRole("button", { name: "Confirm Desserts" })).not.toBeInTheDocument();
+    await waitFor(() => expect(confirm).toBeEnabled());
+  });
+
+  it("saves a changed station and VAT rate, which confirms the category", async () => {
+    const edits = serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    await user.click(within(proposal("Desserts")).getByRole("combobox", { name: "Station for Desserts" }));
+    await user.click(await screen.findByRole("option", { name: "Bar" }));
+    await waitFor(() => expect(edits).toEqual([["new-desserts", { station: "bar" }]]));
+
+    await user.click(within(proposal("Desserts")).getByRole("combobox", { name: "VAT rate for Desserts" }));
+    await user.click(await screen.findByRole("option", { name: "Drinks, 19 %" }));
+    await waitFor(() => expect(edits).toHaveLength(2));
+    expect(edits[1]).toEqual(["new-desserts", { vatRate: "NORMAL" }]);
+
+    expect(await within(proposal("Desserts")).findByText("Confirmed")).toBeInTheDocument();
+    expect(within(proposal("Desserts")).getByRole("combobox", { name: "Station for Desserts" })).toHaveTextContent("Bar");
+    await waitFor(async () => expect(await confirmButton()).toBeEnabled());
+  });
+
+  it("renames a new category, and its items are listed under the new name", async () => {
+    const edits = serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    const name = within(proposal("Desserts")).getByRole("textbox", { name: "Name of new category Desserts" });
+    await user.clear(name);
+    await user.type(name, "Nachspeisen{Enter}");
+
+    await waitFor(() => expect(edits).toEqual([["new-desserts", { name: "Nachspeisen" }]]));
+    const renamed = await within(importSection()).findByRole("list", { name: "Nachspeisen" });
+    expect(within(renamed).getByDisplayValue("Tiramisu")).toBeInTheDocument();
+    expect(within(proposal("Nachspeisen")).getByText("Confirmed")).toBeInTheDocument();
+  });
+
+  it("does not save an empty name", async () => {
+    const edits = serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    const name = within(proposal("Desserts")).getByRole("textbox", { name: "Name of new category Desserts" });
+    await user.clear(name);
+    await user.tab();
+
+    expect(name).toHaveAccessibleDescription("Add a name");
+    expect(edits).toEqual([]);
+  });
+
+  it("shows the API's reason when a name is already taken", async () => {
+    serveDraft(draftWithNewCategories);
+    mockResponse("patch", "menuImportCategory", 409, {
+      code: "VALIDATION",
+      message: "A category with this name already exists",
+    });
+    const user = await renderNewCategories();
+
+    const desserts = proposal("Desserts");
+    const name = within(desserts).getByRole("textbox", { name: "Name of new category Desserts" });
+    await user.clear(name);
+    await user.type(name, "Mains{Enter}");
+
+    expect(await screen.findByText("A category with this name already exists")).toBeInTheDocument();
+    expect(within(desserts).getByText("Needs confirming")).toBeInTheDocument();
+  });
+
+  it("moves an item into a new category, which then has to be confirmed too", async () => {
+    const edits = serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    await user.click(within(importSection()).getByRole("combobox", { name: "Category of Schnitzel" }));
+    await user.click(await screen.findByRole("option", { name: "Wine (new)" }));
+
+    await waitFor(() => expect(edits).toEqual([["draft-item-schnitzel", { categoryId: "new-wine" }]]));
+    const wineItems = await within(importSection()).findByRole("list", { name: "Wine" });
+    expect(within(wineItems).getByDisplayValue("Schnitzel")).toBeInTheDocument();
+    expect(within(proposal("Wine")).getByText("Needs confirming")).toBeInTheDocument();
+    expect(await confirmButton()).toHaveAccessibleDescription(
+      "Confirm the 2 new categories: check their station and VAT rate."
+    );
+  });
+
+  it("lets the draft be confirmed once no included item is in the unconfirmed category", async () => {
+    serveDraft(draftWithNewCategories);
+    const user = await renderNewCategories();
+
+    const confirm = await confirmButton();
+    expect(confirm).toBeDisabled();
+
+    await user.click(within(row("Tiramisu")).getByRole("button", { name: "Leave out" }));
+
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(within(proposal("Desserts")).getByText("No items: it will not be added")).toBeInTheDocument();
   });
 });
 

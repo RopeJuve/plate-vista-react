@@ -1,12 +1,20 @@
 import { http, HttpResponse } from "msw";
-import type { ImportDraftItem, MenuSource } from "../../features/menu/importDraft";
-import { confirmCounts, importDrafts, menuItems, menuSourceSignature } from "../fixtures/menuImports";
+import type { ImportDraftItem, MenuSource, ProposedCategoryChanges } from "../../features/menu/importDraft";
+import {
+  confirmCounts,
+  draftWithNewCategories,
+  importDrafts,
+  menuItems,
+  menuSourceSignature,
+} from "../fixtures/menuImports";
 import { apiPaths } from "./paths";
 
 /**
  * Menu Import (plate-vista-api `menuImport.routes.js`). No draft is open by
  * default; starting one answers 202 with a `reading` draft of the sent sources.
- * Editing an item answers `importDrafts.ready` with that one change applied.
+ * Editing an item answers `importDrafts.ready` with that one change applied;
+ * editing a proposed category answers `draftWithNewCategories` with it changed
+ * and confirmed.
  */
 export const menuImportHandlers = [
   http.get(apiPaths.menuItems, () => HttpResponse.json(menuItems)),
@@ -28,6 +36,13 @@ export const menuImportHandlers = [
     const changes = (await request.json()) as Partial<ImportDraftItem>;
     const items = importDrafts.ready.items.map((item) => (item.id === params.itemId ? { ...item, ...changes } : item));
     return HttpResponse.json({ ...importDrafts.ready, items });
+  }),
+  http.patch(apiPaths.menuImportCategory, async ({ request, params }) => {
+    const changes = (await request.json()) as ProposedCategoryChanges;
+    const proposedCategories = draftWithNewCategories.proposedCategories.map((category) =>
+      category.id === params.categoryId ? { ...category, ...changes, confirmed: true } : category
+    );
+    return HttpResponse.json({ ...draftWithNewCategories, proposedCategories });
   }),
   http.post(apiPaths.confirmMenuImport, () => HttpResponse.json(confirmCounts)),
   http.delete(apiPaths.currentMenuImport, () => new HttpResponse(null, { status: 204 })),

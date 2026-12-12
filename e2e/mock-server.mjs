@@ -28,7 +28,9 @@ const sockets = new Set();
 /**
  * The one Menu Import a restaurant can have open. It is `reading` when
  * started and `ready` by the next time the dashboard asks, as if the menu
- * reader had found `importedItems` on the photos (Radler without a price).
+ * reader had found `importedItems` on the photos (Radler without a price)
+ * and proposed `proposedCategories` for a heading the restaurant has no
+ * category for.
  */
 let importDraft = null;
 const importedItems = [
@@ -36,7 +38,9 @@ const importedItems = [
   { id: "draft-item-weizen", title: "Weizen", description: "Hefeweizen vom Fass", priceCents: 520, categoryId: "cat-beer" },
   { id: "draft-item-lager", title: "Lager", description: null, priceCents: 450, categoryId: "cat-beer" },
   { id: "draft-item-radler", title: "Radler", description: null, priceCents: null, categoryId: "cat-beer" },
+  { id: "draft-item-riesling", title: "Riesling 0,2 l", description: null, priceCents: 590, categoryId: "new-wein" },
 ].map((item) => ({ ...item, included: true }));
+const proposedCategories = [{ id: "new-wein", name: "Wein", station: "bar", vatRate: "NORMAL", confirmed: false }];
 
 /** Fault injection for the E2E only — see POST /_test/faults. */
 const faults = { dropNextOrderCreate: false, failNextBoard: false };
@@ -618,6 +622,7 @@ const server = http.createServer(async (req, res) => {
       status: "reading",
       sources: body.sources ?? [],
       items: [],
+      proposedCategories: [],
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
     };
@@ -631,7 +636,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (importDraft.status === "reading") {
-      importDraft = { ...importDraft, status: "ready", items: importedItems };
+      importDraft = { ...importDraft, status: "ready", items: importedItems, proposedCategories };
     }
     sendJson(res, 200, importDraft);
     return;
@@ -669,7 +674,35 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Like the API: a title already on the menu is skipped, the rest are added.
+  // Like the API: renames a proposed category or sets its station and VAT rate, and confirms it.
+  const draftCategory = /^\/menu-imports\/current\/categories\/([^/]+)$/.exec(route);
+  if (req.method === "PATCH" && draftCategory) {
+    const id = decodeURIComponent(draftCategory[1]);
+    if (importDraft?.status !== "ready" || !importDraft.proposedCategories.some((category) => category.id === id)) {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "This category is not proposed by the menu import" });
+      return;
+    }
+    const name = typeof body.name === "string" ? body.name.trim() : undefined;
+    const taken = (category) => category.name.toLowerCase() === name.toLowerCase();
+    if (name && (categories.some(taken) || importDraft.proposedCategories.some((c) => c.id !== id && taken(c)))) {
+      sendJson(res, 409, { code: "VALIDATION", message: "A category with this name already exists" });
+      return;
+    }
+    const changes = Object.fromEntries(
+      Object.entries({ name, station: body.station, vatRate: body.vatRate }).filter(([, value]) => value !== undefined)
+    );
+    importDraft = {
+      ...importDraft,
+      proposedCategories: importDraft.proposedCategories.map((category) =>
+        category.id === id ? { ...category, ...changes, confirmed: true } : category
+      ),
+    };
+    sendJson(res, 200, importDraft);
+    return;
+  }
+
+  // Like the API: a title already on the menu is skipped, the rest are added,
+  // with the confirmed proposed categories they are in.
   if (req.method === "POST" && route === "/menu-imports/current/confirm") {
     if (importDraft?.status !== "ready") {
       sendJson(res, 409, { code: "INVALID_TRANSITION", message: "Only a ready menu import can be confirmed" });
@@ -679,8 +712,21 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 400, { code: "IMPORT_DRAFT_PRICE_MISSING", message: "Add a price to every item, or leave it out" });
       return;
     }
+    const chosen = importDraft.items.filter((entry) => entry.included);
+    const used = importDraft.proposedCategories.filter((category) => chosen.some((item) => item.categoryId === category.id));
+    if (used.some((category) => !category.confirmed)) {
+      sendJson(res, 409, {
+        code: "IMPORT_DRAFT_CATEGORY_UNCONFIRMED",
+        message: "Confirm the Station and VAT rate of every new category",
+      });
+      return;
+    }
+    for (const { id, name, station, vatRate } of used) {
+      const position = Math.max(0, ...categories.map((entry) => entry.position)) + 1;
+      categories.push({ _id: id, name, station, vatRate, position });
+    }
     const counts = { added: 0, updated: 0, restored: 0, skipped: 0 };
-    for (const item of importDraft.items.filter((entry) => entry.included)) {
+    for (const item of chosen) {
       if (menu.some((entry) => entry.title.trim().toLowerCase() === item.title.trim().toLowerCase())) {
         counts.skipped += 1;
         continue;

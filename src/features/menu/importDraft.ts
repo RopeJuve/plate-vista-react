@@ -1,4 +1,5 @@
-import type { Category } from "./categoriesApi";
+import type { VatRate } from "../../shared/api/payments";
+import type { Category, Station } from "./categoriesApi";
 
 /** `reading` until the API has read the Menu Sources; then `ready`, or `failed`. */
 export type ImportDraftStatus = "reading" | "ready" | "failed";
@@ -22,30 +23,62 @@ export type DraftItemChanges = Partial<
   Pick<ImportDraftItem, "title" | "description" | "categoryId" | "included"> & { priceCents: number }
 >;
 
+/**
+ * A menu heading that fits none of the restaurant's categories. Confirming the
+ * import creates it, once the owner has confirmed it, if an included item is in it.
+ */
+export type ProposedCategory = {
+  id: string;
+  name: string;
+  station: Station;
+  vatRate: VatRate;
+  /** True once the owner has confirmed its name, Station and VAT Rate. */
+  confirmed: boolean;
+};
+
+/** `PATCH /menu-imports/current/categories/:categoryId`: any of these; saving also confirms it. */
+export type ProposedCategoryChanges = Partial<Pick<ProposedCategory, "name" | "station" | "vatRate">>;
+
 /** `GET /menu-imports/current` (plate-vista-api `serializeDraft`). */
 export type ImportDraft = {
   id: string;
   status: ImportDraftStatus;
   sources: MenuSource[];
   items: ImportDraftItem[];
+  proposedCategories: ProposedCategory[];
   createdAt: string;
   expiresAt: string;
 };
 
-export type DraftGroup = { id: string; name: string; items: ImportDraftItem[] };
+/** A category a draft item can go into: one of the restaurant's, or one the import proposes. */
+export type DraftCategoryOption = { id: string; name: string; proposed: boolean };
+
+/** The restaurant's categories in menu order, then the draft's proposed new ones in menu-card order. */
+export const draftCategoryOptions = (categories: Category[], proposed: ProposedCategory[]): DraftCategoryOption[] => [
+  ...categories.map((category) => ({ id: category._id, name: category.name, proposed: false })),
+  ...proposed.map((category) => ({ id: category.id, name: category.name, proposed: true })),
+];
+
+export type DraftGroup = DraftCategoryOption & { items: ImportDraftItem[] };
 
 export const UNCATEGORISED = "No category yet";
 
-/** Draft items under their categories in menu order; items with no known category come last. */
-export const groupDraftItems = (items: ImportDraftItem[], categories: Category[]): DraftGroup[] => {
-  const known = new Set(categories.map((category) => category._id));
-  const groups = categories.map((category) => ({
-    id: category._id,
-    name: category.name,
-    items: items.filter((item) => item.categoryId === category._id),
-  }));
+/**
+ * Draft items under their categories in menu order, then under the proposed
+ * new ones; items with no known category come last.
+ */
+export const groupDraftItems = (
+  items: ImportDraftItem[],
+  categories: Category[],
+  proposed: ProposedCategory[] = []
+): DraftGroup[] => {
+  const options = draftCategoryOptions(categories, proposed);
+  const known = new Set(options.map((option) => option.id));
+  const groups = options.map((option) => ({ ...option, items: items.filter((item) => item.categoryId === option.id) }));
   const rest = items.filter((item) => !item.categoryId || !known.has(item.categoryId));
-  return [...groups, { id: "", name: UNCATEGORISED, items: rest }].filter((group) => group.items.length > 0);
+  return [...groups, { id: "", name: UNCATEGORISED, proposed: false, items: rest }].filter(
+    (group) => group.items.length > 0
+  );
 };
 
 /** What the file picker offers: the photo types the API reads. */

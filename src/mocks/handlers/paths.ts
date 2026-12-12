@@ -11,6 +11,7 @@ export const apiPaths = {
   currentMenuImport: "*/menu-imports/current",
   confirmMenuImport: "*/menu-imports/current/confirm",
   menuImportItem: "*/menu-imports/current/items/:itemId",
+  menuImportCategory: "*/menu-imports/current/categories/:categoryId",
   cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/image/upload",
   legal: "*/restaurant/legal",
   profile: "*/restaurant/profile",
