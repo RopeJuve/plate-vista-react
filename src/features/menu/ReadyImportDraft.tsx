@@ -2,9 +2,11 @@ import { Check, LoaderCircle, Trash2 } from "lucide-react";
 import type { Category } from "./categoriesApi";
 import type { ConfirmMenuImport } from "./hooks/useConfirmMenuImport";
 import { useEditDraftItem } from "./hooks/useEditDraftItem";
+import { useEditProposedCategory } from "./hooks/useEditProposedCategory";
 import type { ImportDraft } from "./importDraft";
 import { confirmBlocker } from "./importDraftReview";
 import ImportDraftItems from "./ImportDraftItems";
+import ProposedCategories from "./ProposedCategories";
 import { Button } from "@/components/ui/button";
 
 const BLOCKER_ID = "import-confirm-blocker";
@@ -24,7 +26,8 @@ const ReadyImportDraft = ({
   onSaved: (draft: ImportDraft) => void;
 }) => {
   const { editItem } = useEditDraftItem(onSaved);
-  const blocker = confirmBlocker(draft.items);
+  const { editCategory } = useEditProposedCategory(onSaved);
+  const blocker = confirmBlocker(draft.items, draft.proposedCategories);
 
   return (
     <>
@@ -68,7 +71,15 @@ const ReadyImportDraft = ({
           {confirmImport.error}
         </p>
       )}
-      <ImportDraftItems items={draft.items} categories={categories} onEdit={editItem} />
+      {draft.proposedCategories.length > 0 && (
+        <ProposedCategories categories={draft.proposedCategories} items={draft.items} onEdit={editCategory} />
+      )}
+      <ImportDraftItems
+        items={draft.items}
+        categories={categories}
+        proposedCategories={draft.proposedCategories}
+        onEdit={editItem}
+      />
     </>
   );
 };

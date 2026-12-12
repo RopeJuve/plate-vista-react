@@ -1,29 +1,28 @@
-import type { Category } from "./categoriesApi";
-import { UNCATEGORISED } from "./importDraft";
+import { UNCATEGORISED, type DraftCategoryOption } from "./importDraft";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/** Which of the restaurant's categories an imported item goes into. */
+/** Which category an imported item goes into: one of the restaurant's, or a new one the import proposes. */
 const DraftCategorySelect = ({
   label,
   value,
-  categories,
+  options,
   onChange,
 }: {
   label: string;
   value: string | null;
-  categories: Category[];
+  options: DraftCategoryOption[];
   onChange: (categoryId: string) => void;
 }) => {
-  const known = categories.some((category) => category._id === value);
+  const known = options.some((option) => option.id === value);
   return (
     <Select value={known && value ? value : ""} onValueChange={onChange}>
       <SelectTrigger aria-label={label} className="h-9 w-44">
         <SelectValue placeholder={UNCATEGORISED} />
       </SelectTrigger>
       <SelectContent>
-        {categories.map((category) => (
-          <SelectItem key={category._id} value={category._id}>
-            {category.name}
+        {options.map((option) => (
+          <SelectItem key={option.id} value={option.id}>
+            {option.proposed ? `${option.name} (new)` : option.name}
           </SelectItem>
         ))}
       </SelectContent>

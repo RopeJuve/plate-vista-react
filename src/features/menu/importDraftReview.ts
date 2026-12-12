@@ -21,9 +21,13 @@ export const priceText = (cents: number | null): string =>
 /** An item still in the import that cannot reach the menu until it has a price. */
 export const needsPrice = (item: ImportDraftItem) => item.included && item.priceCents === null;
 
-/** A proposed category the import would create (an included item is in it) that the owner has not confirmed. */
+/** A proposed category an included item is in: confirming the import creates it. */
+export const inUse = (category: ProposedCategory, items: ImportDraftItem[]) =>
+  items.some((item) => item.included && item.categoryId === category.id);
+
+/** A proposed category the import would create that the owner has not confirmed. */
 export const needsConfirming = (category: ProposedCategory, items: ImportDraftItem[]) =>
-  !category.confirmed && items.some((item) => item.included && item.categoryId === category.id);
+  !category.confirmed && inUse(category, items);
 
 const priceBlocker = (items: ImportDraftItem[]) => {
   const unpriced = items.filter(needsPrice);
