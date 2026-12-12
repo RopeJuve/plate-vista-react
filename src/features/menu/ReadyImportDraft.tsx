@@ -27,49 +27,49 @@ const ReadyImportDraft = ({
   const blocker = confirmBlocker(draft.items);
 
   return (
-  <>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-bold">
-        Import draft: {draft.items.length} {draft.items.length === 1 ? "item" : "items"} found
-      </h2>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="border-ink/15"
-          disabled={confirmImport.confirming}
-          onClick={onDiscard}
-        >
-          <Trash2 aria-hidden="true" />
-          Discard import
-        </Button>
-        <Button
-          type="button"
-          disabled={confirmImport.confirming || blocker !== null}
-          aria-describedby={blocker ? BLOCKER_ID : undefined}
-          onClick={() => void confirmImport.confirm()}
-        >
-          {confirmImport.confirming ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Check aria-hidden="true" />
-          )}
-          Confirm import
-        </Button>
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">
+          Import draft: {draft.items.length} {draft.items.length === 1 ? "item" : "items"} found
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-ink/15"
+            disabled={confirmImport.confirming}
+            onClick={onDiscard}
+          >
+            <Trash2 aria-hidden="true" />
+            Discard import
+          </Button>
+          <Button
+            type="button"
+            disabled={confirmImport.confirming || blocker !== null}
+            aria-describedby={blocker ? BLOCKER_ID : undefined}
+            onClick={() => void confirmImport.confirm()}
+          >
+            {confirmImport.confirming ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Check aria-hidden="true" />
+            )}
+            Confirm import
+          </Button>
+        </div>
       </div>
-    </div>
-    {blocker && (
-      <p id={BLOCKER_ID} className="mb-4 text-sm font-semibold text-alert-ink">
-        {blocker}
-      </p>
-    )}
-    {confirmImport.error && (
-      <p role="alert" className="mb-4 text-sm font-semibold text-alert-ink">
-        {confirmImport.error}
-      </p>
-    )}
-    <ImportDraftItems items={draft.items} categories={categories} onEdit={editItem} />
-  </>
+      {blocker && (
+        <p id={BLOCKER_ID} className="mb-4 text-sm font-semibold text-alert-ink">
+          {blocker}
+        </p>
+      )}
+      {confirmImport.error && (
+        <p role="alert" className="mb-4 text-sm font-semibold text-alert-ink">
+          {confirmImport.error}
+        </p>
+      )}
+      <ImportDraftItems items={draft.items} categories={categories} onEdit={editItem} />
+    </>
   );
 };
 
