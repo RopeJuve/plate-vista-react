@@ -29,25 +29,60 @@ const base = {
 };
 
 /** One Import Draft in each status the API sends (categories match `fixtures/categories`). */
-export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> = {
-  reading: { ...base, status: "reading", items: [] },
-  ready: {
-    ...base,
-    status: "ready",
-    items: [
-      { title: "Pils 0,3 l", description: null, priceCents: 350, categoryId: "cat-drinks" },
-      { title: "Schnitzel", description: "Mit Pommes und Salat", priceCents: 1490, categoryId: "cat-mains" },
-      { title: "Pils 0,5 l", description: null, priceCents: 480, categoryId: "cat-drinks" },
-      { title: "Tagessuppe", description: null, priceCents: null, categoryId: null },
-    ],
-  },
-  failed: { ...base, status: "failed", items: [] },
-};
+export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> =
+  {
+    reading: { ...base, status: "reading", items: [] },
+    ready: {
+      ...base,
+      status: "ready",
+      items: [
+        {
+          id: "draft-item-pils-03",
+          title: "Pils 0,3 l",
+          description: null,
+          priceCents: 350,
+          categoryId: "cat-drinks",
+          included: true,
+        },
+        {
+          id: "draft-item-schnitzel",
+          title: "Schnitzel",
+          description: "Mit Pommes und Salat",
+          priceCents: 1490,
+          categoryId: "cat-mains",
+          included: true,
+        },
+        {
+          id: "draft-item-pils-05",
+          title: "Pils 0,5 l",
+          description: null,
+          priceCents: 480,
+          categoryId: "cat-drinks",
+          included: true,
+        },
+        {
+          id: "draft-item-soup",
+          title: "Tagessuppe",
+          description: null,
+          priceCents: null,
+          categoryId: null,
+          included: true,
+        },
+      ],
+    },
+    failed: { ...base, status: "failed", items: [] },
+  };
 
 /** `POST /menu-imports/current/confirm` for `importDrafts.ready`: every item is new. */
 export const confirmCounts = { added: 4, updated: 0, restored: 0, skipped: 0 };
 
 /** `GET /menu-items` for a restaurant that has some of its menu already. */
 export const menuItems: MenuItem[] = [
-  { _id: "item-cola", title: "Cola", priceCents: 300, categoryId: "cat-drinks", category: "Drinks" },
+  {
+    _id: "item-cola",
+    title: "Cola",
+    priceCents: 300,
+    categoryId: "cat-drinks",
+    category: "Drinks",
+  },
 ];

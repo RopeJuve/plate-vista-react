@@ -8,10 +8,12 @@ const categories: Category[] = [
 ];
 
 const item = (title: string, categoryId: string | null): ImportDraftItem => ({
+  id: title,
   title,
   description: null,
   priceCents: 500,
   categoryId,
+  included: true,
 });
 
 describe("groupDraftItems", () => {
