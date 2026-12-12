@@ -1,5 +1,6 @@
 import api from "../../services/api";
 import type { ConfirmCounts, DraftItemChanges, ImportDraft, MenuSource, ProposedCategoryChanges } from "./importDraft";
+import { menuSourceKind, type MenuSourceKind } from "./menuSourceFiles";
 
 /** What the browser needs to upload one Menu Source straight to Cloudinary. */
 export type MenuSourceSignature = {
@@ -17,8 +18,15 @@ const quiet = { skipErrorToast: true };
 export const fetchMenuSourceSignature = async () =>
   (await api.post<MenuSourceSignature>("/menu-imports/upload-signature", undefined, quiet)).data;
 
-/** Uploads one photo with the signature; resolves to the Menu Source the API takes. */
+/** Cloudinary keeps photos and PDFs as images; a spreadsheet goes up as a raw file. */
+const RESOURCE_TYPES: Record<MenuSourceKind, "image" | "raw"> = { photo: "image", pdf: "image", spreadsheet: "raw" };
+
+/** Uploads one file with the signature; resolves to the Menu Source the API takes. */
 export const uploadMenuSource = async (file: File, signature: MenuSourceSignature): Promise<MenuSource> => {
+  const kind = menuSourceKind(file);
+  if (!kind) {
+    throw new Error(`${file.name} is not a file a menu import can read`);
+  }
   const form = new FormData();
   form.append("file", file);
   form.append("api_key", signature.apiKey);
@@ -26,7 +34,8 @@ export const uploadMenuSource = async (file: File, signature: MenuSourceSignatur
   form.append("signature", signature.signature);
   form.append("folder", signature.folder);
   form.append("allowed_formats", signature.allowedFormats);
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`, {
+  const url = `https://api.cloudinary.com/v1_1/${signature.cloudName}/${RESOURCE_TYPES[kind]}/upload`;
+  const response = await fetch(url, {
     method: "POST",
     body: form,
   });
@@ -34,10 +43,10 @@ export const uploadMenuSource = async (file: File, signature: MenuSourceSignatur
   if (!response.ok || !body.secure_url) {
     throw new Error(body.error?.message || `${file.name} could not be uploaded`);
   }
-  return { url: body.secure_url, kind: "photo", bytes: file.size, name: file.name };
+  return { url: body.secure_url, kind, bytes: file.size, name: file.name };
 };
 
-/** Answers at once with a `reading` draft; the API reads the photos in the background. */
+/** Answers at once with a `reading` draft; the API reads the files in the background. */
 export const startMenuImport = async (sources: MenuSource[]) =>
   (await api.post<ImportDraft>("/menu-imports", { sources }, quiet)).data;
 

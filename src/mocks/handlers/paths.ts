@@ -12,7 +12,7 @@ export const apiPaths = {
   confirmMenuImport: "*/menu-imports/current/confirm",
   menuImportItem: "*/menu-imports/current/items/:itemId",
   menuImportCategory: "*/menu-imports/current/categories/:categoryId",
-  cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/image/upload",
+  cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/:resourceType/upload",
   legal: "*/restaurant/legal",
   profile: "*/restaurant/profile",
   publicProfile: "*/r/:slug/profile",

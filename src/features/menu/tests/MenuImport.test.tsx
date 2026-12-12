@@ -77,15 +77,13 @@ describe("Menu import entry points", () => {
     renderMenu();
 
     const section = await screen.findByRole("region", { name: "Menu import" });
-    expect(within(section).getByRole("heading", { name: "Import your menu from photos" })).toBeInTheDocument();
-    expect(within(section).getByLabelText("Import menu")).toHaveAttribute(
-      "accept",
-      "image/jpeg,image/png,image/webp"
-    );
+    expect(within(section).getByRole("heading", { name: "Import your menu from photos or files" })).toBeInTheDocument();
+    const accepted = within(section).getByLabelText("Import menu").getAttribute("accept")?.split(",");
+    expect(accepted).toEqual(expect.arrayContaining([".jpg", ".png", ".webp", ".heic", ".pdf", ".xlsx", ".csv"]));
   });
 });
 
-describe("Uploading menu photos", () => {
+describe("Uploading menu files", () => {
   it("uploads several photos with the signed upload and shows that the menu is being read", async () => {
     const starts: unknown[] = [];
     server.use(
@@ -123,23 +121,82 @@ describe("Uploading menu photos", () => {
     ]);
   });
 
-  it("refuses a file that is not a JPG, PNG or WebP photo before uploading anything", async () => {
-    const starts: unknown[] = [];
+  it("uploads a PDF and a spreadsheet alongside a photo, a spreadsheet as a raw file", async () => {
+    const starts: { sources: unknown[] }[] = [];
+    const uploads: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.startsWith("https://api.cloudinary.com/")) {
+        uploads.push(request.url);
+      }
+    });
     server.use(
-      http.post(apiPaths.menuImports, () => {
-        starts.push(true);
-        return HttpResponse.json(importDrafts.reading, { status: 202 });
+      http.post(apiPaths.menuImports, async ({ request }) => {
+        const body = (await request.json()) as { sources: unknown[] };
+        starts.push(body);
+        return HttpResponse.json({ ...importDrafts.reading, sources: body.sources }, { status: 202 });
       })
     );
+    const user = renderMenu();
+
+    await user.upload(await screen.findByLabelText("Import menu"), [
+      photo("IMG_0001.heic", "image/heic"),
+      photo("menu.pdf", "application/pdf"),
+      photo("drinks.csv", "text/csv"),
+      photo("wine.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ]);
+
+    expect(await screen.findByText("Reading your menu…")).toBeInTheDocument();
+    server.events.removeAllListeners();
+    expect(starts[0].sources).toEqual([
+      expect.objectContaining({ kind: "photo", name: "IMG_0001.heic" }),
+      expect.objectContaining({ kind: "pdf", name: "menu.pdf" }),
+      expect.objectContaining({ kind: "spreadsheet", name: "drinks.csv" }),
+      expect.objectContaining({ kind: "spreadsheet", name: "wine.xlsx" }),
+    ]);
+    expect([...uploads].sort()).toEqual([
+      "https://api.cloudinary.com/v1_1/demo/image/upload",
+      "https://api.cloudinary.com/v1_1/demo/image/upload",
+      "https://api.cloudinary.com/v1_1/demo/raw/upload",
+      "https://api.cloudinary.com/v1_1/demo/raw/upload",
+    ]);
+  });
+
+  it("refuses wrong types, files over 10 MB and an 11th file before uploading anything, saying why for each", async () => {
+    const requests: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST") {
+        requests.push(request.url);
+      }
+    });
     const user = renderMenu({ applyAccept: false });
 
     await user.upload(await screen.findByLabelText("Import menu"), [
-      photo("page-1.jpg"),
-      photo("menu.pdf", "application/pdf"),
+      photo("menu.docx", "application/msword"),
+      photo("huge.pdf", "application/pdf", 12 * 1024 * 1024),
+      ...Array.from({ length: 9 }, (_, index) => photo(`page-${index + 3}.jpg`)),
     ]);
 
-    expect(await screen.findByText("menu.pdf: use a JPG, PNG or WebP photo")).toBeInTheDocument();
-    expect(starts).toEqual([]);
+    const refused = await screen.findByRole("list", { name: "Files that cannot be imported" });
+    server.events.removeAllListeners();
+    expect(within(refused).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "menu.docx: choose a photo (JPG, PNG, WebP or HEIC), a PDF, or an XLSX or CSV spreadsheet",
+      "huge.pdf: the file is 12 MB, a file can be at most 10 MB",
+      "page-11.jpg: one import takes at most 10 files",
+    ]);
+    expect(requests).toEqual([]);
+    expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
+  });
+
+  it("shows the API's reason when it refuses a file over its limits", async () => {
+    mockStartImportResponse(400, {
+      code: "MENU_SOURCE_TOO_LARGE",
+      message: "menu.pdf has 31 pages; a PDF can have at most 30",
+    });
+    const user = renderMenu();
+
+    await user.upload(await screen.findByLabelText("Import menu"), [photo("menu.pdf", "application/pdf")]);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("menu.pdf has 31 pages; a PDF can have at most 30");
     expect(screen.queryByText("Reading your menu…")).not.toBeInTheDocument();
   });
 
