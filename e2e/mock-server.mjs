@@ -611,8 +611,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Like the API: a failed draft does not block a new import.
   if (req.method === "POST" && route === "/menu-imports") {
-    if (importDraft) {
+    if (importDraft && importDraft.status !== "failed") {
       sendJson(res, 409, { code: "IMPORT_DRAFT_OPEN", message: "A menu import is already open" });
       return;
     }
@@ -635,7 +636,10 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { code: "NOT_FOUND", message: "No menu import is open" });
       return;
     }
-    if (importDraft.status === "reading") {
+    // A file named "blank…" stands for a page with no menu on it: nothing is found.
+    if (importDraft.status === "reading" && importDraft.sources.some((source) => source.name?.startsWith("blank"))) {
+      importDraft = { ...importDraft, status: "failed" };
+    } else if (importDraft.status === "reading") {
       importDraft = { ...importDraft, status: "ready", items: importedItems, proposedCategories };
     }
     sendJson(res, 200, importDraft);

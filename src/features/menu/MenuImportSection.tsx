@@ -4,6 +4,7 @@ import type { ConfirmMenuImport } from "./hooks/useConfirmMenuImport";
 import type { ImportDraftState } from "./hooks/useImportDraft";
 import type { StartMenuImport } from "./hooks/useStartMenuImport";
 import { confirmSummary } from "./importDraft";
+import { IMPORT_FAILED_MESSAGES } from "./menuImportFailures";
 import MenuPhotoPicker from "./MenuPhotoPicker";
 import ReadyImportDraft from "./ReadyImportDraft";
 import RefusedMenuSources from "./RefusedMenuSources";
@@ -70,7 +71,7 @@ const MenuImportSection = ({
         </p>
       )}
       {draft?.status === "failed" && !startImport.uploading && (
-        <p className="mt-2 text-sm text-ink-soft">We couldn&rsquo;t read a menu from these photos.</p>
+        <p className="mt-2 text-sm text-ink-soft">{IMPORT_FAILED_MESSAGES.noItems}</p>
       )}
       {draft?.status === "reading" && <Reading text="Reading your menu…" />}
       {draft?.status === "ready" && (
