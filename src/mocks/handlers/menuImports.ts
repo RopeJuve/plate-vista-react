@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { ImportDraftItem, MenuSource, ProposedCategoryChanges } from "../../features/menu/importDraft";
+import type { DraftItemChanges, MenuSource, ProposedCategoryChanges } from "../../features/menu/importDraft";
 import {
   confirmCounts,
   draftWithNewCategories,
@@ -12,7 +12,8 @@ import { apiPaths } from "./paths";
 /**
  * Menu Import (plate-vista-api `menuImport.routes.js`). No draft is open by
  * default; starting one answers 202 with a `reading` draft of the sent sources.
- * Editing an item answers `importDrafts.ready` with that one change applied;
+ * Editing an item answers `importDrafts.ready` with that one change applied
+ * (a chosen duplicate action keeps the match it is for);
  * editing a proposed category answers `draftWithNewCategories` with it changed
  * and confirmed.
  */
@@ -33,8 +34,12 @@ export const menuImportHandlers = [
     HttpResponse.json({ code: "NOT_FOUND", message: "No menu import is open" }, { status: 404 })
   ),
   http.patch(apiPaths.menuImportItem, async ({ request, params }) => {
-    const changes = (await request.json()) as Partial<ImportDraftItem>;
-    const items = importDrafts.ready.items.map((item) => (item.id === params.itemId ? { ...item, ...changes } : item));
+    const { duplicate, ...changes } = (await request.json()) as DraftItemChanges;
+    const items = importDrafts.ready.items.map((item) =>
+      item.id === params.itemId
+        ? { ...item, ...changes, duplicate: duplicate && item.duplicate ? { ...item.duplicate, ...duplicate } : item.duplicate }
+        : item
+    );
     return HttpResponse.json({ ...importDrafts.ready, items });
   }),
   http.patch(apiPaths.menuImportCategory, async ({ request, params }) => {
