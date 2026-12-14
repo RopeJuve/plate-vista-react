@@ -1,5 +1,6 @@
 import { Ban, Undo2 } from "lucide-react";
 import DraftCategorySelect from "./DraftCategorySelect";
+import DraftDuplicate from "./DraftDuplicate";
 import DraftField, { type FieldReading } from "./DraftField";
 import type { DraftCategoryOption, DraftItemChanges, ImportDraftItem } from "./importDraft";
 import { needsPrice, parsePrice, priceText } from "./importDraftReview";
@@ -65,6 +66,13 @@ const DraftItemRow = ({
           className="text-sm"
         />
       </div>
+      {item.duplicate && (
+        <DraftDuplicate
+          title={item.title}
+          duplicate={item.duplicate}
+          onChoose={(action) => onEdit({ duplicate: { action } })}
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <DraftCategorySelect
           label={`Category of ${item.title}`}

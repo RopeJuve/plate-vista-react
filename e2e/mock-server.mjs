@@ -30,7 +30,7 @@ const sockets = new Set();
  * started and `ready` by the next time the dashboard asks, as if the menu
  * reader had found `importedItems` on the photos (Radler without a price)
  * and proposed `proposedCategories` for a heading the restaurant has no
- * category for.
+ * category for. Lager is already on the menu.
  */
 let importDraft = null;
 const importedItems = [
@@ -63,10 +63,22 @@ const menu = [
 
 // Like the API: each item's category name and station come from its category.
 const categories = [{ _id: "cat-beer", name: "beer", station: "bar", position: 1 }];
-const initialMenuLength = menu.length;
+const initialMenu = menu.map((item) => ({ ...item }));
 const withCategory = (item) => {
   const category = categories.find((entry) => entry._id === item.categoryId);
   return { ...item, category: category?.name ?? null, station: category?.station ?? "kitchen" };
+};
+// Like the API: titles match ignoring case and surrounding whitespace, archived
+// items included; an active match is skipped by default, an archived one restored.
+const titleKey = (title) => title.trim().toLowerCase();
+const menuMatch = (title) => {
+  const matches = menu.filter((entry) => titleKey(entry.title) === titleKey(title));
+  return matches.find((entry) => !entry.archived) ?? matches[0];
+};
+const duplicateFor = (title) => {
+  const match = menuMatch(title);
+  if (!match) return null;
+  return { menuItemId: match._id, archived: match.archived === true, action: match.archived ? "restore" : "skip" };
 };
 const menuInOrder = () =>
   menu
@@ -296,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     guestTokens.clear();
     faults.dropNextOrderCreate = false;
     faults.failNextBoard = false;
-    menu.length = initialMenuLength;
+    menu.splice(0, menu.length, ...initialMenu.map((item) => ({ ...item })));
     categories.length = 1;
     importDraft = null;
     restaurant.id = "rest-1";
@@ -640,7 +652,8 @@ const server = http.createServer(async (req, res) => {
     if (importDraft.status === "reading" && importDraft.sources.some((source) => source.name?.startsWith("blank"))) {
       importDraft = { ...importDraft, status: "failed" };
     } else if (importDraft.status === "reading") {
-      importDraft = { ...importDraft, status: "ready", items: importedItems, proposedCategories };
+      const items = importedItems.map((item) => ({ ...item, duplicate: duplicateFor(item.title) }));
+      importDraft = { ...importDraft, status: "ready", items, proposedCategories };
     }
     sendJson(res, 200, importDraft);
     return;
@@ -670,9 +683,30 @@ const server = http.createServer(async (req, res) => {
     }
     const fields = ["title", "description", "priceCents", "categoryId", "included"];
     const changes = Object.fromEntries(Object.entries(body).filter(([field]) => fields.includes(field)));
+    const edited = importDraft.items.find((item) => item.id === id);
+    let duplicate = edited.duplicate;
+    if (typeof changes.title === "string") {
+      const match = duplicateFor(changes.title);
+      duplicate = match && duplicate?.menuItemId === match.menuItemId ? { ...match, action: duplicate.action } : match;
+    }
+    const action = body.duplicate?.action;
+    if (action !== undefined) {
+      const refusal = !duplicate
+        ? "This item is not on the menu yet"
+        : duplicate.archived && action !== "restore"
+          ? "An archived item can only be restored"
+          : !duplicate.archived && !["skip", "update"].includes(action)
+            ? "Choose skip or update"
+            : null;
+      if (refusal) {
+        sendJson(res, 400, { code: "VALIDATION", message: refusal });
+        return;
+      }
+      duplicate = { ...duplicate, action };
+    }
     importDraft = {
       ...importDraft,
-      items: importDraft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)),
+      items: importDraft.items.map((item) => (item.id === id ? { ...item, ...changes, duplicate } : item)),
     };
     sendJson(res, 200, importDraft);
     return;
@@ -705,8 +739,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Like the API: a title already on the menu is skipped, the rest are added,
-  // with the confirmed proposed categories they are in.
+  // Like the API: a title already on the menu is skipped unless the owner chose
+  // to update its price and description, an archived one is restored, the rest
+  // are added, with the confirmed proposed categories they are in.
   if (req.method === "POST" && route === "/menu-imports/current/confirm") {
     if (importDraft?.status !== "ready") {
       sendJson(res, 409, { code: "INVALID_TRANSITION", message: "Only a ready menu import can be confirmed" });
@@ -730,13 +765,37 @@ const server = http.createServer(async (req, res) => {
       categories.push({ _id: id, name, station, vatRate, position });
     }
     const counts = { added: 0, updated: 0, restored: 0, skipped: 0 };
+    const touched = new Set();
     for (const item of chosen) {
-      if (menu.some((entry) => entry.title.trim().toLowerCase() === item.title.trim().toLowerCase())) {
-        counts.skipped += 1;
+      const existing = menuMatch(item.title);
+      if (existing) {
+        if (touched.has(existing._id)) {
+          counts.skipped += 1;
+        } else if (existing.archived) {
+          Object.assign(existing, {
+            description: item.description ?? "",
+            priceCents: item.priceCents,
+            categoryId: item.categoryId,
+            image: null,
+            inStock: true,
+            popular: false,
+            archived: false,
+          });
+          touched.add(existing._id);
+          counts.restored += 1;
+        } else if (item.duplicate?.action === "update" && item.duplicate.menuItemId === existing._id) {
+          Object.assign(existing, { description: item.description ?? "", priceCents: item.priceCents });
+          touched.add(existing._id);
+          counts.updated += 1;
+        } else {
+          counts.skipped += 1;
+        }
         continue;
       }
+      const _id = `item-${randomUUID()}`;
+      touched.add(_id);
       menu.push({
-        _id: `item-${randomUUID()}`,
+        _id,
         title: item.title,
         description: item.description ?? "",
         priceCents: item.priceCents,

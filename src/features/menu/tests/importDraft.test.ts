@@ -20,6 +20,7 @@ const item = (title: string, categoryId: string | null): ImportDraftItem => ({
   priceCents: 500,
   categoryId,
   included: true,
+  duplicate: null,
 });
 
 describe("groupDraftItems", () => {

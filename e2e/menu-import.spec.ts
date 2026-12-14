@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
  * the two upload and are read, they check and correct the Import Draft and
  * confirm it, and the items are on the menu. The mock API reads every import as the same four beers, Radler without a
  * price, and a Riesling under "Wein", a category the restaurant does not have
- * yet; Lager is already on the menu.
+ * yet; Lager is already on the menu, and the owner chooses to update it.
  */
 test("an owner imports menu items from a photo and a PDF, corrects them and confirms them", async ({ page }) => {
   // Cloudinary is outside the mock API: answer the signed upload here.
@@ -87,15 +87,23 @@ test("an owner imports menu items from a photo and a PDF, corrects them and conf
   await pils.getByRole("button", { name: "Leave out" }).click();
   await expect(pils.getByText("Left out")).toBeVisible();
 
+  // Lager is already on the menu: skipped unless the owner chooses to update it.
+  const lager = beers.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Title of Lager" }) });
+  await expect(lager.getByText("Already on the menu")).toBeVisible();
+  await expect(lager.getByRole("radio", { name: "Skip" })).toBeChecked();
+  await lager.getByRole("radio", { name: "Update" }).click();
+  await expect(lager.getByRole("radio", { name: "Update" })).toBeChecked();
+
   // The changes are saved: they are still there after a reload.
   await page.reload();
   await expect(importArea.getByRole("textbox", { name: "Price of Radler" })).toHaveValue("4,20");
+  await expect(lager.getByRole("radio", { name: "Update" })).toBeChecked();
   await expect(pils.getByText("Left out")).toBeVisible();
   await expect(wein.getByText("Confirmed")).toBeVisible();
 
   await confirm.click();
 
-  await expect(importArea.getByText("3 added, 0 updated, 1 skipped")).toBeVisible();
+  await expect(importArea.getByText("3 added, 1 updated, 0 skipped")).toBeVisible();
   await expect(confirm).toBeHidden();
   await expect(page.getByText("4 items on the menu.")).toBeVisible();
   for (const title of ["Lager", "Hefeweizen 0,5 l", "Radler", "Riesling 0,2 l"]) {

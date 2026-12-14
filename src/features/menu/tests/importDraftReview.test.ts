@@ -9,6 +9,7 @@ const item = (title: string, priceCents: number | null, included = true, categor
   priceCents,
   categoryId,
   included,
+  duplicate: null,
 });
 
 const proposal = (id: string, confirmed = false): ProposedCategory => ({
