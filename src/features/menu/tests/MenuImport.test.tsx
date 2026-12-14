@@ -5,8 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
 import { AuthProvider } from "../../../contexts/AuthContext";
-import { draftWithNewCategories, importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
-import type { ImportDraft } from "../importDraft";
+import { draftWithDuplicates, draftWithNewCategories, importDrafts, menuItems } from "../../../mocks/fixtures/menuImports";
+import type { DraftItemChanges, ImportDraft, ImportDraftItem } from "../importDraft";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
   mockConfirmImportResponse,
@@ -307,6 +307,13 @@ describe("A ready Import Draft", () => {
   });
 });
 
+/** An item as the API saves an edit: a chosen duplicate action keeps the match it is for. */
+const withChanges = (item: ImportDraftItem, { duplicate, ...changes }: DraftItemChanges): ImportDraftItem => ({
+  ...item,
+  ...changes,
+  duplicate: duplicate && item.duplicate ? { ...item.duplicate, ...duplicate } : item.duplicate,
+});
+
 /**
  * Answers `GET /menu-imports/current` with `draft` and applies every
  * `PATCH /menu-imports/current/items/:itemId` and
@@ -323,7 +330,9 @@ const serveDraft = (draft: ImportDraft) => {
       edits.push([String(params.itemId), changes]);
       current = {
         ...current,
-        items: current.items.map((item) => (item.id === params.itemId ? { ...item, ...changes } : item)),
+        items: current.items.map((item) =>
+          item.id === params.itemId ? withChanges(item, changes as DraftItemChanges) : item
+        ),
       };
       return HttpResponse.json(current);
     }),
@@ -506,6 +515,46 @@ const renderNewCategories = async () => {
   return user;
 };
 
+describe("Items already on the menu", () => {
+  it("flags an item already on the menu and skips it by default", async () => {
+    serveDraft(draftWithDuplicates);
+    await renderReview();
+
+    const cola = row("Cola");
+    expect(within(cola).getByText("Already on the menu")).toBeInTheDocument();
+    expect(within(cola).getByRole("radio", { name: "Skip" })).toBeChecked();
+    expect(within(cola).getByRole("radio", { name: "Update" })).not.toBeChecked();
+    expect(within(row("Schnitzel")).queryByText("Already on the menu")).not.toBeInTheDocument();
+    expect(within(row("Schnitzel")).queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("saves updating the menu item instead, and skipping it again", async () => {
+    const edits = serveDraft(draftWithDuplicates);
+    const user = await renderReview();
+
+    await user.click(within(row("Cola")).getByRole("radio", { name: "Update" }));
+
+    await waitFor(() => expect(edits).toEqual([["draft-item-cola", { duplicate: { action: "update" } }]]));
+    await waitFor(() => expect(within(row("Cola")).getByRole("radio", { name: "Update" })).toBeChecked());
+
+    await user.click(within(row("Cola")).getByRole("radio", { name: "Skip" }));
+
+    await waitFor(() => expect(edits).toHaveLength(2));
+    expect(edits[1]).toEqual(["draft-item-cola", { duplicate: { action: "skip" } }]);
+    await waitFor(() => expect(within(row("Cola")).getByRole("radio", { name: "Skip" })).toBeChecked());
+  });
+
+  it("labels an item that matches one removed from the menu as brought back", async () => {
+    serveDraft(draftWithDuplicates);
+    await renderReview();
+
+    const schorle = row("Apfelschorle");
+    expect(within(schorle).getByText("Removed from the menu: confirming brings it back")).toBeInTheDocument();
+    expect(within(schorle).queryByText("Already on the menu")).not.toBeInTheDocument();
+    expect(within(schorle).queryByRole("radio")).not.toBeInTheDocument();
+  });
+});
+
 describe("New categories an Import Draft proposes", () => {
   it("shows each one with its suggested station and VAT rate, waiting to be confirmed", async () => {
     serveDraft(draftWithNewCategories);
@@ -671,6 +720,16 @@ describe("Confirming a ready Import Draft", () => {
       )
     );
     expect(screen.getByText("2 items on the menu.")).toBeInTheDocument();
+  });
+
+  it("says how many items were updated and brought back", async () => {
+    mockCurrentImportResponse(200, draftWithDuplicates);
+    mockConfirmImportResponse(200, { added: 1, updated: 1, restored: 1, skipped: 0 });
+    const user = renderMenu();
+
+    await user.click(await within(await screen.findByRole("region", { name: "Menu import" })).findByRole("button", { name: "Confirm import" }));
+
+    expect(await within(importSection()).findByText("1 added, 1 updated, 1 restored, 0 skipped")).toBeInTheDocument();
   });
 
   it("explains a failed confirm and keeps the draft to try again", async () => {

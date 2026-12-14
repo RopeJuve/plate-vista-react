@@ -46,7 +46,7 @@ export const importDrafts: Record<"reading" | "ready" | "failed", ImportDraft> =
       },
       { id: "draft-item-pils-05", title: "Pils 0,5 l", description: null, priceCents: 480, categoryId: "cat-drinks" },
       { id: "draft-item-soup", title: "Tagessuppe", description: null, priceCents: null, categoryId: null },
-    ].map((item) => ({ ...item, included: true })),
+    ].map((item) => ({ ...item, included: true, duplicate: null })),
   },
   failed: { ...base, status: "failed", items: [] },
 };
@@ -62,11 +62,47 @@ export const draftWithNewCategories: ImportDraft = {
   items: [
     { id: "draft-item-schnitzel", title: "Schnitzel", description: null, priceCents: 1490, categoryId: "cat-mains" },
     { id: "draft-item-tiramisu", title: "Tiramisu", description: null, priceCents: 650, categoryId: "new-desserts" },
-  ].map((item) => ({ ...item, included: true })),
+  ].map((item) => ({ ...item, included: true, duplicate: null })),
   proposedCategories: [
     { id: "new-desserts", name: "Desserts", station: "kitchen", vatRate: "REDUCED_1", confirmed: false },
     { id: "new-wine", name: "Wine", station: "bar", vatRate: "NORMAL", confirmed: false },
   ],
+};
+
+/**
+ * A ready draft with Cola, which is already on the menu (`menuItems`) and so
+ * skipped, and Apfelschorle, which matches an archived menu item and so is
+ * brought back. Schnitzel is new.
+ */
+export const draftWithDuplicates: ImportDraft = {
+  ...base,
+  status: "ready",
+  items: [
+    {
+      id: "draft-item-cola",
+      title: "Cola",
+      description: null,
+      priceCents: 320,
+      categoryId: "cat-drinks",
+      duplicate: { menuItemId: "item-cola", archived: false, action: "skip" as const },
+    },
+    {
+      id: "draft-item-schorle",
+      title: "Apfelschorle",
+      description: null,
+      priceCents: 350,
+      categoryId: "cat-drinks",
+      duplicate: { menuItemId: "item-schorle", archived: true, action: "restore" as const },
+    },
+    {
+      id: "draft-item-schnitzel",
+      title: "Schnitzel",
+      description: null,
+      priceCents: 1490,
+      categoryId: "cat-mains",
+      duplicate: null,
+    },
+  ].map((item) => ({ ...item, included: true })),
 };
 
 /** `POST /menu-imports/current/confirm` for `importDrafts.ready`: every item is new. */

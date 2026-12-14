@@ -8,6 +8,16 @@ export type ImportDraftStatus = "reading" | "ready" | "failed";
 /** One uploaded file of the menu: a photo, a PDF or a spreadsheet. */
 export type MenuSource = { url: string; kind: MenuSourceKind; bytes: number; name: string };
 
+/** `skip` or `update` a menu item already on the menu; `restore` an archived one. */
+export type DuplicateAction = "skip" | "update" | "restore";
+
+/**
+ * The menu item whose title matches a draft item's (ignoring case and
+ * surrounding whitespace), archived ones included. An active match is skipped
+ * by default; an archived one is always restored.
+ */
+export type DraftDuplicate = { menuItemId: string; archived: boolean; action: DuplicateAction };
+
 /** A menu item the import found; the price is null when the menu prints none. */
 export type ImportDraftItem = {
   id: string;
@@ -17,11 +27,16 @@ export type ImportDraftItem = {
   categoryId: string | null;
   /** False when the owner left the item out: confirming does not add it. */
   included: boolean;
+  /** The menu item with the same title, or null when the item is new to the menu. */
+  duplicate: DraftDuplicate | null;
 };
 
 /** `PATCH /menu-imports/current/items/:itemId`: any of these, saved at once. */
 export type DraftItemChanges = Partial<
-  Pick<ImportDraftItem, "title" | "description" | "categoryId" | "included"> & { priceCents: number }
+  Pick<ImportDraftItem, "title" | "description" | "categoryId" | "included"> & {
+    priceCents: number;
+    duplicate: { action: DuplicateAction };
+  }
 >;
 
 /**
