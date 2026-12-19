@@ -8,6 +8,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { chartColorVar } from "@/components/ui/chartStyle";
 import { dateOfKey, type CategoryChart } from "../../../features/stats/statsRange";
 
 type StackedProps = {
@@ -43,7 +44,7 @@ const Stacked = ({ chart, xFormat = "d MMM", height }: StackedProps) => {
         <ChartTooltip content={<ChartTooltipContent />} />
         <ChartLegend content={<ChartLegendContent className="flex-wrap" />} />
         {chart.categories.map((category) => (
-          <Bar key={category.key} dataKey={category.key} stackId="sold" fill={`var(--color-${category.key})`} />
+          <Bar key={category.key} dataKey={category.key} stackId="sold" fill={chartColorVar(category.key)} />
         ))}
       </BarChart>
     </ChartContainer>

@@ -8,6 +8,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { chartColorVar } from "@/components/ui/chartStyle";
 
 type LineSeries = {
   name: string;
@@ -101,7 +102,7 @@ const LineChart = ({ data, color, xFormat = "d MMM" }: LineChartProps) => {
               key={seriesKey}
               type="monotone"
               dataKey={seriesKey}
-              stroke={`var(--color-${seriesKey})`}
+              stroke={chartColorVar(seriesKey)}
               strokeWidth={2.5}
               dot={false}
               activeDot={{ r: 5, strokeWidth: 0 }}
