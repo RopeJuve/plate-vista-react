@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 import { cn } from "@/lib/utils";
+import { chartStyleCss, toSafeIdent } from "./chartStyle";
 
 export type ChartConfig = {
   [k: string]: {
@@ -28,7 +29,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = toSafeIdent(`chart-${id || uniqueId.replace(/:/g, "")}`);
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -52,21 +53,13 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "ChartContainer";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, item]) => item.color);
+  const css = chartStyleCss(id, config);
 
-  if (!colorConfig.length) {
+  if (!css) {
     return null;
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: `[data-chart=${id}] {\n${colorConfig
-          .map(([key, item]) => `  --color-${key}: ${item.color};`)
-          .join("\n")}\n}\n`,
-      }}
-    />
-  );
+  return <style dangerouslySetInnerHTML={{ __html: css }} />;
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
