@@ -141,6 +141,29 @@ describe("refresh tokens", () => {
       expect(tokens.getRefreshToken()).toBe("refresh-new");
     });
 
+    it("gives a fresh login its own refresh instead of the stale one", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const stale = deferred<unknown>();
+      post.mockImplementation((url: string, body: { refreshToken?: string }) => {
+        if (!url.endsWith("/auth/refresh")) {
+          return Promise.resolve({ data: {} });
+        }
+        return body.refreshToken === "refresh-1"
+          ? stale.promise
+          : Promise.resolve({ data: { accessToken: "access-3", refreshToken: "refresh-3" } });
+      });
+
+      const pending = tokens.refreshSession().catch(() => undefined);
+      await tokens.revokeSession();
+      tokens.saveTokens({ accessToken: "access-new", refreshToken: "refresh-new" });
+
+      await expect(tokens.refreshSession()).resolves.toBe("access-3");
+      stale.resolve({ data: { accessToken: "access-2", refreshToken: "refresh-2" } });
+      await pending;
+      expect(tokens.getAccessToken()).toBe("access-3");
+      expect(tokens.getRefreshToken()).toBe("refresh-3");
+    });
+
     it("stays signed out when another tab signs out mid-refresh", async () => {
       tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
       const refresh = deferred<unknown>();

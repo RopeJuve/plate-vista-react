@@ -42,6 +42,7 @@ let accessToken: string | null = readLegacyAccessToken();
 let refreshing: Promise<string> | null = null;
 /** Bumped on every sign-out, so a refresh can tell it outlived its session. */
 let sessionGeneration = 0;
+let refreshingGeneration = 0;
 /** The refresh token the in-flight refresh request carries, once it is sent. */
 let sentRefreshToken: string | null = null;
 let earlyRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -190,7 +191,9 @@ const runRefresh = () => {
       // Network or server error: keep the tokens, the caller may retry later.
       throw error;
     } finally {
-      sentRefreshToken = null;
+      if (sentRefreshToken === refreshToken) {
+        sentRefreshToken = null;
+      }
     }
   });
 };
@@ -201,10 +204,15 @@ const runRefresh = () => {
  * the user has to sign in again (tokens are already cleared by then).
  */
 export const refreshSession = (): Promise<string> => {
-  if (!refreshing) {
-    refreshing = runRefresh().finally(() => {
-      refreshing = null;
+  // A refresh from before a sign-out belongs to the old session; don't share it.
+  if (!refreshing || refreshingGeneration !== sessionGeneration) {
+    const current: Promise<string> = runRefresh().finally(() => {
+      if (refreshing === current) {
+        refreshing = null;
+      }
     });
+    refreshing = current;
+    refreshingGeneration = sessionGeneration;
   }
   return refreshing;
 };
