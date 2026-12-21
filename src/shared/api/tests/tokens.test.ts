@@ -10,6 +10,21 @@ vi.stubGlobal("localStorage", {
   removeItem: (key: string) => void store.delete(key),
 });
 
+type StorageListener = (event: { key: string | null; newValue: string | null }) => void;
+const storageListeners: StorageListener[] = [];
+vi.stubGlobal("window", {
+  addEventListener: (type: string, listener: StorageListener) => {
+    if (type === "storage") {
+      storageListeners.push(listener);
+    }
+  },
+});
+/** Another tab signed out: it removed the refresh token from shared storage. */
+const signOutInAnotherTab = () => {
+  store.delete("refreshToken");
+  storageListeners.forEach((listener) => listener({ key: "refreshToken", newValue: null }));
+};
+
 const tokens = await import("../tokens");
 
 describe("refresh tokens", () => {
@@ -124,6 +139,23 @@ describe("refresh tokens", () => {
 
       expect(tokens.getAccessToken()).toBe("access-new");
       expect(tokens.getRefreshToken()).toBe("refresh-new");
+    });
+
+    it("stays signed out when another tab signs out mid-refresh", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const refresh = deferred<unknown>();
+      post.mockImplementation((url: string) =>
+        url.endsWith("/auth/refresh") ? refresh.promise : Promise.resolve({ data: {} })
+      );
+
+      const pending = tokens.refreshSession();
+      signOutInAnotherTab();
+      refresh.resolve({ data: { accessToken: "access-2", refreshToken: "refresh-2" } });
+
+      await expect(pending).rejects.toBeInstanceOf(tokens.SessionExpiredError);
+      expect(tokens.getAccessToken()).toBeNull();
+      expect(tokens.getRefreshToken()).toBeNull();
+      expect(callsTo("/auth/logout").map(([, body]) => body)).toEqual([{ refreshToken: "refresh-2" }]);
     });
   });
 });

@@ -225,7 +225,12 @@ export const revokeSession = async () => {
 // Another tab signed out: follow it.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.key === REFRESH_KEY && event.newValue === null && accessToken) {
+    if (event.key !== REFRESH_KEY || event.newValue !== null) {
+      return;
+    }
+    // Also drops a refresh this tab still has in flight.
+    sessionGeneration += 1;
+    if (accessToken) {
       clearEarlyRefresh();
       accessToken = null;
       emit();
