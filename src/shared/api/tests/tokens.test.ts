@@ -49,4 +49,81 @@ describe("refresh tokens", () => {
     await expect(tokens.refreshSession()).rejects.toThrow("offline");
     expect(tokens.getRefreshToken()).toBe("refresh-1");
   });
+
+  describe("signing out while a refresh is in flight", () => {
+    const deferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const callsTo = (path: string) => post.mock.calls.filter(([url]) => String(url).endsWith(path));
+
+    it("stays signed out when the refresh answers after logout", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const refresh = deferred<unknown>();
+      post.mockImplementation((url: string) =>
+        url.endsWith("/auth/refresh") ? refresh.promise : Promise.resolve({ data: {} })
+      );
+
+      const pending = tokens.refreshSession();
+      await tokens.revokeSession();
+      refresh.resolve({ data: { accessToken: "access-2", refreshToken: "refresh-2" } });
+
+      await expect(pending).rejects.toBeInstanceOf(tokens.SessionExpiredError);
+      expect(tokens.getAccessToken()).toBeNull();
+      expect(tokens.getRefreshToken()).toBeNull();
+    });
+
+    it("revokes the rotated refresh token instead of re-sending the one the refresh used", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const refresh = deferred<unknown>();
+      post.mockImplementation((url: string) =>
+        url.endsWith("/auth/refresh") ? refresh.promise : Promise.resolve({ data: {} })
+      );
+
+      const pending = tokens.refreshSession().catch(() => undefined);
+      await tokens.revokeSession();
+      refresh.resolve({ data: { accessToken: "access-2", refreshToken: "refresh-2" } });
+      await pending;
+
+      expect(callsTo("/auth/logout").map(([, body]) => body)).toEqual([{ refreshToken: "refresh-2" }]);
+    });
+
+    it("revokes the old refresh token when the in-flight refresh never reached the server", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const refresh = deferred<unknown>();
+      post.mockImplementation((url: string) =>
+        url.endsWith("/auth/refresh") ? refresh.promise : Promise.resolve({ data: {} })
+      );
+
+      const pending = tokens.refreshSession().catch(() => undefined);
+      await tokens.revokeSession();
+      refresh.reject(new Error("offline"));
+      await pending;
+
+      expect(tokens.getRefreshToken()).toBeNull();
+      expect(callsTo("/auth/logout").map(([, body]) => body)).toEqual([{ refreshToken: "refresh-1" }]);
+    });
+
+    it("lets a fresh login after logout survive the late refresh answer", async () => {
+      tokens.saveTokens({ accessToken: "access-1", refreshToken: "refresh-1" });
+      const refresh = deferred<unknown>();
+      post.mockImplementation((url: string) =>
+        url.endsWith("/auth/refresh") ? refresh.promise : Promise.resolve({ data: {} })
+      );
+
+      const pending = tokens.refreshSession().catch(() => undefined);
+      await tokens.revokeSession();
+      tokens.saveTokens({ accessToken: "access-new", refreshToken: "refresh-new" });
+      refresh.resolve({ data: { accessToken: "access-2", refreshToken: "refresh-2" } });
+      await pending;
+
+      expect(tokens.getAccessToken()).toBe("access-new");
+      expect(tokens.getRefreshToken()).toBe("refresh-new");
+    });
+  });
 });
