@@ -9,6 +9,11 @@ import { activeTseWithFailures } from "../../../mocks/fixtures/tse";
 import { mockTseRetryResponse, mockTseResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
 import { clearTokens, saveTokens } from "../../../shared/api/tokens";
+// The app loads these lazily; loaded up front, the first tests do not wait for them.
+import "../../../Components/AdminComponents/AdminDashboard";
+import "../../../Components/AdminComponents/Auth/StaffLogin";
+import "../../../Components/AdminComponents/Auth/Login";
+import "../../../pages/Kasse";
 
 /** Signs in as someone with this role and opens the app on the Kasse page. */
 const openKasseAs = (user: Record<string, string>) => {
