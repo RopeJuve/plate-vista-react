@@ -22,7 +22,7 @@ The production build fails if the production API, WebSocket, or frontend URL is 
 ## Roles
 
 - **admin** — `/admin/*` (orders, tables, employees, menu, QR codes, statistics)
-- **bar** / **kitchen** — `/bar` monitoring and `/bar/table/:id` table service
+- **bar** / **kitchen** — `/bar` monitoring, `/bar/table/:id` table service, `/bar/counter` counter orders (`/bar/counter/:sessionId` changes an unpaid one) and `/bar/pickup/:sessionId` one Pickup's payment, number and receipt
 - **guest** — `/table/:n` after `POST /auth/table/:n`
 - **guest ordering ahead** — `/r/:slug/pickup`, public: menu, cart, name, then Stripe; one Pickup's own page is `/r/:slug/pickup/:pickupToken`, where the guest follows it live from the payment to the handover
 

@@ -783,7 +783,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Online Pickups (docs/payments-contract.md). The guest pays on /stripe/:token below.
+  // Online Pickups (docs/payments-contract.md). The guest pays on /stripe/:token above.
   const pausedReason = settings.onlinePickupPaused ? "ONLINE_PICKUP_PAUSED" : null;
   const pickupReason = settings.pickupEnabled ? pausedReason : "PICKUP_DISABLED";
   if (req.method === "GET" && /^\/r\/[^/]+\/pickup$/.test(route)) {
@@ -860,7 +860,7 @@ const server = http.createServer(async (req, res) => {
 
   const cancelPickup = req.method === "POST" && route.match(/^\/pickups\/([^/]+)\/cancel$/);
   if (cancelPickup) {
-    const pickup = [...onlinePickups.values()].find(({ pickupToken }) => pickupToken === cancelPickup[1]);
+    const pickup = checkoutOf(cancelPickup[1]);
     if (!pickup) {
       sendJson(res, 404, { code: "NOT_FOUND", message: "Pickup not found" });
       return;
