@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
-import type { Receipt, SignatureStatus } from "../../../shared/api/payments";
+import type { ReceiptSignature, SignatureStatus } from "../../../shared/api/payments";
 import { useRealtime } from "../../../shared/realtime/RealtimeProvider";
 import { isReceiptMissing, receiptPollDelay } from "../receipt";
-import { fetchReceipt } from "../receiptApi";
 
-export type ReceiptState =
+export type ReceiptState<T> =
   | { phase: "loading" }
   | { phase: "missing" }
   | { phase: "failed" }
   /** `waitedMs`: how long the page had been open when this receipt arrived. */
-  | { phase: "ready"; receipt: Receipt; waitedMs: number };
+  | { phase: "ready"; receipt: T; waitedMs: number };
 
 /**
- * The guest's receipt, fetched again until the TSE has signed it (2 s, then 30 s;
+ * The guest's receipt of a payment or a refund, fetched again until the TSE has signed it (2 s, then 30 s;
  * see `receiptPollDelay`). A `payment.signed` event for this receipt fetches it
- * at once, when a realtime connection is around.
+ * at once, when a realtime connection is around. `fetchReceipt` must be the same function on every render.
  */
-export const useReceipt = (token: string) => {
+export const useReceipt = <T extends { signature: ReceiptSignature }>(
+  token: string,
+  fetchReceipt: (token: string) => Promise<T>
+) => {
   const { subscribe } = useRealtime();
-  const [state, setState] = useState<ReceiptState>({ phase: "loading" });
+  const [state, setState] = useState<ReceiptState<T>>({ phase: "loading" });
 
   useEffect(() => {
     const openedAt = Date.now();
@@ -73,7 +75,7 @@ export const useReceipt = (token: string) => {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [token, subscribe]);
+  }, [token, fetchReceipt, subscribe]);
 
   return state;
 };
