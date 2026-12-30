@@ -23,7 +23,8 @@ const CHECKOUT_MINUTES = 30;
 type MockPickup = {
   pickupToken: string;
   totalCents: number;
-  state: "UNPAID" | "PROCESSING" | "PAID" | "CLOSED";
+  /** FINISHED: the guest has paid, and Stripe has not reported it yet. */
+  state: "UNPAID" | "FINISHED" | "PROCESSING" | "PAID" | "CLOSED";
   /** What the guest's page is told. */
   status: PickupStatus;
 };
@@ -81,6 +82,10 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     if (pickup) Object.assign(pickup, next(pickup));
   };
 
+  /** Stripe reported the payment, or was asked about it: only now the Pickup has a number. */
+  const recordPayment = (pickupToken: string) =>
+    change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) }));
+
   const create = (body: StartPickupBody): MockPickup => {
     const status = awaitingPayment(body, items);
     const pickup: MockPickup = {
@@ -115,6 +120,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       }
       const started = pickups.get(body.clientOrderId);
       if (started) {
+        if (started.state === "FINISHED") {
+          recordPayment(started.pickupToken);
+        }
         if (started.state === "CLOSED") {
           return refuse(startPickupErrors.sessionClosed);
         }
@@ -164,6 +172,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (pickup.state === "PROCESSING") {
         return refuse(cancelPickupErrors.stillPaying);
       }
+      if (pickup.state === "FINISHED") {
+        recordPayment(pickup.pickupToken);
+      }
       if (pickup.state === "UNPAID") {
         Object.assign(pickup, { state: "CLOSED", status: abandoned(pickup.status) });
       }
@@ -198,12 +209,12 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         items: [{ productId: menu[0]._id, quantity: 2 }],
         ...order,
       }).pickupToken,
-    /** Stripe reported the payment: only now it has a number. */
-    markPaid: (pickupToken: string) =>
-      change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) })),
+    markPaid: recordPayment,
+    /** The guest has paid, but Stripe's word for it is still on its way. A repeat or a cancel asks Stripe. */
+    finishCheckout: (pickupToken: string) => change(pickupToken, () => ({ state: "FINISHED" })),
     /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
     keepProcessing: (pickupToken: string) => change(pickupToken, () => ({ state: "PROCESSING" })),
-    /** It was abandoned, or its checkout expired. */
+    /** It was abandoned, its delayed payment failed, or its checkout expired. */
     close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
     /** Money arrived for a Pickup that was already over, and was given back. */
     refundLate: (pickupToken: string, amountCents: number) =>
