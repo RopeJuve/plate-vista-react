@@ -1,4 +1,4 @@
-import api from "../../services/api";
+import api from "../api/client";
 import type { RestaurantSettings } from "./restaurantSettings";
 
 /** After this the provider asks again, instead of waiting for an answer that won't come. */

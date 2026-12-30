@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { qrCodeImageSrc } from "../receiptQrCode";
+import { qrCodeImageSrc } from "../qrCodeImage";
 
 /** The image source for a QR code of `data`; `null` until it is drawn, or if it cannot be. */
 export const useQrCodeSrc = (data: string | undefined) => {

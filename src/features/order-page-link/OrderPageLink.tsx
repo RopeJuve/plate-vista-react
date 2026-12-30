@@ -1,6 +1,6 @@
 import { Check, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useCopyLink } from "../receipt/hooks/useCopyLink";
+import { useCopyLink } from "../../shared/links/hooks/useCopyLink";
 
 /** The order page's address, to put on the restaurant's own website. */
 const OrderPageLink = ({ url }: { url: string }) => {

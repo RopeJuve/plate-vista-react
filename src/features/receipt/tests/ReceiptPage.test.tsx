@@ -21,7 +21,7 @@ import { formatCents } from "../../../shared/money/formatCents";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 import ReceiptPage from "../ReceiptPage";
-import { qrCodeImageSrc } from "../receiptQrCode";
+import { qrCodeImageSrc } from "../../../shared/links/qrCodeImage";
 
 const renderReceipt = (token: string) => {
   const realtime = createMockRealtime();

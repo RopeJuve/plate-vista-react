@@ -14,7 +14,7 @@ import {
   mockRestaurantSettings,
   mockTseResponse,
 } from "../../../mocks/overrides";
-import { qrCodeImageSrc } from "../../receipt/receiptQrCode";
+import { qrCodeImageSrc } from "../../../shared/links/qrCodeImage";
 import { openDashboard } from "../../restaurant-settings/tests/openDashboard";
 
 const ADDRESS = "https://guests.example/r/pizza-eck/pickup";
