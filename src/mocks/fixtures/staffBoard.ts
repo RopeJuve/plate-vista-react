@@ -2,7 +2,7 @@ import type { StaffBoard } from "../../shared/realtime/protocol";
 import { SESSION_ID, unpaidBill } from "./bill";
 import { payment } from "./payments";
 
-export const TABLE_ID = unpaidBill.session.tableId;
+export const TABLE_ID = "table-4";
 
 /** `GET /staff/board`: table 4 is open with the unpaid bill's order, table 5 is free. */
 export const staffBoard: StaffBoard = {

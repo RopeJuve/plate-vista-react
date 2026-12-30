@@ -14,9 +14,10 @@ export const useOrderActions = () => {
   const canSend = status === "open";
 
   const changeStatus = useCallback(
-    async (orderId: string, next: OrderStatus, station: Station) => {
+    /** Without a `station`, every ticket still at the order's own status moves. */
+    async (orderId: string, next: OrderStatus, station?: Station) => {
       try {
-        await request("order.status", { orderId, status: next, station });
+        await request("order.status", station ? { orderId, status: next, station } : { orderId, status: next });
         return true;
       } catch (error) {
         notify(requestErrorMessage(error, "Could not update the order"));

@@ -1,6 +1,6 @@
 /**
  * Local protocol stand-in for the ordering E2E.
- * Speaks the REST routes the app already calls and WebSocket v2.1 acks/events.
+ * Speaks the REST routes the app already calls and WebSocket v2.1 acks/events, with the Pickups of 2.8.
  */
 import http from "node:http";
 import { randomUUID } from "node:crypto";
@@ -27,6 +27,8 @@ const onlinePickups = new Map();
 /** guest token -> sessionId, so a device that joined before gets back in. */
 const guestTokens = new Map();
 let sessionCounter = 0;
+/** Like the API: the last pickup number given out, which goes up as Pickups are paid. */
+let lastPickupNumber = 0;
 const sockets = new Set();
 
 /**
@@ -121,6 +123,40 @@ const openSession = (table) => {
   return session;
 };
 
+// Like the API (protocol 2.8): a Pickup is a session without a table, and its one order is held until it is paid.
+const openPickup = (pickup) => {
+  sessionCounter += 1;
+  const session = {
+    _id: `pickup-${sessionCounter}`,
+    kind: "pickup",
+    tableId: null,
+    tableNumber: null,
+    pickupNumber: null,
+    guestName: pickup.guestName?.trim() || null,
+    status: "open",
+    openedAt: new Date().toISOString(),
+    closedAt: null,
+    joinCode: null,
+  };
+  sessions.set(session._id, session);
+  return session;
+};
+
+const heldOrderOf = (sessionId) =>
+  [...orders.values()].find((order) => order.sessionId === sessionId && order.held && order.status !== "cancelled") ?? null;
+
+const boardSession = (session) => ({
+  ...session,
+  payment: session.payment ?? null,
+  heldOrder: heldOrderOf(session._id),
+});
+
+const closePickup = (session) => {
+  session.status = "closed";
+  session.closedAt = new Date().toISOString();
+  emitToStaff("session.closed", { sessionId: session._id, tableId: null });
+};
+
 const issueTokens = (payload) => {
   const refreshToken = randomUUID();
   refreshTokens.set(refreshToken, { payload, used: false });
@@ -189,10 +225,10 @@ const board = () => ({
   // Protocol 2.4: each open session says whether its bill is paid.
   sessions: [...sessions.values()]
     .filter((session) => session.status === "open")
-    .map(({ payment, ...session }) => ({ ...session, payment: payment ?? null })),
-  orders: [...orders.values()].filter((order) => sessions.get(order.sessionId)?.status !== "closed"),
+    .map(boardSession),
+  orders: [...orders.values()].filter((order) => !order.held && sessions.get(order.sessionId)?.status !== "closed"),
   recentlyClosed: [...sessions.values()]
-    .filter((session) => session.status === "closed")
+    .filter((session) => session.status === "closed" && (session.kind !== "pickup" || session.pickupNumber))
     .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
     .map(({ joinCode: _joinCode, ...session }) => ({ ...session, totalCents: sessionTotal(session._id) })),
   tables: tables.map((table) => ({
@@ -218,6 +254,7 @@ const broadcast = (message, filter) => {
 };
 
 const emit = (event, data) => broadcast({ type: "event", event, data });
+const emitToStaff = (event, data) => broadcast({ type: "event", event, data }, (client) => !client.identity.sessionId);
 
 // Like the API: one ticket per station the order has items for, and the order
 // is as far along as its slowest ticket.
@@ -235,20 +272,8 @@ const slowest = (tickets) =>
     "served"
   );
 
-const buildOrder = (payload, identity) => {
-  const existing = [...orders.values()].find((order) => order.clientOrderId === payload.clientOrderId);
-  if (existing) {
-    return existing;
-  }
-  const session = identity.sessionId ? sessions.get(identity.sessionId) : null;
-  const tableId = payload.tableId || session?.tableId || identity.tableId;
-  const table = tables.find((item) => item._id === tableId);
-  let active =
-    session || [...sessions.values()].find((item) => item.tableId === tableId && item.status === "open");
-  if (!active && table) {
-    active = openSession(table);
-  }
-  const items = (payload.items || []).map((line) => {
+const orderItems = (lines) =>
+  (lines || []).map((line) => {
     const found = menu.find((item) => item._id === line.productId);
     const product = found && withCategory(found);
     const quantity = Number(line.quantity) || 0;
@@ -264,14 +289,18 @@ const buildOrder = (payload, identity) => {
       category: product?.category || "Other",
     };
   });
+
+const newOrder = (payload, sessionId, tableId, held) => {
+  const items = orderItems(payload.items);
   const now = new Date().toISOString();
   const order = {
     _id: `order-${randomUUID()}`,
     restaurantId: restaurant.id,
-    sessionId: active?._id || identity.sessionId || "",
-    tableId: tableId || "",
+    sessionId,
+    tableId,
     clientOrderId: payload.clientOrderId,
     status: "pending",
+    held,
     rev: 1,
     tickets: ticketsFor(items),
     items,
@@ -280,6 +309,29 @@ const buildOrder = (payload, identity) => {
     updatedAt: now,
   };
   orders.set(order._id, order);
+  return order;
+};
+
+const buildOrder = (payload, identity) => {
+  const existing = [...orders.values()].find((order) => order.clientOrderId === payload.clientOrderId);
+  if (existing) {
+    return existing;
+  }
+  if (payload.pickup) {
+    const session = openPickup(payload.pickup);
+    const order = newOrder(payload, session._id, null, true);
+    emitToStaff("session.opened", { session: boardSession(session) });
+    return order;
+  }
+  const session = identity.sessionId ? sessions.get(identity.sessionId) : null;
+  const tableId = payload.tableId || session?.tableId || identity.tableId;
+  const table = tables.find((item) => item._id === tableId);
+  let active =
+    session || [...sessions.values()].find((item) => item.tableId === tableId && item.status === "open");
+  if (!active && table) {
+    active = openSession(table);
+  }
+  const order = newOrder(payload, active?._id || identity.sessionId || "", tableId || "", false);
   emit("order.created", { order });
   return order;
 };
@@ -322,6 +374,7 @@ const server = http.createServer(async (req, res) => {
     onlinePickups.clear();
     refreshTokens.clear();
     guestTokens.clear();
+    lastPickupNumber = 0;
     faults.dropNextOrderCreate = false;
     faults.failNextBoard = false;
     menu.splice(0, menu.length, ...initialMenu.map((item) => ({ ...item })));
@@ -372,7 +425,9 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 400, { code: "VALIDATION", message, details: { fields } });
       return;
     }
-    const tableInUse = [...sessions.values()].some((session) => ["open", "paying"].includes(session.status));
+    const tableInUse = [...sessions.values()].some(
+      (session) => session.tableId && ["open", "paying"].includes(session.status)
+    );
     if (settings.tablesEnabled && !after.tablesEnabled && tableInUse) {
       sendJson(res, 409, { code: "TABLES_IN_USE", message: "Close every open table before switching tables off" });
       return;
@@ -534,7 +589,10 @@ const server = http.createServer(async (req, res) => {
       sessionId,
       session: {
         _id: session._id,
+        kind: session.kind ?? "table",
         tableId: session.tableId,
+        pickupNumber: session.pickupNumber ?? null,
+        guestName: session.guestName ?? null,
         status: session.status,
         openedAt: session.openedAt,
         closedAt: session.closedAt,
@@ -556,12 +614,18 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { message: "Session not found" });
       return;
     }
+    // Only a Pickup's payment is answered with its number.
+    const answer = () => (session.pickupNumber ? { ...session.payment, pickupNumber: session.pickupNumber } : session.payment);
     if (session.payment) {
       if (session.payment.clientPaymentId === body.clientPaymentId) {
-        sendJson(res, 200, session.payment);
+        sendJson(res, 200, answer());
       } else {
         sendJson(res, 409, { code: "BILL_PAID" });
       }
+      return;
+    }
+    if (session.kind === "pickup" && session.status === "closed") {
+      sendJson(res, 409, { code: "SESSION_CLOSED" });
       return;
     }
     const totalCents = sessionTotal(sessionId);
@@ -583,7 +647,17 @@ const server = http.createServer(async (req, res) => {
       signature: { status: "SIGNED" },
       clientPaymentId: body.clientPaymentId,
     };
-    sendJson(res, 201, session.payment);
+    const released = heldOrderOf(sessionId);
+    if (released) {
+      session.pickupNumber = lastPickupNumber += 1;
+      released.held = false;
+      released.rev += 1;
+      emitToStaff("pickup.updated", { session: boardSession(session) });
+      emitToStaff("order.created", { order: released });
+      const { id: paymentId, receiptToken, method } = session.payment;
+      emitToStaff("bill.paid", { sessionId, paymentId, receiptToken, method, totalCents });
+    }
+    sendJson(res, 201, answer());
     return;
   }
 
@@ -1133,6 +1207,15 @@ server.on("upgrade", (req, socket, head) => {
           );
           return;
         }
+        const refusal = message.payload?.pickup
+          ? !settings.pickupEnabled && "PICKUP_DISABLED"
+          : message.payload?.tableId && !settings.tablesEnabled && "TABLES_DISABLED";
+        if (refusal) {
+          ws.send(
+            JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error: { code: refusal, message: refusal } })
+          );
+          return;
+        }
         const order = buildOrder(message.payload || {}, identity);
         ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: true, data: { order } }));
         return;
@@ -1182,6 +1265,11 @@ server.on("upgrade", (req, socket, head) => {
           );
           return;
         }
+        if (order.held) {
+          const error = { code: "BILL_UNPAID", message: "This order is not paid yet" };
+          ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error }));
+          return;
+        }
         const { station, status } = message.payload;
         order.tickets
           .filter((ticket) => (station ? ticket.station === station : ticket.status === order.status))
@@ -1200,6 +1288,10 @@ server.on("upgrade", (req, socket, head) => {
           totalCents: order.totalCents,
           ...(station ? { station } : {}),
         });
+        const session = sessions.get(order.sessionId);
+        if (session?.kind === "pickup" && order.status === "served") {
+          closePickup(session);
+        }
         return;
       }
       if (message.type === "order.update" || message.type === "order.cancel") {
@@ -1215,8 +1307,30 @@ server.on("upgrade", (req, socket, head) => {
           );
           return;
         }
+        const session = sessions.get(order.sessionId);
+        if (session?.kind === "pickup" && !order.held) {
+          const error = { code: "BILL_PAID", message: "This bill is paid" };
+          ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error }));
+          return;
+        }
         order.rev += 1;
         order.updatedAt = new Date().toISOString();
+        if (order.held) {
+          if (message.type === "order.update") {
+            order.items = orderItems(message.payload.items);
+            order.tickets = ticketsFor(order.items);
+            order.totalCents = order.items.reduce((sum, item) => sum + item.lineTotalCents, 0);
+            if (message.payload.pickup) {
+              session.guestName = message.payload.pickup.guestName?.trim() || null;
+            }
+            emitToStaff("pickup.updated", { session: boardSession(session) });
+          } else {
+            order.status = "cancelled";
+            closePickup(session);
+          }
+          ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: true, data: { order } }));
+          return;
+        }
         if (message.type === "order.update") {
           const quantities = new Map((message.payload.items || []).map((line) => [line.productId, line.quantity]));
           order.items.forEach((item) => {

@@ -36,13 +36,15 @@ const BarOrders = ({ lane, station }: { lane: BoardLane; station: Station | "all
       </header>
       <div className="rail mx-2 h-2.5 shrink-0 rounded-full" aria-hidden="true" />
       <div className="-mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-6 pt-0">
-        {shown.map(({ order, ticket, split, tableNumber }, index) => (
+        {shown.map(({ order, ticket, split, label, since }, index) => (
           <TicketCard
             key={`${order._id}:${ticket.station}:${ticket.status}`}
             order={order}
             ticket={ticket}
             split={split}
-            tableNumber={tableNumber}
+            word={label.word}
+            number={label.number}
+            since={since}
             canSend={canSend}
             compact={compact}
             delay={Math.min(index, 8) * 45}

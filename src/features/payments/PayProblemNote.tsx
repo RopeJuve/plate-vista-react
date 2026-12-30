@@ -20,6 +20,8 @@ const PayProblemNote = ({
         return "Already paid";
       case "BILL_PAYING_ONLINE":
         return PAID_ONLINE_MESSAGE;
+      case "SESSION_CLOSED":
+        return "This order was discarded, so it can't be paid";
       case "BILL_EMPTY":
         return "Nothing to pay — close the table instead";
       case "TSE_NOT_ACTIVE":

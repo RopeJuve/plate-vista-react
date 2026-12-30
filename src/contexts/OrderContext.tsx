@@ -3,7 +3,7 @@ import { useCartLines } from "../features/guest-ordering/hooks/useCartLines";
 import type { CartLine } from "../features/guest-ordering/types";
 
 type OrderContextValue = {
-  /** The lines staff have tapped in for this table and not sent yet. */
+  /** The lines staff have tapped in and not sent yet. */
   pad: CartLine[];
   addLine: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
@@ -14,9 +14,9 @@ type OrderContextValue = {
 
 const OrderContext = createContext<OrderContextValue | undefined>(undefined);
 
-/** The staff order pad. It lives only as long as the table is open on screen. */
-export const OrderProvider = ({ children }: { children?: ReactNode }) => {
-  const { lines: pad, addLine, setQuantity, setNotes, removeLine, clearLines } = useCartLines();
+/** The staff order pad, empty or starting from the lines of an order being edited. It lives only as long as its screen. */
+export const OrderProvider = ({ initialLines, children }: { initialLines?: CartLine[]; children?: ReactNode }) => {
+  const { lines: pad, addLine, setQuantity, setNotes, removeLine, clearLines } = useCartLines(initialLines);
 
   const value = useMemo(
     () => ({ pad, addLine, setQuantity, setNotes, removeLine, clearPad: clearLines }),

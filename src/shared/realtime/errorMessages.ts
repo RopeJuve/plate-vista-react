@@ -47,6 +47,12 @@ export const errorMessage = (
       return "This table was closed. Please ask your waiter.";
     case "BILL_PAID":
       return "This bill is already paid, so nothing more can be ordered.";
+    case "BILL_UNPAID":
+      return "This order isn't paid yet, so it can't move on.";
+    case "PICKUP_DISABLED":
+      return "Pickup is switched off, so no counter orders can be taken.";
+    case "TABLES_DISABLED":
+      return "Table service is switched off, so no table orders can be taken.";
     case "BILL_FROZEN":
       return "Someone at this table is paying online, so the bill can't change right now.";
     case "BILL_PAYING_ONLINE":
