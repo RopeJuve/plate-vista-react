@@ -48,6 +48,9 @@ const RealtimeContext = createContext<RealtimeContextValue | undefined>(undefine
 
 const isGuestPath = (pathname: string) => /^\/r\/[^/]+\/t\/[^/]+/.test(pathname);
 
+/** Where staff follow the floor or the money live. Everywhere else in the dashboard there is no socket. */
+const STAFF_SOCKET_PATHS = ["/bar", "/admin/kasse", "/admin/orders"];
+
 const createRealtimeClient = (options: RealtimeClientOptions) => new RealtimeClient(options);
 
 export const RealtimeProvider = ({
@@ -170,7 +173,7 @@ export const RealtimeProvider = ({
 
   const enabled = guestPathRef.current
     ? Boolean(session?.token) && !sessionEnded
-    : (location.pathname.startsWith("/bar") || location.pathname.startsWith("/admin/kasse")) && Boolean(authToken);
+    : STAFF_SOCKET_PATHS.some((path) => location.pathname.startsWith(path)) && Boolean(authToken);
 
   useEffect(() => {
     const client = clientRef.current;

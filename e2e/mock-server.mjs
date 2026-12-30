@@ -6,6 +6,7 @@ import http from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
 import { pickupStatus } from "./mock-pickup-status.mjs";
+import { mockRefunds } from "./mock-refunds.mjs";
 
 const PORT = 5099;
 const restaurant = {
@@ -50,7 +51,7 @@ const importedItems = [
 const proposedCategories = [{ id: "new-wein", name: "Wein", station: "bar", vatRate: "NORMAL", confirmed: false }];
 
 /** Fault injection for the E2E only — see POST /_test/faults. */
-const faults = { dropNextOrderCreate: false, failNextBoard: false };
+const faults = { dropNextOrderCreate: false, failNextBoard: false, declineNextRefund: false };
 
 const menu = [
   {
@@ -384,6 +385,8 @@ const buildOrder = (payload, identity) => {
   return order;
 };
 
+const refunds = mockRefunds({ sessions, orders, faults, restaurant, emitToStaff, emitToGuest, closePickup });
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
   const path = url.pathname;
@@ -438,6 +441,8 @@ const server = http.createServer(async (req, res) => {
     lastPickupNumber = 0;
     faults.dropNextOrderCreate = false;
     faults.failNextBoard = false;
+    faults.declineNextRefund = false;
+    refunds.reset();
     menu.splice(0, menu.length, ...initialMenu.map((item) => ({ ...item })));
     categories.length = 1;
     importDraft = null;
@@ -469,6 +474,12 @@ const server = http.createServer(async (req, res) => {
       slug: restaurant.slug,
       restaurantId: restaurant.id,
     });
+    return;
+  }
+
+  const refundAnswer = refunds.answer({ method: req.method, route, body, user: readToken(req) });
+  if (refundAnswer) {
+    sendJson(res, ...refundAnswer);
     return;
   }
 
@@ -658,12 +669,15 @@ const server = http.createServer(async (req, res) => {
         status: session.status,
         openedAt: session.openedAt,
         closedAt: session.closedAt,
+        refundedCents: session.refundedCents ?? 0,
       },
       orders: [...orders.values()].filter(
         (order) => order.sessionId === sessionId && order.status !== "cancelled"
       ),
       totalCents: sessionTotal(sessionId),
       payment: session.payment ?? null,
+      // A guest's token does not see them.
+      ...(!payload.sessionId && { refunds: refunds.ofBill(sessionId) }),
     });
     return;
   }
@@ -854,7 +868,7 @@ const server = http.createServer(async (req, res) => {
       totalCents: checkout.totalCents,
       rev: 1,
     };
-    sendJson(res, 200, pickupStatus({ checkout, session, order }));
+    sendJson(res, 200, pickupStatus({ checkout, session, order, refunds: refunds.ofPickup(session?._id) }));
     return;
   }
 
@@ -1199,6 +1213,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && route === "/_test/faults") {
     faults.dropNextOrderCreate = Boolean(body.dropNextOrderCreate);
     faults.failNextBoard = Boolean(body.failNextBoard);
+    faults.declineNextRefund = Boolean(body.declineNextRefund);
     sendJson(res, 200, { ...faults });
     return;
   }

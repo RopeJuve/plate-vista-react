@@ -191,6 +191,10 @@ describe("a refunded Pickup", () => {
     expect(await screen.findByRole("heading", { name: "Cancelled" })).toBeInTheDocument();
     expect(screen.getByText("Paid").parentElement).toHaveTextContent(/7,00/);
     expect(screen.getByText("Refunded").parentElement).toHaveTextContent(/-7,00/);
+    expect(screen.getByRole("link", { name: /^Refund receipt: 7,00\s€, \d\d:\d\d$/ })).toHaveAttribute(
+      "href",
+      "/refund-receipts/refund-receipt-token-1"
+    );
   });
 
   it("says which dishes the guest won't be handed when only some were refunded", async () => {
@@ -220,6 +224,24 @@ describe("a refunded Pickup", () => {
     expect(screen.getByRole("heading", { name: "Received" })).toBeInTheDocument();
   });
 
+  it("has a receipt for each refund", async () => {
+    const pickups = mockOnlinePickups();
+    const token = pickups.place();
+    pickups.markPaid(token);
+    pickups.refund(token);
+    pickups.changeStatus(token, {
+      refunds: [
+        { amountCents: 350, refundedAt: "2026-12-30T12:00:00.000Z", receiptToken: "first" },
+        { amountCents: 340, refundedAt: "2026-12-30T12:10:00.000Z", receiptToken: "second" },
+      ],
+    });
+    openPage(token);
+    await numberShown();
+
+    const links = within(screen.getByRole("list", { name: "Refund receipts" })).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/refund-receipts/first", "/refund-receipts/second"]);
+  });
+
   it("sends the guest to the restaurant when the refunded money did not arrive", async () => {
     const pickups = mockOnlinePickups();
     const token = pickups.place();
@@ -231,6 +253,7 @@ describe("a refunded Pickup", () => {
 
     expect(screen.getByText(/refund didn't reach you/)).toBeInTheDocument();
     expect(screen.queryByText("Refunded")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Refund receipt/ })).not.toBeInTheDocument();
   });
 });
 

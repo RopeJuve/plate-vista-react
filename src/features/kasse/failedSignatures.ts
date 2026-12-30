@@ -12,7 +12,9 @@ export const failedSignatureBadge = (count: number): FailedSignatureBadge =>
     ? { tone: "alert", label: `${count} failed signature${count === 1 ? "" : "s"}` }
     : { tone: "ok", label: "All signed" };
 
-export const failedKindLabel = (kind: FailedSignatureKind) => (kind === "PAYMENT" ? "Payment" : "Order");
+const KIND_LABEL: Record<FailedSignatureKind, string> = { PAYMENT: "Payment", ORDER: "Order", REFUND: "Refund" };
+
+export const failedKindLabel = (kind: FailedSignatureKind) => KIND_LABEL[kind];
 
 /** Whose bill it is, under a column that says "Table": the bare number, or "Pickup 47". */
 export const failedBillLabel = ({ billKind, tableNumber, pickupNumber }: FailedSignature) =>

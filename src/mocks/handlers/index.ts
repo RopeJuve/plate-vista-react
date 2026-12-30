@@ -8,6 +8,7 @@ import { orderHandlers } from "./orders";
 import { profileHandlers } from "./profile";
 import { paymentHandlers } from "./payments";
 import { receiptHandlers } from "./receipts";
+import { mockRefundablePickup, refundReceiptHandlers } from "./refunds";
 import { settingsHandlers } from "./restaurantSettings";
 import { staffBoardHandlers } from "./staffBoard";
 import { tseHandlers } from "./tse";
@@ -24,6 +25,8 @@ export const handlers = [
   ...tseHandlers,
   ...paymentHandlers,
   ...receiptHandlers,
+  ...mockRefundablePickup().refundHandlers,
+  ...refundReceiptHandlers,
   ...staffBoardHandlers,
   ...orderHandlers,
   ...onlinePaymentHandlers,

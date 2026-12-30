@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { RestaurantSettings } from "../shared/restaurant-settings/restaurantSettings";
 import { mockPickupRestaurant } from "./handlers/onlinePickup";
+import { mockRefundablePickup } from "./handlers/refunds";
 import { settingsHandlers } from "./handlers/restaurantSettings";
 import { apiPaths, type ApiPath } from "./handlers/paths";
 import { server } from "./server";
@@ -67,6 +68,19 @@ export const mockPickupStatusResponse = (status: number, body?: unknown) =>
 /** Any of `cancelPickupErrors` from `fixtures/onlinePickup`. */
 export const mockCancelPickupResponse = (status: number, body?: unknown) =>
   mockResponse("post", "cancelPickup", status, body);
+
+/** `PICKUP_ID` as a paid Pickup whose refunds are remembered; the controls decide how they end. */
+export const mockRefunds = (...paid: Parameters<typeof mockRefundablePickup>) => {
+  const pickup = mockRefundablePickup(...paid);
+  server.use(...pickup.handlers);
+  return pickup;
+};
+
+/** Any of `refundErrors` from `fixtures/refunds`. */
+export const mockRefundResponse = (status: number, body?: unknown) => mockResponse("post", "refunds", status, body);
+
+export const mockRefundsNeedingAttentionResponse = (status: number, body?: unknown) =>
+  mockResponse("get", "refundsNeedingAttention", status, body);
 
 export const mockReceiptResponse = (status: number, body?: unknown) =>
   mockResponse("get", "receipt", status, body);

@@ -35,6 +35,7 @@ const Customer = lazy(() => import("./pages/Customer"));
 const PickupOrderPage = lazy(() => import("./features/online-pickup/PickupOrderPage"));
 const PickupStatusPage = lazy(() => import("./features/online-pickup/PickupStatusPage"));
 const ReceiptPage = lazy(() => import("./features/receipt/ReceiptPage"));
+const RefundReceiptPage = lazy(() => import("./features/receipt/RefundReceiptPage"));
 
 function App() {
   return (
@@ -85,6 +86,7 @@ function App() {
                 <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
                 <Route path="/r/:slug/pickup/:pickupToken" element={<PickupStatusPage />} />
                 <Route path="/receipt/:receiptToken" element={<ReceiptPage />} />
+                <Route path="/refund-receipts/:receiptToken" element={<RefundReceiptPage />} />
               </Routes>
             </Suspense>
           </RealtimeProvider>

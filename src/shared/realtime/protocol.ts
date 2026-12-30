@@ -15,6 +15,7 @@ import type {
   NamedBillOwner,
   PaymentFailureReason,
   PaymentMethod,
+  Refund,
   VatRate,
 } from "../api/payments";
 
@@ -92,6 +93,8 @@ export interface OrderItem {
   notes: string;
   station: Station;
   vatRate: VatRate;
+  /** 2.8: how many of `quantity` were refunded; `quantity` and `lineTotalCents` stay as ordered. */
+  refundedQuantity?: number;
 }
 
 /** One station's part of an order, with its own status. */
@@ -132,6 +135,8 @@ export interface Session {
   pickupNumber?: number | null;
   /** 2.8: the name a Pickup is for, `null` when none was given. */
   guestName?: string | null;
+  /** 2.8: what was given back of a Pickup's payment, 0 when nothing was. */
+  refundedCents?: number;
   status: SessionStatus;
   openedAt: string;
   closedAt: string | null;
@@ -150,7 +155,9 @@ export interface ClosedSession {
   status: "closed";
   openedAt: string;
   closedAt: string;
+  /** Without what was refunded. */
   totalCents: number;
+  refundedCents?: number;
 }
 
 /** GET /api/v1/sessions/:sessionId/bill — open or closed, cancelled orders excluded. */
@@ -161,6 +168,8 @@ export interface SessionBill {
   totalCents: number;
   /** The payment that settled this bill, or null while it is unpaid. */
   payment: Payment | null;
+  /** 2.8, as staff get them: the bill's Refunds, oldest first. Absent from older servers. */
+  refunds?: Refund[];
   /** 2.5: whether the guest may pay this bill online now. */
   canPayOnline: boolean;
   /** 2.7: why the bill is frozen; null unless the session is `paying`. */
@@ -512,6 +521,15 @@ export interface BillRefundedEvent {
   };
 }
 
+/**
+ * Staff room only (2.8): a Refund changed: pending, done, failed (also after it was done), signed, or signing
+ * it failed. It says nothing about the order; what took effect comes with `order.updated` and `bill.refunded`.
+ */
+export interface RefundUpdatedEvent {
+  event: "refund.updated";
+  data: { refund: Refund };
+}
+
 /** Staff room only (2.5): a Late Payment was refunded. */
 export interface OnlinePaymentRefundedEvent {
   event: "online_payment.refunded";
@@ -556,6 +574,7 @@ export type ServerEvent =
   | BillUnfrozenEvent
   | BillPaymentFailedEvent
   | BillRefundedEvent
+  | RefundUpdatedEvent
   | OnlinePaymentRefundedEvent
   | WaiterCalledEvent
   | WaiterDismissedEvent;

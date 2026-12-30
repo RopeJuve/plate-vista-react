@@ -56,6 +56,14 @@ export const pickupFailedSignature: FailedSignature = {
   amountCents: 1200,
 };
 
+/** The refund of that Pickup: the TSE signs what was given back as negative. */
+export const refundFailedSignature: FailedSignature = {
+  ...pickupFailedSignature,
+  kind: "REFUND",
+  id: "refund-1",
+  amountCents: -1200,
+};
+
 export const activeTseWithFailures: TseStatus = {
   ...activeTse,
   failedSignatures: failedSignatures.length,

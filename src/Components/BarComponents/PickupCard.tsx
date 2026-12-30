@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ListedPickup } from "../../features/pickup/pickupList";
 import { pickupPath } from "../../features/pickup/pickupPaths";
+import RefundMark from "../../features/refunds/RefundMark";
 import { useOrderActions } from "../../features/staff-board/hooks/useOrderActions";
 import { HAND_OVER } from "../../shared/realtime/protocol";
 import { clockTime } from "../../services/time";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 
 /** A paid Pickup on the counter's list. Once every station is done it says so, and can be handed over. */
 const PickupCard = ({ pickup }: { pickup: ListedPickup }) => {
-  const { sessionId, number, guestName, order, since } = pickup;
+  const { sessionId, number, guestName, order, since, refunded } = pickup;
   const { canSend, changeStatus } = useOrderActions();
   const [busy, setBusy] = useState(false);
   const ready = order.status === "ready";
@@ -37,6 +38,7 @@ const PickupCard = ({ pickup }: { pickup: ListedPickup }) => {
             </span>
           </h3>
           {guestName && <p className="mt-1.5 break-words text-lg font-bold leading-tight">{guestName}</p>}
+          <RefundMark extent={refunded} className="mt-1.5" />
         </div>
         <TicketSteps order={order} audience="staff" className="px-4 pt-3" />
         <div className="perf mx-4 mt-3" />
