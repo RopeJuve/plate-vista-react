@@ -48,9 +48,9 @@ export const mockPublicProfileResponse = (status: number, body?: unknown) =>
 
 /** A restaurant guests can order ahead from; the controls sell items out, report payments, and list what was started. */
 export const mockOnlinePickups = (options?: Parameters<typeof mockPickupRestaurant>[0]) => {
-  const { handlers, ...controls } = mockPickupRestaurant(options);
-  server.use(...handlers);
-  return controls;
+  const restaurant = mockPickupRestaurant(options);
+  server.use(...restaurant.handlers);
+  return restaurant;
 };
 
 export const mockPickupAvailabilityResponse = (status: number, body?: unknown) =>
