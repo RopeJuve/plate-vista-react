@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listPickups, type ListedPickup } from "../../features/pickup/pickupList";
 import { COUNTER_PATH } from "../../features/pickup/pickupPaths";
+import OnlinePickupPause from "../../features/restaurant-settings/OnlinePickupPause";
 import { useStaffBoard } from "../../features/staff-board/StaffBoardProvider";
 import BoardLoadFailed from "./BoardLoadFailed";
 import PickupCard from "./PickupCard";
@@ -54,6 +55,7 @@ const PickupList = ({ canOrder }: { canOrder: boolean }) => {
             </Button>
           )}
         </div>
+        <OnlinePickupPause />
         {!state.ready && <p className="sr-only">Connecting…</p>}
         {state.ready && empty && (
           <div className="grid place-items-center rounded-xl border border-dashed border-steel-700 px-6 py-16 text-center">
