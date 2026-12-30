@@ -8,6 +8,11 @@ import { restaurantSettings } from "../../../mocks/fixtures/restaurantSettings";
 import { mockRestaurantSettings, mockStaffBoardResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
 import BarRoutes from "../../../pages/BarRoutes";
+// The routes load these lazily; loaded up front, the first test does not wait for them.
+import "../../../pages/BarPageTableView";
+import "../../../pages/CounterPage";
+import "../../../pages/EditCounterOrderPage";
+import "../../../pages/PickupPage";
 import type { RestaurantSettings } from "../../../shared/restaurant-settings/restaurantSettings";
 import type { StaffBoard } from "../../../shared/realtime/protocol";
 import { saveTokens } from "../../../shared/api/tokens";
