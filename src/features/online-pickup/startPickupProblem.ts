@@ -21,8 +21,7 @@ const answerOf = (error: unknown) =>
 export const attemptEnded = (error: unknown) => answerOf(error)?.data?.code === "SESSION_CLOSED";
 
 const NO_ANSWER = "We couldn't reach the restaurant. Check your connection and try again: you won't be charged twice.";
-const STILL_PAYING =
-  "Your payment for this order is still being processed, so please don't pay again. The kitchen starts once it is confirmed.";
+const STILL_PAYING = "Your payment for this order is still being processed, so please don't pay again.";
 const NOT_STARTED = "The payment page couldn't be opened. Nothing was charged, so please try again.";
 
 const problem = (message: string, about: Partial<StartPickupProblem> = {}): StartPickupProblem => ({
@@ -42,8 +41,8 @@ const tooManyAttempts = (retryAfterMs = 0) => {
 
 /** Paused, closed or switched off since the guest opened the page. */
 const notTakingOrders = (reason: string, opening: NextOpening) => {
-  const { text, passing } = pickupNotice(reason, opening);
-  return passing ? `${text} Your cart stays here.` : text;
+  const { lead, text, passing } = pickupNotice(reason, opening);
+  return [lead, text, passing && "Your cart stays here."].filter(Boolean).join(" ");
 };
 
 export const startPickupProblem = (error: unknown, timezone?: string): StartPickupProblem => {

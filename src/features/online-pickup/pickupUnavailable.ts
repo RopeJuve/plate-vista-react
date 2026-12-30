@@ -5,6 +5,8 @@ import type { PickupAvailability } from "./types";
 export type PickupNotice = {
   title: string;
   text: string;
+  /** What the title says, for where only a sentence fits. */
+  lead?: string;
   /** It can end by itself soon, so asking again makes sense. */
   passing?: boolean;
 };
@@ -20,7 +22,8 @@ const LATER = "You can still order at the counter.";
 
 const closedNotice = ({ nextOpensAt, timezone }: NextOpening): PickupNotice => ({
   title: "Closed right now",
-  text: `The restaurant is closed right now. You can order online again ${
+  lead: "The restaurant is closed right now.",
+  text: `You can order online again ${
     nextOpensAt && timezone ? nextOpeningLabel(nextOpensAt, timezone, new Date()) : "once it opens"
   }.`,
   passing: true,

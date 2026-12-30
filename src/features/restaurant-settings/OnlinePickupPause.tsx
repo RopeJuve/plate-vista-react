@@ -39,7 +39,8 @@ const OnlinePickupPause = ({ explained = false }: { /** Also says what pausing d
         {isOwnerOrAdmin(user) && (
           <Button
             type="button"
-            variant={paused ? "default" : "outline"}
+            // Among orders to work on, the one bright button is the next order's.
+            variant={paused && explained ? "default" : "outline"}
             className="h-11 w-full sm:w-auto"
             disabled={saving}
             onClick={() => change("onlinePickupPaused", !paused)}
