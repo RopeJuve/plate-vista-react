@@ -6,6 +6,8 @@ import { GuestAuthProvider } from "./features/guest-ordering/GuestAuthContext";
 import { MenuProvider } from "./features/guest-ordering/MenuProvider";
 import { StaffBoardProvider } from "./features/staff-board/StaffBoardProvider";
 import { RealtimeProvider } from "./shared/realtime/RealtimeProvider";
+import TablesRoute from "./features/tables/TablesRoute";
+import { RestaurantSettingsProvider } from "./shared/restaurant-settings/RestaurantSettingsProvider";
 import ErrorBoundary from "./Components/ErrorBoundary";
 import Loading from "./pages/Loading";
 import { getLoginPath } from "./shared/auth/loginPaths";
@@ -17,6 +19,7 @@ const AdminDashboard = lazy(() => import("./Components/AdminComponents/AdminDash
 const Overview = lazy(() => import("./pages/Overview"));
 const Menu = lazy(() => import("./pages/Menu"));
 const RestaurantProfile = lazy(() => import("./pages/RestaurantProfile"));
+const Settings = lazy(() => import("./pages/Settings"));
 const Categories = lazy(() => import("./pages/Categories"));
 const Orders = lazy(() => import("./pages/Orders"));
 const Tables = lazy(() => import("./pages/Tables"));
@@ -63,18 +66,27 @@ function App() {
                 <Route path="/staff/:slug/login" element={<StaffLogin />} />
                 <Route path="/register" element={<RestaurantRegister />} />
                 <Route path="/admin" element={<PrivateRoute allowedRoles={["admin", "owner"]} />}>
-                  <Route element={<AdminDashboard />}>
+                  <Route
+                    element={
+                      <RestaurantSettingsProvider>
+                        <AdminDashboard />
+                      </RestaurantSettingsProvider>
+                    }
+                  >
                     <Route index element={<Overview />} />
                     <Route path="overview" element={<Overview />} />
                     <Route path="menu" element={<Menu />} />
                     <Route path="categories" element={<Categories />} />
                     <Route path="orders" element={<Orders />} />
-                    <Route path="tables" element={<Tables />} />
+                    <Route element={<TablesRoute />}>
+                      <Route path="tables" element={<Tables />} />
+                      <Route path="qrcodes" element={<QRCodeGenerator />} />
+                    </Route>
                     <Route path="employees" element={<Employees />} />
                     <Route path="kasse" element={<Kasse />} />
                     <Route path="profile" element={<RestaurantProfile />} />
+                    <Route path="settings" element={<Settings />} />
                     <Route path="register" element={<Register />} />
-                    <Route path="qrcodes" element={<QRCodeGenerator />} />
                     <Route path="dailysales" element={<DailySales />} />
                     <Route path="trendingdishes" element={<TrendingDishes />} />
                     <Route path="totalincome" element={<TotalIncome />} />
