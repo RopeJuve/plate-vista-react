@@ -442,8 +442,8 @@ export const listTickets = (
     .flatMap((order) => {
       const tickets = ticketsOf(order);
       const session = state.sessionsById[order.sessionId];
-      const label = isPickup(session)
-        ? billLabel(session)
+      const label = isPickup(session) || !order.tableId
+        ? billLabel({ kind: "pickup", pickupNumber: session?.pickupNumber })
         : billLabel({ tableNumber: tableOf(state, order)?.tableNumber ?? session?.tableNumber ?? 0 });
       const since = (isPickup(session) && session.payment?.paidAt) || order.createdAt;
       return tickets

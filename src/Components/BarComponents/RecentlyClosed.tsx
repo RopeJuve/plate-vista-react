@@ -112,7 +112,7 @@ const RecentlyClosed = ({ entries }: { entries: ClosedSession[] }) => {
               className="flex w-full items-baseline gap-4 px-4 py-3 text-left text-steel-300 transition-colors hover:bg-white/[0.04] hover:text-paper"
               aria-label={`Show bill for ${billLabelInSentence(entry) ?? "table"}, closed ${clockTime(entry.closedAt)}`}
             >
-              <span className={cn("shrink-0 text-base font-black text-paper", withPickups ? "w-24" : "w-16")}>
+              <span className={cn("shrink-0 text-base font-black text-paper", withPickups ? "w-28" : "w-16")}>
                 {isPickup(entry) ? billLabelText(entry) : `T${entry.tableNumber ?? "–"}`}
               </span>
               <span className="font-mono text-sm tabular">

@@ -99,10 +99,8 @@ export const cardReaderReceipt: Receipt = {
 /** Paid on a card reader, but Stripe's details could not be read. */
 export const bareCardReaderReceipt: Receipt = { ...signedReceipt, method: "CARD_READER" };
 
-const { tableNumber: _table, ...receiptWithoutTable } = signedReceipt;
-
-/** A Pickup's: no table, and its Pickup Number next to the Receipt Number. */
-export const pickupReceipt: Receipt = { ...receiptWithoutTable, kind: "pickup", pickupNumber: 47 };
+/** A Pickup's: its Pickup Number next to the Receipt Number, and no table (JSON leaves the field out). */
+export const pickupReceipt: Receipt = { ...signedReceipt, tableNumber: undefined, kind: "pickup", pickupNumber: 47 };
 
 /** Receipts the default handler serves, by token. Any other token answers 404. */
 export const receiptsByToken: Record<string, Receipt> = {

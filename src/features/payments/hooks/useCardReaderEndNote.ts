@@ -8,7 +8,11 @@ import { cardReaderEndedNote } from "../cardReaderAttempt";
  * (`null` once it freezes again, which drops the note). Only a payment this panel was showing gets a note,
  * so an online payment opening up again says nothing here.
  */
-export const useCardReaderEndNote = (onReader: boolean, unfrozenReason: BillUnfrozenReason | null | undefined) => {
+export const useCardReaderEndNote = (
+  onReader: boolean,
+  unfrozenReason: BillUnfrozenReason | null | undefined,
+  pickup: boolean
+) => {
   const [note, setNote] = useState<string | null>(null);
   const wasOnReader = useRef(onReader);
 
@@ -18,10 +22,10 @@ export const useCardReaderEndNote = (onReader: boolean, unfrozenReason: BillUnfr
       return;
     }
     if (wasOnReader.current) {
-      setNote(cardReaderEndedNote(unfrozenReason));
+      setNote(cardReaderEndedNote(unfrozenReason, pickup));
     }
     wasOnReader.current = false;
-  }, [unfrozenReason]);
+  }, [pickup, unfrozenReason]);
 
   useEffect(() => {
     if (onReader) {

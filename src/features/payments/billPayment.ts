@@ -28,6 +28,14 @@ export const cardMethodDetail = (method: PaymentMethod) => CARD_METHOD[method] ?
 /** Only an unpaid bill with something on it can be paid; an empty one is closed instead. */
 export const canPayBill = (bill: SessionBill) => !bill.payment && bill.totalCents > 0;
 
+/** What staff read about a bill with nothing on it. A Pickup has no table to close. */
+export const nothingToPay = (pickup: boolean) =>
+  pickup ? "Nothing to pay — discard the order instead" : "Nothing to pay — close the table instead";
+
+/** The bill is frozen while a payment runs, online or on a card reader, so its orders can't change. */
+export const isBillBeingPaid = (bill: SessionBill) =>
+  !bill.payment && (Boolean(bill.freeze) || bill.cardReaderPayment?.status === "IN_PROGRESS");
+
 /**
  * A guest is paying this bill online right now, so it is frozen; staff may still record cash or card.
  * A bill frozen for a card reader payment is not (a server before 2.7 sends no `freeze`: online).

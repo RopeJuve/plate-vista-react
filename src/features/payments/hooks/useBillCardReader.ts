@@ -1,5 +1,6 @@
 import type { CardReaderPayment } from "../../../shared/api/payments";
 import type { BillUnfrozenReason, SessionBill } from "../../../shared/realtime/protocol";
+import { isPickup } from "../../../shared/realtime/billLabel";
 import { cardReaderFailed, cardReaderInProgress } from "../cardReaderAttempt";
 import { cardReaderOption, readerOnline, retryBlockedNote } from "../cardReaderAvailability";
 import { useCardReaderEndNote } from "./useCardReaderEndNote";
@@ -27,9 +28,10 @@ export const useBillCardReader = ({
   onCancelled: () => void;
   unfrozenReason: BillUnfrozenReason | null | undefined;
 }) => {
-  const requests = useCardReaderPayment(sessionId, onStarted, reload, onCancelled);
+  const pickup = isPickup(bill?.session);
+  const requests = useCardReaderPayment(sessionId, pickup, onStarted, reload, onCancelled);
   const inProgress = bill ? cardReaderInProgress(bill) : null;
-  const endNote = useCardReaderEndNote(Boolean(inProgress), unfrozenReason);
+  const endNote = useCardReaderEndNote(Boolean(inProgress), unfrozenReason, pickup);
   const { lastReaderId, remember } = useLastCardReader();
 
   const start = (readerId: string) => {
