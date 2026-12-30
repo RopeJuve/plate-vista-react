@@ -401,8 +401,15 @@ const server = http.createServer(async (req, res) => {
   if (path.startsWith("/stripe/")) {
     const checkout = [...onlinePickups.values()].find(({ pickupToken }) => path.endsWith(pickupToken));
     const page = url.searchParams.get("page");
+    // Stripe tells the server in its own time: a spec posts here once the payment is to be confirmed.
+    if (checkout && req.method === "POST") {
+      if (!checkout.paid) {
+        recordOnlinePayment(checkout);
+      }
+      sendJson(res, 200, {});
+      return;
+    }
     if (checkout && url.searchParams.has("pay")) {
-      checkout.payment = "sent";
       res.writeHead(302, { Location: `${page}?payment=return` });
       res.end();
       return;
@@ -832,12 +839,6 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, { token: signToken({ role: "pickup_guest", sessionId: checkout.sessionId }) });
       }
       return;
-    }
-    // Like the API, reading asks Stripe too. The first time it has not heard yet, so the page has to wait.
-    if (checkout.payment === "sent") {
-      checkout.payment = "confirmed";
-    } else if (checkout.payment === "confirmed" && !checkout.paid) {
-      recordOnlinePayment(checkout);
     }
     const session = sessions.get(checkout.sessionId);
     const items = orderItems(checkout.placed.items);

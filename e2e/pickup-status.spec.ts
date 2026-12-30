@@ -37,11 +37,14 @@ test("a guest follows their paid order until it is handed over", async ({ page, 
   const cart = guest.getByRole("dialog", { name: "Your order" });
   await cart.getByLabel("Your name").fill("Mira");
   await cart.getByRole("button", { name: /^Pay 4,50/ }).click();
+  await expect(guest.getByRole("heading", { name: "Mock Checkout" })).toBeVisible();
+  const checkoutUrl = guest.url();
   await guest.getByRole("link", { name: "Pay", exact: true }).click();
 
   // Not a word of a number before the payment is confirmed.
   await expect(guest.getByRole("heading", { name: "Confirming your payment…" })).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Pickup 1" })).toHaveCount(0);
+  await page.request.post(checkoutUrl);
   await expect(guest.getByRole("heading", { name: "Pickup 1" })).toBeVisible();
   await expect(guest.getByText("for Mira")).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Received" })).toBeVisible();
