@@ -99,7 +99,7 @@ const TicketCard = memo(({
 
   return (
     <Chit clipped printed style={{ animationDelay: `${delay}ms` }}>
-      <article aria-label={`${stationLabel} ticket for ${word.toLowerCase()} ${number}`}>
+      <article aria-label={`${stationLabel} ticket for ${word.toLowerCase()} ${number ?? ""}`.trim()}>
         <div className="flex items-end justify-between gap-3 px-4 pt-4">
           <h3 className="flex items-baseline gap-1.5 leading-none">
             <span className="text-lg font-extrabold uppercase">{word} </span>

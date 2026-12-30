@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
-import { lateRefunds } from "../../../mocks/fixtures/onlinePayments";
+import { lateRefunds, pickupLateRefunds } from "../../../mocks/fixtures/onlinePayments";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import { mockOnlinePaymentRefundsResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
@@ -130,5 +130,29 @@ describe("Kasse refunded online payments", () => {
 
     expect(await rows()).toHaveLength(1);
     expect(screen.queryByText("No refunded online payments.")).not.toBeInTheDocument();
+  });
+});
+
+describe("Kasse refunded online payments of Pickups", () => {
+  it("shows the Pickup Number, or the name while there is none, and never calls it a table", async () => {
+    mockOnlinePaymentRefundsResponse(200, {
+      items: [pickupLateRefunds.abandoned, pickupLateRefunds.paid, { ...pickupLateRefunds.abandoned, id: "refund-nameless", guestName: null }],
+      nextBefore: null,
+    });
+    renderKasseAs("owner");
+
+    const [abandoned, paid, nameless] = await rows();
+    expect(within(abandoned).getByText("Pickup (Grace)")).toBeInTheDocument();
+    expect(within(abandoned).getByText("Pickup was already closed")).toBeInTheDocument();
+    expect(within(paid).getByText("Pickup 47")).toBeInTheDocument();
+    expect(within(nameless).getByText("Pickup")).toBeInTheDocument();
+    expect(section().queryByText(/table/i)).not.toBeInTheDocument();
+  });
+
+  it("names the Pickup in a refund that comes in live", async () => {
+    const { realtime } = renderKasseAs("owner");
+    await rows();
+    realtime.emit("online_payment.refunded", { refund: pickupLateRefunds.paid });
+    expect(await screen.findByText("Pickup 47")).toBeInTheDocument();
   });
 });

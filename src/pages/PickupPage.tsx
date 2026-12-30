@@ -5,6 +5,7 @@ import DiscardOrderButton from "../Components/BarComponents/DiscardOrderButton";
 import PickupLines from "../Components/BarComponents/PickupLines";
 import PickupNumber from "../Components/BarComponents/PickupNumber";
 import { useAuth } from "../contexts/AuthContext";
+import { isBillBeingPaid } from "../features/payments/billPayment";
 import PayBillPanel from "../features/payments/PayBillPanel";
 import { pickupCheck } from "../features/pickup/pickupCheck";
 import { COUNTER_PATH, editPickupPath, PICKUPS_PATH } from "../features/pickup/pickupPaths";
@@ -31,6 +32,8 @@ const PickupPage = () => {
   const { stage, number, guestName, order } = pickupCheck(session, boardOrder, bill);
   const payment = sessionPayment(state, sessionId);
   const frozen = isBillFrozen(state, sessionId);
+  // The bill hears first of a card reader started here, and alone knows after a reload until the board is back.
+  const beingPaid = frozen || Boolean(bill && isBillBeingPaid(bill));
   const paymentKey = payment ? `${payment.paymentId}:${payment.signed}` : "";
 
   return (
@@ -64,7 +67,7 @@ const PickupPage = () => {
           )}
           {stage === "waiting" && order && (
             <div className="grid auto-cols-fr grid-flow-col gap-2">
-              {!frozen && (
+              {!beingPaid && (
                 <Button asChild variant="outline">
                   <Link to={editPickupPath(sessionId)}>Edit</Link>
                 </Button>
@@ -72,7 +75,7 @@ const PickupPage = () => {
               <DiscardOrderButton
                 orderId={order._id}
                 name={guestName}
-                disabled={frozen}
+                disabled={beingPaid}
                 onDiscarded={() => navigate(PICKUPS_PATH, { replace: true })}
               />
             </div>

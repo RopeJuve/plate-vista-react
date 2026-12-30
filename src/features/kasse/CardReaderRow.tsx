@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import type { CardReader } from "../../shared/api/payments";
+import { billLabelText } from "../../shared/realtime/billLabel";
 import { deviceName } from "./cardReaders";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ const CardReaderRow = ({ reader, onRemove }: { reader: CardReader; onRemove: (re
         </p>
         <p className="text-xs text-ink-soft">{deviceName(reader.deviceType)}</p>
         {reader.busyWith && (
-          <p className="text-xs font-semibold text-ink">Taking payment · Table {reader.busyWith.tableNumber}</p>
+          <p className="text-xs font-semibold text-ink">Taking payment · {billLabelText(reader.busyWith)}</p>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">

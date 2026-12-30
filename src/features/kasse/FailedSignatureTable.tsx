@@ -1,6 +1,6 @@
 import type { FailedSignature } from "../../shared/api/payments";
 import FailedSignatureRow from "./FailedSignatureRow";
-import { signatureKey } from "./failedSignatures";
+import { billColumnLabel, signatureKey } from "./failedSignatures";
 
 type FailedSignatureTableProps = {
   rows: FailedSignature[];
@@ -9,9 +9,9 @@ type FailedSignatureTableProps = {
   onRetry: (row: FailedSignature) => void;
 };
 
-const COLUMNS = [
+const columns = (billLabel: string) => [
   { label: "Type" },
-  { label: "Table" },
+  { label: billLabel },
   { label: "Date and time" },
   { label: "Amount", right: true },
   { label: "Error" },
@@ -23,7 +23,7 @@ const FailedSignatureTable = ({ rows, retrying, stillFailing, onRetry }: FailedS
   <table className="block w-full text-sm text-ink md:table">
     <thead className="hidden border-b border-paper-line md:table-header-group">
       <tr>
-        {COLUMNS.map((column) => (
+        {columns(billColumnLabel(rows)).map((column) => (
           <th
             key={column.label}
             scope="col"
@@ -44,6 +44,7 @@ const FailedSignatureTable = ({ rows, retrying, stillFailing, onRetry }: FailedS
           <FailedSignatureRow
             key={key}
             row={row}
+            billColumn={billColumnLabel(rows)}
             retrying={retrying.includes(key)}
             stillFailing={stillFailing.includes(key)}
             onRetry={onRetry}

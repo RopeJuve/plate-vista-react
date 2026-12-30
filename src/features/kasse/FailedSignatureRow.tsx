@@ -1,11 +1,13 @@
 import type { FailedSignature } from "../../shared/api/payments";
 import { formatCents } from "../../shared/money/formatCents";
-import { failedKindLabel, formatFailedAt } from "./failedSignatures";
+import { failedBillLabel, failedKindLabel, formatFailedAt } from "./failedSignatures";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type FailedSignatureRowProps = {
   row: FailedSignature;
+  /** What the column that names the bill is called. */
+  billColumn: string;
   retrying: boolean;
   stillFailing: boolean;
   onRetry: (row: FailedSignature) => void;
@@ -22,13 +24,13 @@ const Cell = ({ label, className, children }: { label: string; className?: strin
 );
 
 /** One payment or order the TSE has not signed yet, with the button that tries again. */
-const FailedSignatureRow = ({ row, retrying, stillFailing, onRetry }: FailedSignatureRowProps) => (
+const FailedSignatureRow = ({ row, billColumn, retrying, stillFailing, onRetry }: FailedSignatureRowProps) => (
   <tr className="mb-3 block rounded-lg p-3 ring-1 ring-ink/[0.07] md:mb-0 md:table-row md:rounded-none md:p-0 md:ring-0 md:[&:not(:last-child)]:border-b md:border-paper-line">
     <Cell label="Type">
       <span className="font-semibold text-ink">{failedKindLabel(row.kind)}</span>
     </Cell>
-    <Cell label="Table">
-      <span className="font-mono tabular-nums">{row.tableNumber}</span>
+    <Cell label={billColumn}>
+      <span className="font-mono tabular-nums">{failedBillLabel(row)}</span>
     </Cell>
     <Cell label="Date and time">
       <span className="font-mono tabular-nums">{formatFailedAt(row.at)}</span>

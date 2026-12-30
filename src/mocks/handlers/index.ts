@@ -4,6 +4,7 @@ import { legalHandlers } from "./legal";
 import { menuImportHandlers } from "./menuImports";
 import { onlinePaymentHandlers } from "./onlinePayments";
 import { mockPickupRestaurant } from "./onlinePickup";
+import { orderHandlers } from "./orders";
 import { profileHandlers } from "./profile";
 import { paymentHandlers } from "./payments";
 import { receiptHandlers } from "./receipts";
@@ -24,6 +25,7 @@ export const handlers = [
   ...paymentHandlers,
   ...receiptHandlers,
   ...staffBoardHandlers,
+  ...orderHandlers,
   ...onlinePaymentHandlers,
   ...cardReaderHandlers,
 ];

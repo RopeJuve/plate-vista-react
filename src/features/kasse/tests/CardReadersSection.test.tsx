@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import App from "../../../App";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { ContextProvider } from "../../../contexts/ContextProvider";
-import { cardReaderErrors, cardReaderLists, cardReaders } from "../../../mocks/fixtures/cardReaders";
+import {
+  cardReaderBusyWith,
+  cardReaderErrors,
+  cardReaderLists,
+  cardReaders,
+  readerBusyWithPickup,
+} from "../../../mocks/fixtures/cardReaders";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
   mockAddCardReaderResponse,
@@ -274,5 +280,26 @@ describe("Kasse card readers by role", () => {
 
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(screen.queryByRole("region", { name: "Card readers" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Kasse card readers and Pickups", () => {
+  it("names the Pickup a reader is taking the payment of", async () => {
+    mockCardReadersResponse(200, { ...cardReaderLists.liveMode, items: [readerBusyWithPickup] });
+    renderSection();
+    expect(await screen.findByText("Taking payment · Pickup (Ada)")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["pickup", "This reader is taking a payment for Pickup (Ada). Cancel that payment first."],
+    ["somethingElse", "This reader is taking a payment. Cancel that payment first."],
+  ] as const)("says why a reader busy with %s stays", async (other, message) => {
+    const { status, body } = cardReaderBusyWith[other];
+    mockRemoveCardReaderResponse(status, body);
+    const user = renderSection();
+    await readerList();
+    await user.click(section().getByRole("button", { name: "Remove Bar" }));
+    await user.click(await screen.findByRole("button", { name: "Remove reader" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 });

@@ -8,11 +8,14 @@ export const ONLINE_RECEIPT_TOKEN = "receipt-token-online";
 export const PAYPAL_RECEIPT_TOKEN = "receipt-token-paypal";
 export const CARD_READER_RECEIPT_TOKEN = "receipt-token-card-reader";
 export const BARE_CARD_READER_RECEIPT_TOKEN = "receipt-token-card-reader-bare";
+export const PICKUP_RECEIPT_TOKEN = "receipt-token-pickup";
 export const MISSING_RECEIPT_TOKEN = "receipt-token-missing";
 
 const receiptWith = (signature: Receipt["signature"]): Receipt => ({
   receiptNumber: signature.status === "SIGNED" ? signature.txNumber ?? null : null,
   tableNumber: 12,
+  kind: "table",
+  pickupNumber: null,
   servicePeriod: { start: "2026-11-07T18:05:12.000Z", end: "2026-11-07T19:30:00.000Z" },
   restaurant: {
     name: "Plate Vista",
@@ -96,6 +99,9 @@ export const cardReaderReceipt: Receipt = {
 /** Paid on a card reader, but Stripe's details could not be read. */
 export const bareCardReaderReceipt: Receipt = { ...signedReceipt, method: "CARD_READER" };
 
+/** A Pickup's: its Pickup Number next to the Receipt Number, and no table (JSON leaves the field out). */
+export const pickupReceipt: Receipt = { ...signedReceipt, tableNumber: undefined, kind: "pickup", pickupNumber: 47 };
+
 /** Receipts the default handler serves, by token. Any other token answers 404. */
 export const receiptsByToken: Record<string, Receipt> = {
   [SIGNED_RECEIPT_TOKEN]: signedReceipt,
@@ -105,4 +111,5 @@ export const receiptsByToken: Record<string, Receipt> = {
   [PAYPAL_RECEIPT_TOKEN]: paypalReceipt,
   [CARD_READER_RECEIPT_TOKEN]: cardReaderReceipt,
   [BARE_CARD_READER_RECEIPT_TOKEN]: bareCardReaderReceipt,
+  [PICKUP_RECEIPT_TOKEN]: pickupReceipt,
 };

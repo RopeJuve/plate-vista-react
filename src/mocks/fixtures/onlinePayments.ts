@@ -48,6 +48,9 @@ export const lateRefunds: OnlinePaymentRefund[] = [
     id: "refund-3",
     sessionId: "session-closed",
     tableNumber: 2,
+    kind: "table",
+    pickupNumber: null,
+    guestName: null,
     amountCents: 3120,
     reason: "SESSION_CLOSED",
     refundedAt: "2026-11-07T22:10:00.000Z",
@@ -56,6 +59,9 @@ export const lateRefunds: OnlinePaymentRefund[] = [
     id: "refund-2",
     sessionId: "session-unfrozen",
     tableNumber: 7,
+    kind: "table",
+    pickupNumber: null,
+    guestName: null,
     amountCents: 1890,
     reason: "BILL_NOT_FROZEN",
     refundedAt: "2026-11-07T21:02:00.000Z",
@@ -64,11 +70,36 @@ export const lateRefunds: OnlinePaymentRefund[] = [
     id: "refund-1",
     sessionId: SESSION_ID,
     tableNumber: 4,
+    kind: "table",
+    pickupNumber: null,
+    guestName: null,
     amountCents: 2050,
     reason: "BILL_ALREADY_PAID",
     refundedAt: "2026-11-07T19:41:00.000Z",
   },
 ];
+
+/** Late Payments of Pickups: one paid at the counter in the meantime, one abandoned and so never numbered. */
+export const pickupLateRefunds = {
+  paid: {
+    ...lateRefunds[2],
+    id: "refund-pickup-paid",
+    sessionId: "pickup-paid",
+    tableNumber: null,
+    kind: "pickup",
+    pickupNumber: 47,
+    guestName: "Ada",
+  },
+  abandoned: {
+    ...lateRefunds[0],
+    id: "refund-pickup-abandoned",
+    sessionId: "pickup-abandoned",
+    tableNumber: null,
+    kind: "pickup",
+    pickupNumber: null,
+    guestName: "Grace",
+  },
+} satisfies Record<string, OnlinePaymentRefund>;
 
 const error = (status: number, code: OnlinePaymentErrorCode) => ({
   status,

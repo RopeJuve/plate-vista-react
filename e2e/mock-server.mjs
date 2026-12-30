@@ -1101,9 +1101,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && route === "/orders") {
     const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
     const limit = Math.max(1, Number(url.searchParams.get("limit")) || 20);
-    const all = [...orders.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const all = [...orders.values()].filter((order) => !order.held).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const start = (page - 1) * limit;
-    sendJson(res, 200, { orders: all.slice(start, start + limit), total: all.length });
+    const labelled = all.slice(start, start + limit).map((order) => {
+      const session = sessions.get(order.sessionId);
+      return { ...order, kind: session?.kind ?? "table", pickupNumber: session?.pickupNumber ?? null };
+    });
+    sendJson(res, 200, { orders: labelled, total: all.length });
     return;
   }
 

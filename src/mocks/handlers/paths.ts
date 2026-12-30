@@ -28,6 +28,7 @@ export const apiPaths = {
   bill: "*/sessions/:sessionId/bill",
   close: "*/sessions/:sessionId/close",
   receipt: "*/receipts/:token",
+  orders: "*/orders",
   staffBoard: "*/staff/board",
   payoutAccount: "*/restaurant/payout-account",
   onlinePaymentRefunds: "*/restaurant/online-payment-refunds",

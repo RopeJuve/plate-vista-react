@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { PaymentMethod } from "../../shared/api/payments";
 import type { BillUnfrozenReason, SessionBill } from "../../shared/realtime/protocol";
+import { isPickup } from "../../shared/realtime/billLabel";
 import BillLoadFailed from "./BillLoadFailed";
 import { canPayBill, isGuestPayingOnline } from "./billPayment";
 import BillToPay from "./BillToPay";
@@ -15,7 +16,7 @@ import PayMethodButtons from "./PayMethodButtons";
 import PayProblemNote from "./PayProblemNote";
 
 /**
- * Settling a table's bill: its total and "paid in cash / by card", or how it was paid.
+ * Settling a table's or a Pickup's bill: its total and "paid in cash / by card", or how it was paid.
  * `canActivateTse` is true for an owner or admin, who can fix a missing TSE themselves;
  * `canUnfreeze` lets them cancel a guest's online payment in progress.
  * `onBillChange` hears the bill as it loads and gets paid: `undefined` while loading, `null` if it failed.
@@ -91,7 +92,12 @@ const PayBillPanel = ({
   return (
     <div className="space-y-3">
       {payingOnline && <FrozenBill sessionId={sessionId} canUnfreeze={canUnfreeze} onUnfrozen={reload} />}
-      <PayProblemNote problem={problem} currentTotalCents={bill.totalCents} canActivateTse={canActivateTse} />
+      <PayProblemNote
+        problem={problem}
+        currentTotalCents={bill.totalCents}
+        canActivateTse={canActivateTse}
+        pickup={isPickup(bill.session)}
+      />
       <CardReaderNotes endNote={cardReader.endNote} problem={cardReader.problem} />
       {bill.payment ? (
         <PaidBill payment={bill.payment} />

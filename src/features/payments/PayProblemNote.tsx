@@ -1,16 +1,19 @@
 import { Link } from "react-router-dom";
 import { formatCents } from "../../shared/money/formatCents";
-import { PAID_ONLINE_MESSAGE, type PayProblem } from "./billPayment";
+import { nothingToPay, PAID_ONLINE_MESSAGE, type PayProblem } from "./billPayment";
 
 /** Why the last payment was not recorded, in words staff can act on. Retryable problems show in the confirm step instead. */
 const PayProblemNote = ({
   problem,
   currentTotalCents,
   canActivateTse,
+  pickup,
 }: {
   problem: PayProblem | null;
   currentTotalCents?: number;
   canActivateTse: boolean;
+  /** The bill is a Pickup's, so there is no table to close. */
+  pickup: boolean;
 }) => {
   const message = () => {
     switch (problem?.kind) {
@@ -23,7 +26,7 @@ const PayProblemNote = ({
       case "SESSION_CLOSED":
         return "This order was discarded, so it can't be paid";
       case "BILL_EMPTY":
-        return "Nothing to pay — close the table instead";
+        return nothingToPay(pickup);
       case "TSE_NOT_ACTIVE":
         return canActivateTse ? (
           <Link to="/admin/kasse" className="underline underline-offset-2">

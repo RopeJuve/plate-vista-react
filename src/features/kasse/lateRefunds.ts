@@ -2,15 +2,16 @@ import { format } from "date-fns/format";
 import { isValid } from "date-fns/isValid";
 import { parseISO } from "date-fns/parseISO";
 import type { OnlinePaymentRefund, OnlinePaymentRefundReason } from "../../shared/api/payments";
+import { billLabel } from "../../shared/realtime/billLabel";
 
-const REASON_LABELS: Record<OnlinePaymentRefundReason, string> = {
+const REASON_LABELS: Record<Exclude<OnlinePaymentRefundReason, "SESSION_CLOSED">, string> = {
   BILL_ALREADY_PAID: "Bill was already paid",
   BILL_NOT_FROZEN: "Payment arrived after it was cancelled",
-  SESSION_CLOSED: "Table was already closed",
 };
 
 /** Why the API refunded a Late Payment, in words staff understand. */
-export const refundReasonLabel = (reason: OnlinePaymentRefundReason) => REASON_LABELS[reason] ?? reason;
+export const refundReasonLabel = (reason: OnlinePaymentRefundReason, kind?: OnlinePaymentRefund["kind"]) =>
+  reason === "SESSION_CLOSED" ? `${billLabel({ kind }).word} was already closed` : REASON_LABELS[reason] ?? reason;
 
 /** When the refund went out, in local time, e.g. 07.11.2026, 20:12. */
 export const formatRefundedAt = (iso: string) => {

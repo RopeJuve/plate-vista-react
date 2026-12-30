@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, delay } from "msw";
 import { describe, expect, it } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
-import { activeTse, activeTseWithFailures, failedSignatures } from "../../../mocks/fixtures/tse";
+import { activeTse, activeTseWithFailures, failedSignatures, pickupFailedSignature } from "../../../mocks/fixtures/tse";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import { mockTseFailedResponse, mockTseResponse, mockTseRetryResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
@@ -172,5 +172,24 @@ describe("Kasse failed signatures", () => {
     await screen.findByRole("button", { name: "Activate TSE" });
     expect(screen.queryByTestId("failed-signatures-badge")).not.toBeInTheDocument();
     expect(loaded).toBe(false);
+  });
+});
+
+describe("Kasse failed signatures of Pickups", () => {
+  it("names the Pickup where a table's row has its number", async () => {
+    mockTseResponse(200, activeTseWithFailures);
+    mockTseFailedResponse(200, { items: [pickupFailedSignature, failedSignatures[1]] });
+    renderKasse();
+
+    await screen.findByRole("table");
+    expect(screen.getByRole("columnheader", { name: "Table or Pickup" })).toBeInTheDocument();
+    expect(within(rowWith("12,00")).getByText("Pickup 47")).toBeInTheDocument();
+    expect(within(rowWith("18,90")).getByText("7")).toBeInTheDocument();
+  });
+
+  it("keeps the column named Table while only tables are listed", async () => {
+    mockTseResponse(200, activeTseWithFailures);
+    renderKasse();
+    expect(await screen.findByRole("columnheader", { name: "Table" })).toBeInTheDocument();
   });
 });
