@@ -9,7 +9,7 @@ import {
 import { imbissMenu, pickupErrors, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
 import type { OrderStatus, Station } from "../../shared/realtime/protocol";
 import { apiPaths } from "./paths";
-import { abandoned, awaitingPayment, moved, paid } from "./pickupStatus";
+import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatus";
 
 /** How long the API keeps a checkout open. */
 const CHECKOUT_MINUTES = 30;
@@ -65,10 +65,10 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
 
   let lastNumber = 46;
 
-  const find = (pickupToken: unknown) => [...pickups.values()].find((pickup) => pickup.pickupToken === pickupToken);
+  const byToken = (pickupToken: unknown) => [...pickups.values()].find((pickup) => pickup.pickupToken === pickupToken);
 
   const change = (pickupToken: string, next: (pickup: MockPickup) => Partial<MockPickup>) => {
-    const pickup = find(pickupToken);
+    const pickup = byToken(pickupToken);
     if (pickup) Object.assign(pickup, next(pickup));
   };
 
@@ -125,11 +125,11 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
       return HttpResponse.json(checkout(create(body), request, slug), { status: 201 });
     }),
     http.get(apiPaths.pickupStatus, ({ params }) => {
-      const pickup = find(params.pickupToken);
+      const pickup = byToken(params.pickupToken);
       return pickup ? HttpResponse.json<PickupStatus>(pickup.status) : refuse(pickupErrors.notFound);
     }),
     http.post(apiPaths.pickupGuestToken, ({ params }) => {
-      const pickup = find(params.pickupToken);
+      const pickup = byToken(params.pickupToken);
       if (!pickup) {
         return refuse(pickupErrors.notFound);
       }
@@ -170,6 +170,8 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
     /** Staff moved one station's ticket, or the whole order. */
     move: (pickupToken: string, to: OrderStatus, station?: Station) =>
       change(pickupToken, ({ status }) => ({ status: moved(status, to, station) })),
+    /** The owner gave all the money back. */
+    refund: (pickupToken: string) => change(pickupToken, ({ status }) => ({ status: refunded(status) })),
     /** Anything else the API may answer for it. */
     changeStatus: (pickupToken: string, changed: Partial<PickupStatus>) =>
       change(pickupToken, ({ status }) => ({ status: { ...status, ...changed } })),

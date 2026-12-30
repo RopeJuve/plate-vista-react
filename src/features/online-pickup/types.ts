@@ -61,19 +61,27 @@ export interface StartPickupErrorBody {
 /** What the API accepts as a guest's name, after trimming. */
 export const MAX_GUEST_NAME = 60;
 
-/** Money that came for a Pickup after it was abandoned, and was given back in full. */
-export interface LatePaymentRefund {
-  amountCents: number;
-  refundedAt: string;
-}
+/** Money that arrived after the Pickup was abandoned, and was given back in full. */
+export type LatePaymentRefund = { amountCents: number; refundedAt: string };
 
 export interface PickupStatusItem {
   title: string;
+  /** As it was paid, like `lineTotalCents`. */
   quantity: number;
+  /** How many of `quantity` the guest will not be handed. */
+  refundedQuantity: number;
   unitPriceCents: number;
   lineTotalCents: number;
   notes: string;
   station: Station;
+}
+
+/** Money of a paid Pickup that was given back. */
+export interface PickupRefund {
+  amountCents: number;
+  refundedAt: string;
+  /** Opens `GET /refund-receipts/:receiptToken`. */
+  receiptToken: string;
 }
 
 /** `GET /pickups/:pickupToken`: "Following a Pickup" in the payments contract. */
@@ -87,9 +95,14 @@ export interface PickupStatus {
   items: PickupStatusItem[];
   tickets: { station: Station; status: OrderStatus }[];
   rev: number;
+  /** The order's own, so without what was refunded. What was paid is the sum of the items. */
   totalCents: number;
   /** Null until it is paid. */
   receiptToken: string | null;
+  /** The sum of `refunds`. */
+  refundedCents: number;
+  /** Oldest first. One whose money came back from the guest's bank is not in it, but its items stay refunded. */
+  refunds: PickupRefund[];
   /** Set once the Pickup is over. */
   closedAt: string | null;
   latePaymentRefund: LatePaymentRefund | null;

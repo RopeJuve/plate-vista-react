@@ -18,6 +18,7 @@ export const awaitingPayment = (
     return {
       title: item?.title ?? "",
       quantity,
+      refundedQuantity: 0,
       unitPriceCents,
       lineTotalCents: unitPriceCents * quantity,
       notes,
@@ -36,6 +37,8 @@ export const awaitingPayment = (
     rev: 1,
     totalCents: lines.reduce((sum, line) => sum + line.lineTotalCents, 0),
     receiptToken: null,
+    refundedCents: 0,
+    refunds: [],
     closedAt: null,
     latePaymentRefund: null,
   };
@@ -54,6 +57,25 @@ export const abandoned = (pickup: PickupStatus): PickupStatus => ({
   status: "abandoned",
   closedAt: new Date().toISOString(),
 });
+
+/** The whole Pickup is refunded: what was not handed over yet is cancelled, and it closes. */
+export const refunded = (pickup: PickupStatus): PickupStatus => {
+  const tickets = pickup.tickets.map((ticket) =>
+    ticket.status === "served" ? ticket : { ...ticket, status: "cancelled" as const }
+  );
+  const refundedAt = new Date().toISOString();
+  return {
+    ...pickup,
+    tickets,
+    status: tickets.some((ticket) => ticket.status === "served") ? "served" : "cancelled",
+    items: pickup.items.map((item) => ({ ...item, refundedQuantity: item.quantity })),
+    rev: pickup.rev + 1,
+    totalCents: 0,
+    refundedCents: pickup.totalCents,
+    refunds: [{ amountCents: pickup.totalCents, refundedAt, receiptToken: "refund-receipt-token-1" }],
+    closedAt: pickup.closedAt ?? refundedAt,
+  };
+};
 
 /** Moves one station's ticket, or all of them. The order is as far as its slowest one, and closes when it is served. */
 export const moved = (pickup: PickupStatus, status: OrderStatus, station?: Station): PickupStatus => {
