@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatCents } from "../../shared/money/formatCents";
-import { nothingToPay, PAID_ONLINE_MESSAGE, type PayProblem } from "./billPayment";
+import { closedUnpaid, nothingToPay, PAID_ONLINE_MESSAGE, type PayProblem } from "./billPayment";
 
 /** Why the last payment was not recorded, in words staff can act on. Retryable problems show in the confirm step instead. */
 const PayProblemNote = ({
@@ -24,7 +24,7 @@ const PayProblemNote = ({
       case "BILL_PAYING_ONLINE":
         return PAID_ONLINE_MESSAGE;
       case "SESSION_CLOSED":
-        return "This order was discarded, so it can't be paid";
+        return closedUnpaid(pickup);
       case "BILL_EMPTY":
         return nothingToPay(pickup);
       case "TSE_NOT_ACTIVE":

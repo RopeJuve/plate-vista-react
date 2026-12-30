@@ -32,6 +32,10 @@ export const canPayBill = (bill: SessionBill) => !bill.payment && bill.totalCent
 export const nothingToPay = (pickup: boolean) =>
   pickup ? "Nothing to pay — discard the order instead" : "Nothing to pay — close the table instead";
 
+/** What staff read when the bill can't be paid any more. Only an unpaid Pickup closes without a payment by being discarded. */
+export const closedUnpaid = (pickup: boolean) =>
+  pickup ? "This order was discarded, so it can't be paid" : "This bill was closed, so it can't be paid";
+
 /** The bill is frozen while a payment runs, online or on a card reader, so its orders can't change. */
 export const isBillBeingPaid = (bill: SessionBill) =>
   !bill.payment && (Boolean(bill.freeze) || bill.cardReaderPayment?.status === "IN_PROGRESS");

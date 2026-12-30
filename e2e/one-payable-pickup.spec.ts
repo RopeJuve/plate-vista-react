@@ -62,7 +62,7 @@ test("a changed cart ends the first payment before it starts another", async ({ 
   // The first one can't be paid any more: its page says that it ended.
   const old = await guest.newPage();
   await old.goto(new URL(first).searchParams.get("page")!);
-  await expect(old.getByRole("heading", { name: "Nothing was ordered" })).toBeVisible();
+  await expect(old.getByRole("heading", { name: "Payment not completed" })).toBeVisible();
   await guest.close();
 });
 

@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 const PickupAbandoned = ({ slug, profile }: { slug: string; profile: PublicProfileState }) => (
   <PickupMessagePage
     profile={profile}
-    title="Nothing was ordered"
-    text="This order ended before a payment was confirmed, so the restaurant isn't making it."
+    title="Payment not completed"
+    text="This order ended before a payment was confirmed, so nothing was ordered and the restaurant isn't making it."
     action={
       <Button asChild className="h-11 px-6">
         <Link to={pickupOrderPath(slug)}>Back to the menu</Link>

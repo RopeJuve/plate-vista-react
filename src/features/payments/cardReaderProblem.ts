@@ -1,7 +1,7 @@
 import type { PaymentErrorBody } from "../../shared/api/payments";
 import { formatCents } from "../../shared/money/formatCents";
 import { billLabelInSentence } from "../../shared/realtime/billLabel";
-import { nothingToPay } from "./billPayment";
+import { closedUnpaid, nothingToPay } from "./billPayment";
 
 const errorAnswer = (error: unknown) =>
   (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
@@ -25,7 +25,7 @@ export const cardReaderProblem = (error: unknown, pickup = false): CardReaderPro
     case "BILL_EMPTY":
       return { message: `${nothingToPay(pickup)}.`, reloadsBill: true };
     case "SESSION_CLOSED":
-      return { message: "This bill was closed, so it can't be paid.", reloadsBill: true };
+      return { message: `${closedUnpaid(pickup)}.`, reloadsBill: true };
     case "BILL_CHANGED": {
       const totalCents = detail<number>(data, "totalCents");
       const total = typeof totalCents === "number" ? ` — new total ${formatCents(totalCents)}` : "";
