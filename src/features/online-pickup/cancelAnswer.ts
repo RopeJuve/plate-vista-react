@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { LatePaymentRefund, PickupCancellation } from "./types";
 
 /** Where a Pickup stands after its guest went back from the payment page. */
@@ -26,7 +27,7 @@ export const cancelAnswer = ({ paid, latePaymentRefund }: PickupCancellation): C
 
 /** What a refused cancel, or one without an answer, says about the Pickup. */
 export const refusedCancelAnswer = (error: unknown): CancelAnswer => {
-  const answer = (error as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+  const answer = errorAnswer(error);
   if (answer?.data?.code === "BILL_PAYING_ONLINE") {
     return { status: "processing" };
   }

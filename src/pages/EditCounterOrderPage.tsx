@@ -9,6 +9,7 @@ import { useMenu } from "../features/guest-ordering/MenuProvider";
 import { toOrderItems } from "../features/guest-ordering/pendingOrder";
 import { usePickupActions } from "../features/pickup/hooks/usePickupActions";
 import { pickupPath } from "../features/pickup/pickupPaths";
+import { BEING_PAID } from "../features/pickup/pickupProblem";
 import { isBillFrozen } from "../features/staff-board/boardState";
 import { useStaffBoard } from "../features/staff-board/StaffBoardProvider";
 import Loading from "./Loading";
@@ -46,7 +47,7 @@ const EditCheck = ({
       title="Edit order"
       name={name}
       onNameChange={setName}
-      issue={frozen ? "This order is being paid right now, so it can't change." : (check.messages[0] ?? "")}
+      issue={frozen ? BEING_PAID : (check.messages[0] ?? "")}
       action={saving ? "Saving…" : "Save and take payment"}
       canSend={canSend}
       disabled={saving || frozen || !canSend || pad.length === 0 || check.blocking}

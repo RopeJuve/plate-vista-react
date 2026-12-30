@@ -1,11 +1,10 @@
 import { http, HttpResponse } from "msw";
-import {
-  MAX_GUEST_NAME,
-  type PickupAvailability,
-  type PickupCancellation,
-  type PickupCheckout,
-  type PickupStatus,
-  type StartPickupBody,
+import type {
+  PickupAvailability,
+  PickupCancellation,
+  PickupCheckout,
+  PickupStatus,
+  StartPickupBody,
 } from "../../features/online-pickup/types";
 import {
   cancelPickupErrors,
@@ -14,7 +13,7 @@ import {
   startPickupErrors,
   type PublicMenuItem,
 } from "../fixtures/onlinePickup";
-import type { OrderStatus, Station } from "../../shared/realtime/protocol";
+import { LIMITS, type OrderStatus, type Station } from "../../shared/realtime/protocol";
 import { apiPaths } from "./paths";
 import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatus";
 
@@ -45,7 +44,7 @@ const wrongFields = ({ clientOrderId, guestName, items }: Partial<StartPickupBod
   if (!/^[0-9a-f-]{36}$/.test(clientOrderId ?? "")) fields.clientOrderId = "clientOrderId must be a UUID";
   if (!items?.length) fields.items = "must contain at least 1 item";
   if (!name) fields.guestName = "guestName is required";
-  if (name.length > MAX_GUEST_NAME) fields.guestName = `must be at most ${MAX_GUEST_NAME} characters`;
+  if (name.length > LIMITS.MAX_GUEST_NAME_LENGTH) fields.guestName = `must be at most ${LIMITS.MAX_GUEST_NAME_LENGTH} characters`;
   return fields;
 };
 
@@ -139,11 +138,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (productIds.length) {
         return refuse({ status: 409, body: { code: "OUT_OF_STOCK", message: "Out of stock", details: { productIds } } });
       }
-      const totalCents = body.items.reduce(
-        (sum, line) => sum + (items.find((item) => item._id === line.productId)?.priceCents ?? 0) * line.quantity,
-        0
-      );
-      if (!totalCents) {
+      if (!awaitingPayment(body, items).totalCents) {
         return refuse(startPickupErrors.billEmpty);
       }
       return HttpResponse.json(checkout(create(body), request, slug), { status: 201 });

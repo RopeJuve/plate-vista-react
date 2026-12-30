@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import { formatCents } from "../../shared/money/formatCents";
 import type { EarlierAttempt } from "./cancelAnswer";
 import { pickupNotice, type NextOpening } from "./pickupUnavailable";
@@ -16,8 +17,7 @@ export type StartPickupProblem = {
   stillPaying: boolean;
 };
 
-const answerOf = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<StartPickupErrorBody> } } | null)?.response;
+const answerOf = (error: unknown) => errorAnswer<StartPickupErrorBody>(error);
 
 /** The attempt this id stands for ended unpaid, so the cart needs a new one. */
 export const attemptEnded = (error: unknown) => answerOf(error)?.data?.code === "SESSION_CLOSED";

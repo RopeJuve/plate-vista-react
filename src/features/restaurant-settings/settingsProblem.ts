@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { RestaurantSettings } from "../../shared/restaurant-settings/restaurantSettings";
 
 const TABLES_IN_USE = "A table is still open. Close every open table, then switch tables off.";
@@ -10,7 +11,7 @@ const ONLY_WAY_TO_ORDER: Partial<Record<keyof RestaurantSettings, string>> = {
 
 /** Why the API refused to change this setting, and what the owner can do about it. */
 export const settingsProblem = (error: unknown, field: keyof RestaurantSettings): string => {
-  const code = (error as { response?: { data?: { code?: string } } } | null)?.response?.data?.code;
+  const code = errorAnswer(error)?.data?.code;
   if (code === "TABLES_IN_USE") {
     return TABLES_IN_USE;
   }

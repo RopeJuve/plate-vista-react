@@ -82,9 +82,6 @@ export interface PickupCancellation {
   latePaymentRefund: LatePaymentRefund | null;
 }
 
-/** What the API accepts as a guest's name, after trimming. */
-export const MAX_GUEST_NAME = 60;
-
 export interface PickupStatusItem {
   title: string;
   /** As it was paid, like `lineTotalCents`. */

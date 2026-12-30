@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { PaymentErrorBody, PaymentMethod } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
 
@@ -61,20 +62,19 @@ export type PayProblem =
   | { kind: "NETWORK" }
   | { kind: "FAILED" };
 
-const errorAnswer = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
+const paymentErrorAnswer = (error: unknown) => errorAnswer<PaymentErrorBody>(error);
 
 /**
  * 409 BILL_PAYING_ONLINE from paying, closing or unfreezing: the guest's online payment
  * was already going through, so the bill is about to be paid online.
  */
 export const billPayingOnline = (error: unknown) => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   return answer?.status === 409 && answer.data?.code === "BILL_PAYING_ONLINE";
 };
 
 export const payProblem = (error: unknown): PayProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { kind: "NETWORK" };
   }
