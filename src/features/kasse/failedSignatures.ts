@@ -2,6 +2,7 @@ import { format } from "date-fns/format";
 import { isValid } from "date-fns/isValid";
 import { parseISO } from "date-fns/parseISO";
 import type { FailedSignature, FailedSignatureKind } from "../../shared/api/payments";
+import { billLabelText } from "../../shared/realtime/billLabel";
 
 export type FailedSignatureBadge = { tone: "ok" | "alert"; label: string };
 
@@ -12,6 +13,14 @@ export const failedSignatureBadge = (count: number): FailedSignatureBadge =>
     : { tone: "ok", label: "All signed" };
 
 export const failedKindLabel = (kind: FailedSignatureKind) => (kind === "PAYMENT" ? "Payment" : "Order");
+
+/** Whose bill it is, under a column that says "Table": the bare number, or "Pickup 47". */
+export const failedBillLabel = ({ billKind, tableNumber, pickupNumber }: FailedSignature) =>
+  billKind === "pickup" ? billLabelText({ kind: billKind, pickupNumber }) : String(tableNumber ?? "");
+
+/** That column's name, which mentions Pickups only when one is listed. */
+export const billColumnLabel = (rows: FailedSignature[]) =>
+  rows.some(({ billKind }) => billKind === "pickup") ? "Table or Pickup" : "Table";
 
 /** When the signature failed, e.g. 07.11.2026, 20:12. */
 export const formatFailedAt = (iso: string) => {

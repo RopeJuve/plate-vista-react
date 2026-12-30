@@ -1,4 +1,5 @@
 import type { CardReader, CardReaderErrorBody } from "../../shared/api/payments";
+import { billLabelInSentence } from "../../shared/realtime/billLabel";
 
 /** The readers Stripe sells for server-driven payments, by Stripe's device type. */
 const DEVICE_NAMES: Record<string, string> = {
@@ -44,10 +45,8 @@ export const cardReaderErrorMessage = (error: unknown): string => {
     case "SIMULATED_READER_LIVE_MODE":
       return "Simulated readers only exist in test mode.";
     case "CARD_READER_BUSY": {
-      const table = data.details?.tableNumber;
-      return table === undefined
-        ? "This reader is taking a payment. Cancel that payment first."
-        : `This reader is taking a payment for table ${table}. Cancel that payment first.`;
+      const bill = billLabelInSentence(data.details ?? {});
+      return `This reader is taking a payment${bill ? ` for ${bill}` : ""}. Cancel that payment first.`;
     }
     case "VALIDATION":
       return "Check the code and the name, then try again.";
