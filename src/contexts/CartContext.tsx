@@ -33,9 +33,9 @@ const readCart = (storageKey: string): CartLine[] => {
   }
 };
 
-/** The guest's cart: the lines they are about to order, kept on the device for this table session. */
-export const CartProvider = ({ children, sessionId }: { children?: ReactNode; sessionId: string }) => {
-  const storageKey = sessionId ? `cart:${sessionId}` : "cart";
+/** The guest's cart: the lines they are about to order, kept on the device under `cartId` (a table session, or a restaurant's pickup cart). */
+export const CartProvider = ({ children, cartId }: { children?: ReactNode; cartId: string }) => {
+  const storageKey = cartId ? `cart:${cartId}` : "cart";
   const { lines: cart, addLine, setQuantity, setNotes, removeLine, clearLines, replaceLines } = useCartLines(() =>
     readCart(storageKey)
   );
