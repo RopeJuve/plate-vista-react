@@ -47,6 +47,12 @@ const RefundRow = ({
         {refund.lines.map(({ quantity, title: item }) => `${quantity}× ${item}`).join(", ")}
         {withMoney && `. Reason: ${refund.reason}`}
       </p>
+      {refund.signature?.waitsFor === "PAYMENT" && (
+        <p className="text-ink-soft">
+          Its TSE signature waits for the payment&apos;s own signature.
+          {withMoney && " If that one failed, it is retried under Till & payments."}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="font-semibold text-alert-ink">
           {problem.message}

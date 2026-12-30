@@ -28,7 +28,7 @@ const RefundDialog = ({ refund, label, method }: { refund: StartRefund; label: s
   // What was sent stays as it was confirmed, whatever the bill says by now.
   const total = linesTotal(attempt?.lines ?? chosenLines(choices, draft.quantities));
   const amount = formatCents(total);
-  const nothingLeft = problem?.kind === "NOTHING_LEFT";
+  const nothingLeft = problem?.kind === "NOTHING_LEFT" || (!attempt && choices.every(({ left }) => left === 0));
   const canSend = Boolean(attempt || (draft.reason.trim() && !choiceProblem(choices, draft.quantities)));
   const confirmLabel = unanswered ? "Send again" : isGivenBackByHand(method) ? `I gave back ${amount}` : `Refund ${amount}`;
 
@@ -74,9 +74,14 @@ const RefundDialog = ({ refund, label, method }: { refund: StartRefund; label: s
               {problem.message}
             </p>
           )}
+          {nothingLeft && !problem && (
+            <p role="alert" className="text-sm font-semibold">
+              Nothing is left to refund any more.
+            </p>
+          )}
           {othersSince && (
             <p className="text-sm font-semibold">
-              Another refund was made since. Check the list behind this before you send this one again.
+              The bill has a newer refund, which may be this one. Check it before you send this again.
             </p>
           )}
           {nothingLeft ? (

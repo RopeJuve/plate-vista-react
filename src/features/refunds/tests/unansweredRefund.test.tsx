@@ -147,11 +147,11 @@ describe("a refund without an answer", () => {
     await dialog.findByText(/No answer from the server/);
     realtime.emit("refund.updated", { refund: pickup.refundElsewhere("done", { [MARGHERITA]: 1 }) });
 
-    expect(await dialog.findByText(/Another refund was made since/)).toBeInTheDocument();
+    expect(await dialog.findByText(/The bill has a newer refund/)).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Send again" })).toBeEnabled();
     await user.click(dialog.getByRole("button", { name: "Not now" }));
     expect(screen.getByText(UNANSWERED)).toBeInTheDocument();
-    expect(screen.getByText(/Another refund was made since/)).toBeInTheDocument();
+    expect(screen.getByText(/The bill has a newer refund/)).toBeInTheDocument();
   });
 
   it("is over when its items were refunded elsewhere", async () => {

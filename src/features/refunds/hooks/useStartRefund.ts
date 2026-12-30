@@ -2,14 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { Refund } from "../../../shared/api/payments";
 import type { SessionBill } from "../../../shared/realtime/protocol";
-import { attemptEnd, forgetAttempt, keepAttempt, readAttempt, refundsSince, type RefundAttempt } from "../refundAttempts";
-import { choiceProblem, chosenLines, quantitiesOf, refundChoices, type Quantities } from "../refundChoice";
+import { attemptEnd, forgetAttempt, keepAttempt, newAttempt, readAttempt, refundsSince, type RefundAttempt } from "../refundAttempts";
+import { quantitiesOf, refundChoices, type Quantities, type RefundDraft } from "../refundChoice";
 import { startRefundProblem, UNKNOWN_START, type RefundProblem } from "../refundProblem";
 import { startRefund } from "../refundsApi";
 import { useRefundAttempt } from "./useRefundAttempt";
-
-/** What staff are putting together, before it is sent. */
-type RefundDraft = { quantities: Quantities; reason: string };
 
 const EMPTY_DRAFT: RefundDraft = { quantities: {}, reason: "" };
 
@@ -78,16 +75,7 @@ export const useStartRefund = ({
     if (stored) {
       return { ...stored, sentBy: [...stored.sentBy, sender] };
     }
-    const reason = draft.reason.trim();
-    return reason && !choiceProblem(choices, draft.quantities)
-      ? {
-          clientRefundId: crypto.randomUUID(),
-          lines: chosenLines(choices, draft.quantities),
-          reason,
-          sentBy: [sender],
-          knownRefundIds: (bill.refunds ?? []).map(({ id }) => id),
-        }
-      : null;
+    return newAttempt(bill, draft, sender);
   };
 
   const send = async () => {

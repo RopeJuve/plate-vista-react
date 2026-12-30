@@ -209,6 +209,45 @@ describe("a refund that did not simply go through", () => {
   });
 });
 
+describe("a refund whose payment is not signed yet", () => {
+  const WAITS = "Its TSE signature waits for the payment's own signature.";
+
+  it("tells an owner so, and where a failed payment signature is retried, without alarm", async () => {
+    const pickup = mockRefunds();
+    pickup.signaturesWait();
+    pickup.refundElsewhere();
+    const { realtime } = openPickup();
+    const list = within(await refundList());
+    expect(list.getByText(new RegExp(WAITS))).toHaveTextContent(
+      `${WAITS} If that one failed, it is retried under Till & payments.`
+    );
+    expect(list.getByText("Refunded")).toBeInTheDocument();
+    expect(list.getByRole("link", { name: "Show refund receipt" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    const [refund] = pickup.refunds();
+    pickup.sign();
+    realtime.emit("refund.updated", { refund: { ...refund, signature: { status: "SIGNED" } } });
+    await waitFor(() => expect(list.queryByText(/TSE signature/)).not.toBeInTheDocument());
+  });
+
+  it("tells bar staff only that it waits", async () => {
+    const pickup = mockRefunds();
+    pickup.signaturesWait();
+    pickup.refundElsewhere();
+    openPickup("bar");
+    expect(await within(await refundList()).findByText(WAITS)).toBeInTheDocument();
+    expect(screen.queryByText(/Till & payments/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing about a signature that is only pending", async () => {
+    mockRefunds().refundElsewhere();
+    openPickup();
+    await refundList();
+    expect(screen.queryByText(/TSE signature/)).not.toBeInTheDocument();
+  });
+});
+
 describe("a refund that got no answer", () => {
   it("says so, and repeats the same refund", async () => {
     const pickup = mockRefunds(pickupBillPaidBy("ONLINE"));

@@ -31,7 +31,7 @@ const StartRefundSection = ({
       {unanswered && !open && (
         <div role="alert" className="text-sm font-semibold text-alert-ink">
           <p>The last refund got no answer. It may have gone through.</p>
-          {othersSince && <p>Another refund was made since. Check the list above before you send this one again.</p>}
+          {othersSince && <p>The bill has a newer refund, which may be this one. Check the list above before you send it again.</p>}
         </div>
       )}
       {ended && (

@@ -51,6 +51,7 @@ test("an owner refunds a whole Pickup, and the guest sees it only once it went t
   const details = page.getByRole("dialog", { name: "Pickup 1", exact: true });
   await details.getByRole("button", { name: "Refund", exact: true }).click();
   const confirm = page.getByRole("dialog", { name: "Refund Pickup 1?" });
+  await confirm.getByRole("button", { name: "Choose all" }).click();
   await expect(confirm).toContainText("goes back to the card the guest paid with");
   await expect(confirm.getByRole("button", { name: /^Refund 4,50/ })).toBeDisabled();
   await confirm.getByLabel("Reason").fill("The keg is empty");

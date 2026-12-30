@@ -1,5 +1,6 @@
 import type { Refund, RefundLine } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
+import { choiceProblem, chosenLines, refundChoices, type RefundDraft } from "./refundChoice";
 import { refundableLines } from "./refunds";
 
 /**
@@ -15,6 +16,21 @@ export type RefundAttempt = {
   sentBy: (string | null)[];
   /** The Refunds the bill had when it was first sent. */
   knownRefundIds: string[];
+};
+
+/** What is chosen, ready to be sent; `null` when it can't be refunded like that. */
+export const newAttempt = (bill: SessionBill, draft: RefundDraft, sender: string | null): RefundAttempt | null => {
+  const choices = refundChoices(bill);
+  const reason = draft.reason.trim();
+  return reason && !choiceProblem(choices, draft.quantities)
+    ? {
+        clientRefundId: crypto.randomUUID(),
+        lines: chosenLines(choices, draft.quantities),
+        reason,
+        sentBy: [sender],
+        knownRefundIds: (bill.refunds ?? []).map(({ id }) => id),
+      }
+    : null;
 };
 
 const PREFIX = "refund-attempt:";

@@ -68,12 +68,13 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
   let next: RefundOutcome = "done";
   let answerIsLost = false;
   let requestIsLost = false;
+  let paymentUnsigned = false;
 
   const change = (refund: Refund, outcome: RefundOutcome): Refund => {
     Object.assign(refund, refundOutcomes[outcome]);
     if (refund.status === "done" && !refund.refundedAt) {
       refund.refundedAt = "2026-11-07T19:00:00.000Z";
-      refund.signature = { status: "PENDING" };
+      refund.signature = paymentUnsigned ? { status: "PENDING", waitsFor: "PAYMENT" } : { status: "PENDING" };
     }
     return { ...refund };
   };
@@ -276,6 +277,15 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
         throw new Error(`No refund ${refundId}`);
       }
       return change(refund, outcome);
+    },
+    /** The Payment has no signature yet, so those of the next Refunds wait for it. */
+    signaturesWait: () => {
+      paymentUnsigned = true;
+    },
+    /** The TSE signed the Payment, and then every Refund in effect. */
+    sign: () => {
+      paymentUnsigned = false;
+      refunds.filter(({ signature }) => signature).forEach((refund) => Object.assign(refund, { signature: { status: "SIGNED" } }));
     },
     bill,
     refunds: () => refunds.map((refund) => ({ ...refund })),

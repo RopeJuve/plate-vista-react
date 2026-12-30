@@ -153,6 +153,18 @@ describe("less is left than was chosen", () => {
     expect(dialog.getByRole("button", { name: /^I gave back 12,00\s€$/ })).toBeDisabled();
   });
 
+  it("ends when somebody else refunds everything while it is being chosen", async () => {
+    const pickup = mockRefunds();
+    const { user, realtime } = openPickup();
+    const dialog = await chooseEverything(user);
+    realtime.emit("refund.updated", { refund: pickup.refundElsewhere() });
+
+    expect(await dialog.findByText("Nothing is left to refund any more.")).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: /^I gave back/ })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "OK" }));
+    expect(pickup.requests()).toHaveLength(0);
+  });
+
   it("says what is left also when the bill can't be read again", async () => {
     const pickup = mockRefunds();
     const { user } = openPickup();

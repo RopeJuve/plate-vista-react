@@ -257,8 +257,8 @@ export interface Refund {
   refundedAt: string | null;
   /** Opens `GET /refund-receipts/:receiptToken` once it took effect. */
   receiptToken: string;
-  /** `null` until it took effect. */
-  signature: { status: SignatureStatus } | null;
+  /** `null` until it took effect. `waitsFor`: only while the TSE can't sign it because its Payment is not signed yet. It then follows by itself. */
+  signature: { status: SignatureStatus; waitsFor?: "PAYMENT" } | null;
   /** `null` unless `pending`. UNCONFIRMED: Stripe never answered, so nobody knows yet whether the money left. */
   pendingReason: "PROCESSING" | "INSUFFICIENT_BALANCE" | "UNCONFIRMED" | null;
   /** `null` unless `failed`. `message` is one English sentence for staff. */

@@ -5,6 +5,9 @@ import { linesTotal, takenQuantities } from "./refunds";
 /** How many of each item staff want to refund, by product id. */
 export type Quantities = Record<string, number>;
 
+/** What staff are putting together, before it is sent. */
+export type RefundDraft = { quantities: Quantities; reason: string };
+
 /** One item of a bill as the refund dialog offers it. */
 export type RefundChoice = Omit<RefundLine, "quantity" | "lineTotalCents"> & {
   quantity: number;
