@@ -1,4 +1,4 @@
-import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import type { OrderCreateItemInput, OrderStatus, Station } from "../../shared/realtime/protocol";
 
 /**
  * Ordering ahead over HTTP, without a table: `docs/payments-contract.md` → "Online Pickups"
@@ -84,3 +84,47 @@ export interface PickupCancellation {
 
 /** What the API accepts as a guest's name, after trimming. */
 export const MAX_GUEST_NAME = 60;
+
+export interface PickupStatusItem {
+  title: string;
+  /** As it was paid, like `lineTotalCents`. */
+  quantity: number;
+  /** How many of `quantity` the guest will not be handed. */
+  refundedQuantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  notes: string;
+  station: Station;
+}
+
+/** Money of a paid Pickup that was given back. */
+export interface PickupRefund {
+  amountCents: number;
+  refundedAt: string;
+  /** Opens `GET /refund-receipts/:receiptToken`. */
+  receiptToken: string;
+}
+
+/** `GET /pickups/:pickupToken`: "Following a Pickup" in the payments contract. */
+export interface PickupStatus {
+  /** `awaiting_payment` and `abandoned`: not paid, so nothing was ordered. Else the order's own status. */
+  status: "awaiting_payment" | "abandoned" | OrderStatus;
+  /** Null until it is paid. */
+  pickupNumber: number | null;
+  /** Null once it was deleted, 30 days after the Pickup closed. */
+  guestName: string | null;
+  items: PickupStatusItem[];
+  tickets: { station: Station; status: OrderStatus }[];
+  rev: number;
+  /** The order's own, so without what was refunded. What was paid is the sum of the items. */
+  totalCents: number;
+  /** Null until it is paid. */
+  receiptToken: string | null;
+  /** The sum of `refunds`. */
+  refundedCents: number;
+  /** Oldest first. One whose money came back from the guest's bank is not in it, but its items stay refunded. */
+  refunds: PickupRefund[];
+  /** Set once the Pickup is over. */
+  closedAt: string | null;
+  latePaymentRefund: LatePaymentRefund | null;
+}

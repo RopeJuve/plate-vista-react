@@ -1,35 +1,20 @@
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { paymentArrival } from "../guest-ordering/paymentReturn";
 import { usePublicProfile } from "../restaurant-profile/hooks/usePublicProfile";
 import CancelledPayment from "./CancelledPayment";
-import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath } from "./pickupPaths";
-import { Button } from "@/components/ui/button";
+import FollowedPickup from "./FollowedPickup";
 
-/**
- * One Pickup's own page, where Stripe sends the guest back to. It doesn't read the status yet, so it
- * only says what is true whatever became of the payment: the live status (#149) goes here.
- */
+/** One Pickup's own page, where Stripe sends the guest back to and where they watch their order. */
 const PickupStatusPage = () => {
   const { slug = "", pickupToken = "" } = useParams();
   const [searchParams] = useSearchParams();
   const profile = usePublicProfile(slug);
 
+  // Both are keyed: nothing of one Pickup may show on another's page.
   if (paymentArrival(searchParams) === "CANCELLED") {
     return <CancelledPayment key={pickupToken} slug={slug} pickupToken={pickupToken} profile={profile} />;
   }
-  return (
-    <PickupMessagePage
-      profile={profile}
-      title="Your pickup order"
-      text="The restaurant starts on it as soon as your payment is confirmed. Give your name at the counter to collect it."
-      action={
-        <Button asChild variant="outline" className="h-11 px-6">
-          <Link to={pickupOrderPath(slug)}>Back to the menu</Link>
-        </Button>
-      }
-    />
-  );
+  return <FollowedPickup key={pickupToken} slug={slug} pickupToken={pickupToken} profile={profile} />;
 };
 
 export default PickupStatusPage;

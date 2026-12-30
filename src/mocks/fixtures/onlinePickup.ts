@@ -83,3 +83,9 @@ export const cancelPickupErrors = {
     message: "The payment provider could not be asked about this pickup",
   }),
 };
+
+/** The refusals of `/pickups/:pickupToken`. */
+export const pickupErrors = {
+  notFound: { status: 404, body: { code: "NOT_FOUND", message: "Not found" } },
+  over: { status: 409, body: { code: "SESSION_CLOSED", message: "This pickup is over" } },
+};

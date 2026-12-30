@@ -499,6 +499,19 @@ export interface BillPaymentFailedEvent {
   } & NamedBillOwner;
 }
 
+/** Staff and session rooms (2.8): money of a paid Pickup was given back. Sent once for each refund. */
+export interface BillRefundedEvent {
+  event: "bill.refunded";
+  data: {
+    sessionId: string;
+    refundId: string;
+    amountCents: number;
+    /** Everything refunded on this bill so far. */
+    refundedCents: number;
+    receiptToken: string;
+  };
+}
+
 /** Staff room only (2.5): a Late Payment was refunded. */
 export interface OnlinePaymentRefundedEvent {
   event: "online_payment.refunded";
@@ -542,6 +555,7 @@ export type ServerEvent =
   | BillFrozenEvent
   | BillUnfrozenEvent
   | BillPaymentFailedEvent
+  | BillRefundedEvent
   | OnlinePaymentRefundedEvent
   | WaiterCalledEvent
   | WaiterDismissedEvent;

@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../../App";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { ContextProvider } from "../../../contexts/ContextProvider";
 import { mockCancelPickupResponse, mockOnlinePickups } from "../../../mocks/overrides";
+import { server } from "../../../mocks/server";
 
 const PICKUP_PAGE = "/r/pizza-eck/pickup/0123456789abcdef0123456789abcdef";
 
@@ -28,6 +30,8 @@ beforeEach(() => {
     }
   );
   mockOnlinePickups();
+  // No live connection here: the page also asks by itself.
+  server.use(http.post("*/ws-ticket", () => HttpResponse.json({}, { status: 503 })));
 });
 
 describe("the page Stripe sends the guest back to", () => {
@@ -40,9 +44,10 @@ describe("the page Stripe sends the guest back to", () => {
   });
 
   it.each(["?payment=return", ""])("promises no more than is known after paying (%s)", async (query) => {
-    openApp(`${PICKUP_PAGE}${query}`);
+    const token = mockOnlinePickups().place();
+    openApp(`/r/pizza-eck/pickup/${token}${query}`);
 
-    expect(await screen.findByRole("heading", { name: "Your pickup order" })).toBeInTheDocument();
-    expect(screen.getByText(/as soon as your payment is confirmed/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirming your payment…" })).toBeInTheDocument();
+    expect(screen.queryByText(/paid|received/i)).not.toBeInTheDocument();
   });
 });
