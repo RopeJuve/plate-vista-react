@@ -1,5 +1,6 @@
 import type { BoardSession, Order } from "../../shared/realtime/protocol";
 import { isPickup } from "../../shared/realtime/billLabel";
+import { refundExtent, type RefundExtent } from "../refunds/refunds";
 import type { BoardState } from "../staff-board/boardState";
 
 export type ListedPickup = {
@@ -10,6 +11,8 @@ export type ListedPickup = {
   order: Order;
   /** When it was paid and went to the stations; while it waits, when it was entered. */
   since: string;
+  /** Whether some of it was given back already. */
+  refunded: RefundExtent | null;
 };
 
 export type PickupGroups = {
@@ -42,6 +45,7 @@ export const listPickups = (state: BoardState): PickupGroups => {
         guestName: session.guestName ?? null,
         order,
         since: session.payment?.paidAt ?? order.createdAt,
+        refunded: refundExtent(session.payment?.amountCents ?? 0, session.refundedCents),
       });
     });
   Object.values(groups).forEach((group) => group.sort((a, b) => a.since.localeCompare(b.since)));

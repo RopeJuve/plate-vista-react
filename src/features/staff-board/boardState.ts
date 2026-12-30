@@ -159,6 +159,24 @@ const withSessionStatus = (state: BoardState, sessionId: string, status: "open" 
   return { ...state, sessionsById: { ...state.sessionsById, [sessionId]: { ...session, status } } };
 };
 
+/** What was given back of a Pickup, open or closed by now. The sum only grows, so an event heard twice changes nothing. */
+const withRefunded = (state: BoardState, sessionId: string, refundedCents: number): BoardState => {
+  const session = state.sessionsById[sessionId];
+  return {
+    ...state,
+    sessionsById:
+      session && refundedCents > (session.refundedCents ?? 0)
+        ? { ...state.sessionsById, [sessionId]: { ...session, refundedCents } }
+        : state.sessionsById,
+    recentlyClosed: state.recentlyClosed.map((entry) => {
+      const newlyRefunded = refundedCents - (entry.refundedCents ?? 0);
+      return entry._id === sessionId && newlyRefunded > 0
+        ? { ...entry, refundedCents, totalCents: Math.max(0, entry.totalCents - newlyRefunded) }
+        : entry;
+    }),
+  };
+};
+
 export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardState => {
   switch (event.event) {
     case "session.opened": {
@@ -244,6 +262,8 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
         paymentsBySession: { ...state.paymentsBySession, [sessionId]: { ...payment, signed: true } },
       };
     }
+    case "bill.refunded":
+      return withRefunded(state, event.data.sessionId, event.data.refundedCents);
     case "session.closed": {
       const { sessionId, tableId } = event.data;
       const ids = state.orderIdsBySession[sessionId] ?? [];
@@ -266,6 +286,7 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
               const order = state.ordersById[id];
               return order && order.status !== "cancelled" ? total + order.totalCents : total;
             }, 0),
+            refundedCents: closedSession.refundedCents,
           }
         : null;
       const recentlyClosed = closedEntry

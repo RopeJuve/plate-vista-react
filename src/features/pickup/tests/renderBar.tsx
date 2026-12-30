@@ -18,13 +18,15 @@ import type { StaffBoard } from "../../../shared/realtime/protocol";
 import { saveTokens } from "../../../shared/api/tokens";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
+import SignedInAs from "../../../test/SignedInAs";
 
-/** The staff screens under /bar as the app routes them, for a signed-in member of the bar. */
+/** The staff screens under /bar as the app routes them, for someone who works at the bar; `role` says what else they are. */
 export const renderBar = ({
   path = "/bar",
   board = pickupBoards.none,
   settings = restaurantSettings.imbiss,
-}: { path?: string; board?: StaffBoard; settings?: RestaurantSettings } = {}) => {
+  role = "bar",
+}: { path?: string; board?: StaffBoard; settings?: RestaurantSettings; role?: string } = {}) => {
   saveTokens({ accessToken: "staff-token" });
   mockRestaurantSettings(settings);
   mockStaffBoardResponse(200, board);
@@ -37,9 +39,11 @@ export const renderBar = ({
   render(
     <ToastProvider>
       <RealtimeTestProviders realtime={realtime} path={path}>
-        <Routes>
-          <Route path="/bar/*" element={<BarRoutes />} />
-        </Routes>
+        <SignedInAs role={role} position="bar">
+          <Routes>
+            <Route path="/bar/*" element={<BarRoutes />} />
+          </Routes>
+        </SignedInAs>
       </RealtimeTestProviders>
     </ToastProvider>
   );

@@ -4,6 +4,7 @@ import CardReadersSection from "../features/kasse/CardReadersSection";
 import PayoutAccountSection from "../features/kasse/PayoutAccountSection";
 import LateRefundsSection from "../features/kasse/LateRefundsSection";
 import LegalDetailsForm from "../features/kasse/LegalDetailsForm";
+import RefundsAttentionSection from "../features/refunds/RefundsAttentionSection";
 import TseSection from "../features/kasse/TseSection";
 import { useLegalDetails } from "../features/kasse/hooks/useLegalDetails";
 import { isOwner, isOwnerOrAdmin } from "../shared/auth/roles";
@@ -17,6 +18,7 @@ const Kasse = () => {
   return (
     <div>
       <Header title="Till & payments" description="Legal details for receipts and the TSE that signs every payment." />
+      <RefundsAttentionSection />
       <section
         id="legal-details"
         aria-labelledby="legal-details-title"

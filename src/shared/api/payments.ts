@@ -57,7 +57,8 @@ export interface TseStatus {
   failedSignatures: number;
 }
 
-export type FailedSignatureKind = "PAYMENT" | "ORDER";
+/** `REFUND` (2.8): `id` is the Refund's and `amountCents` is negative. */
+export type FailedSignatureKind = "PAYMENT" | "ORDER" | "REFUND";
 
 /** One row of `GET /tse/failed`. */
 export interface FailedSignature {
@@ -213,6 +214,92 @@ export interface OnlinePaymentRefund extends NamedBillOwner {
 export interface OnlinePaymentRefundList {
   items: OnlinePaymentRefund[];
   nextBefore: string | null;
+}
+
+/** Where a Refund's money is. Whether it took effect on the order is `refundedAt`. */
+export type RefundStatus = "pending" | "done" | "failed";
+
+/** What a Refund gives back of one item. */
+export interface RefundLine extends ReceiptLine {
+  productId: string;
+}
+
+/** Why Stripe did not send a Refund's money back. */
+export type RefundFailureReason =
+  | "INSUFFICIENT_BALANCE"
+  | "CARD_LOST_OR_STOLEN"
+  | "CARD_EXPIRED_OR_CANCELLED"
+  | "DECLINED"
+  | "DISPUTED"
+  | "ALREADY_REFUNDED"
+  | "CANCELLED"
+  | "REFUSED"
+  | "OTHER";
+
+/** Money of a paid Pickup that is given back: `docs/payments-contract.md` → "Refunds" in plate-vista-api. */
+export interface Refund {
+  id: string;
+  sessionId: string;
+  paymentId: string;
+  /** Always `done` for CASH and CARD_TERMINAL: staff gave the money back by hand. */
+  status: RefundStatus;
+  /** The Payment's. */
+  method: PaymentMethod;
+  lines: RefundLine[];
+  /** Positive. */
+  amountCents: number;
+  /** For staff only. */
+  reason: string;
+  /** Employee id. */
+  refundedBy: string | null;
+  createdAt: string;
+  /** When it took effect on the order; stays set when the money comes back from the bank afterwards. */
+  refundedAt: string | null;
+  /** Opens `GET /refund-receipts/:receiptToken` once it took effect. */
+  receiptToken: string;
+  /** `null` until it took effect. */
+  signature: { status: SignatureStatus } | null;
+  /** `null` unless `pending`. UNCONFIRMED: Stripe never answered, so nobody knows yet whether the money left. */
+  pendingReason: "PROCESSING" | "INSUFFICIENT_BALANCE" | "UNCONFIRMED" | null;
+  /** `null` unless `failed`. `message` is one English sentence for staff. */
+  failure: { reason: RefundFailureReason; message: string; failedAt: string } | null;
+}
+
+/**
+ * Body of `POST /sessions/:id/refunds` (owner, admin) → 201 Refund, also a `pending` or `failed` one, or
+ * 200 for the Refund an earlier request with this `clientRefundId` made. Without `lines` the API refunds all that is left.
+ */
+export interface RefundBody {
+  /** 1–500 characters. */
+  reason: string;
+  clientRefundId: string;
+  lines?: { productId: string; quantity: number }[];
+}
+
+/** One row of `GET /restaurant/refunds/attention` (owner, admin): `pending`, or `failed` and can be retried. */
+export type RefundNeedingAttention = Refund & NamedBillOwner;
+
+export interface RefundsNeedingAttention {
+  items: RefundNeedingAttention[];
+}
+
+export type RefundErrorCode =
+  | "VALIDATION"
+  | "NOT_FOUND"
+  | "BILL_UNPAID"
+  | "REFUND_UNAVAILABLE"
+  | "NOTHING_TO_REFUND"
+  | "STRIPE_NOT_CONFIGURED";
+
+export interface RefundErrorBody {
+  code: RefundErrorCode;
+  message?: string;
+  details?: {
+    /** REFUND_UNAVAILABLE */
+    reason?: "TABLE_BILL" | "PAYMENT_METHOD";
+    /** NOTHING_TO_REFUND, when items were asked for of which less is left. */
+    lines?: { productId: string; quantityLeft: number }[];
+  };
 }
 
 /** `POST /sessions/:id/online-payment`: send the browser to `url`; `expiresAt` is at most 30 min away. */
@@ -431,5 +518,23 @@ export interface Receipt {
   /** ONLINE or CARD_READER only, and only when Stripe could be read when the payment was recorded. */
   paymentDetails?: ReceiptPaymentDetails;
   paidAt: string;
+  signature: ReceiptSignature;
+}
+
+/** `GET /refund-receipts/:token` (public) → RefundReceipt | 404, also until the Refund took effect. Amounts are positive. */
+export interface RefundReceipt {
+  restaurant: Receipt["restaurant"];
+  /** The Refund's own TSE transaction number; null until it is signed. */
+  receiptNumber: number | null;
+  /** The Receipt Number of the Payment it gives back; null until that is signed. */
+  originalReceiptNumber: number | null;
+  pickupNumber: number | null;
+  lines: ReceiptLine[];
+  totalsByVat: ReceiptVatTotal[];
+  totalCents: number;
+  method: PaymentMethod;
+  /** Of the Payment. */
+  paidAt: string;
+  refundedAt: string;
   signature: ReceiptSignature;
 }

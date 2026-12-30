@@ -47,6 +47,16 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 
 export const paymentMethodLabel = (method: PaymentMethod) => PAYMENT_METHOD_LABELS[method];
 
+const REFUND_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: "Erstattet in bar",
+  CARD_TERMINAL: "Erstattet auf die Karte",
+  CARD_READER: "Erstattet auf die Karte",
+  ONLINE: "Erstattet auf das Zahlungsmittel der Online-Zahlung",
+};
+
+/** Which way the money went back. */
+export const refundMethodLabel = (method: PaymentMethod) => REFUND_METHOD_LABELS[method];
+
 /** Stripe's name for a word that is shown as is, e.g. `revolut_pay` → "Revolut Pay". */
 const titleCase = (value: string) =>
   value

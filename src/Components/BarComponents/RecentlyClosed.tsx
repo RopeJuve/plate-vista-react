@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { pickupPath } from "../../features/pickup/pickupPaths";
+import RefundMark from "../../features/refunds/RefundMark";
+import { closedRefundExtent, refundedTotal } from "../../features/refunds/refunds";
 import { fetchBill } from "../../shared/api/bill";
 import { formatCents } from "../../shared/money/formatCents";
 import { billLabelInSentence, billLabelText, isPickup } from "../../shared/realtime/billLabel";
@@ -63,7 +67,11 @@ const BillDialog = ({ entry, onClose }: { entry: ClosedSession | null; onClose: 
         {!bill && !error && <p className="text-sm text-ink-soft">Loading…</p>}
         {bill && (
           <div className="max-h-[60dvh] space-y-4 overflow-y-auto">
-            {bill.orders.length === 0 && <p className="text-sm text-ink-soft">Nothing was ordered.</p>}
+            {bill.orders.length === 0 && (
+              <p className="text-sm text-ink-soft">
+                {refundedTotal(bill) > 0 ? "Everything was refunded before it was handed over." : "Nothing was ordered."}
+              </p>
+            )}
             {bill.orders.map((order) => (
               <section key={order._id} aria-label={`Order at ${clockTime(order.createdAt)}`}>
                 <p className="mb-1 font-mono text-xs uppercase tracking-[0.1em] text-ink-soft">
@@ -81,6 +89,15 @@ const BillDialog = ({ entry, onClose }: { entry: ClosedSession | null; onClose: 
               </section>
             ))}
             <TotalLine label="Total" cents={bill.totalCents} strong className="border-t border-ink/10 pt-3" />
+            {refundedTotal(bill) > 0 && <TotalLine label="Refunded" cents={refundedTotal(bill)} />}
+            {isPickup(bill.session) && (
+              <Link
+                to={pickupPath(bill.sessionId)}
+                className="inline-flex min-h-10 items-center text-sm font-bold text-ink underline underline-offset-2"
+              >
+                Payment and refunds
+              </Link>
+            )}
           </div>
         )}
       </DialogContent>
@@ -109,7 +126,7 @@ const RecentlyClosed = ({ entries }: { entries: ClosedSession[] }) => {
             <button
               type="button"
               onClick={() => setSelected(entry)}
-              className="flex w-full items-baseline gap-4 px-4 py-3 text-left text-steel-300 transition-colors hover:bg-white/[0.04] hover:text-paper"
+              className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 text-left text-steel-300 transition-colors hover:bg-white/[0.04] hover:text-paper"
               aria-label={`Show bill for ${billLabelInSentence(entry) ?? "table"}, closed ${clockTime(entry.closedAt)}`}
             >
               <span className={cn("shrink-0 text-base font-black text-paper", withPickups ? "w-28" : "w-16")}>
@@ -118,6 +135,7 @@ const RecentlyClosed = ({ entries }: { entries: ClosedSession[] }) => {
               <span className="font-mono text-sm tabular">
                 {clockTime(entry.openedAt)} – {clockTime(entry.closedAt)}
               </span>
+              <RefundMark extent={closedRefundExtent(entry)} className="bg-alert text-ink" />
               <span className="ml-auto font-mono text-sm font-bold tabular text-paper">
                 {formatCents(entry.totalCents)}
               </span>

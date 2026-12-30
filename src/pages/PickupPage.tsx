@@ -9,8 +9,12 @@ import { isBillBeingPaid } from "../features/payments/billPayment";
 import PayBillPanel from "../features/payments/PayBillPanel";
 import { pickupCheck } from "../features/pickup/pickupCheck";
 import { COUNTER_PATH, editPickupPath, PICKUPS_PATH } from "../features/pickup/pickupPaths";
+import BillRefunds from "../features/refunds/BillRefunds";
+import RefundMark from "../features/refunds/RefundMark";
+import { billRefundExtent, withRefund } from "../features/refunds/refunds";
 import { isBillFrozen, lastUnfrozenReason, sessionPayment } from "../features/staff-board/boardState";
 import { useStaffBoard } from "../features/staff-board/StaffBoardProvider";
+import type { Refund } from "../shared/api/payments";
 import { isOwnerOrAdmin } from "../shared/auth/roles";
 import type { SessionBill } from "../shared/realtime/protocol";
 import { useRestaurantSettings } from "../shared/restaurant-settings/RestaurantSettingsProvider";
@@ -26,6 +30,8 @@ const PickupPage = () => {
   const [bill, setBill] = useState<SessionBill | null>(null);
   // A reload that fails keeps the bill that was read before.
   const handleBill = useCallback((next: SessionBill | null | undefined) => setBill((current) => next ?? current), []);
+  const [billReads, setBillReads] = useState(0);
+  const handleRefunded = (refund: Refund) => setBill((current) => current && withRefund(current, refund));
 
   const session = state.sessionsById[sessionId];
   const boardOrder = state.ordersById[state.orderIdsBySession[sessionId]?.[0]];
@@ -46,6 +52,7 @@ const PickupPage = () => {
           <div className={stage === "paid" ? "text-center" : undefined}>
             <h1 className="break-words text-2xl font-black tracking-[-0.02em]">{guestName ?? "Counter order"}</h1>
             {stage === "waiting" && <p className="mt-0.5 text-sm font-semibold text-signal-ink">Waiting for payment</p>}
+            {bill && <RefundMark extent={billRefundExtent(bill)} className="mt-1.5" />}
           </div>
           {stage === "discarded" ? (
             <p role="alert" className="font-semibold">
@@ -58,12 +65,20 @@ const PickupPage = () => {
               {/* Bar and kitchen staff cannot open the till settings, so a missing TSE goes to the owner. */}
               <PayBillPanel
                 sessionId={sessionId}
-                refreshKey={`${session?.heldOrder?.rev ?? ""}:${paymentKey}:${frozen}:${Boolean(session)}`}
+                refreshKey={`${session?.heldOrder?.rev ?? ""}:${paymentKey}:${frozen}:${Boolean(session)}:${billReads}`}
                 canActivateTse={false}
                 canUnfreeze={isOwnerOrAdmin(user)}
                 onBillChange={handleBill}
                 unfrozenReason={lastUnfrozenReason(state, sessionId)}
               />
+              {bill?.payment && (
+                <BillRefunds
+                  bill={bill}
+                  canRefund={isOwnerOrAdmin(user)}
+                  onRefunded={handleRefunded}
+                  onOutdated={() => setBillReads((reads) => reads + 1)}
+                />
+              )}
             </>
           )}
           {stage === "waiting" && order && (
