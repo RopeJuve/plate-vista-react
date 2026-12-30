@@ -84,6 +84,7 @@ export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
   useEffect(() => {
     const offs = [
       subscribe("session.opened", (data) => enqueue({ event: "session.opened", data })),
+      subscribe("pickup.updated", (data) => enqueue({ event: "pickup.updated", data })),
       subscribe("order.created", (data) => enqueue({ event: "order.created", data })),
       subscribe("order.updated", (data) => enqueue({ event: "order.updated", data })),
       subscribe("order.statusChanged", (data) => enqueue({ event: "order.statusChanged", data })),

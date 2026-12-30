@@ -55,7 +55,7 @@ const TableList = () => {
                 tableNumber={table.tableNumber}
                 status={table.status}
                 capacity={table.capacity}
-                joinCode={state.sessionsById[state.sessionIdByTable[table._id]]?.joinCode}
+                joinCode={state.sessionsById[state.sessionIdByTable[table._id]]?.joinCode ?? undefined}
                 summary={summaries[table._id]}
                 paid={Boolean(sessionPayment(state, state.sessionIdByTable[table._id]))}
                 payingOnline={isPayingOnline(state, state.sessionIdByTable[table._id])}

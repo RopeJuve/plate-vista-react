@@ -6,9 +6,11 @@ import type { CartLine } from "./types";
 export type PlaceOrderPhase = "idle" | "sending" | "success" | "error";
 
 /** The send button's label. Staff keep tapping in orders, so theirs never says "placed". */
-export const PLACE_ORDER_LABEL: Record<"guest" | "staff", Record<PlaceOrderPhase, string>> = {
+export const PLACE_ORDER_LABEL: Record<"guest" | "staff" | "counter", Record<PlaceOrderPhase, string>> = {
   guest: { idle: "Order now", sending: "Placing…", error: "Retry order", success: "Order placed" },
   staff: { idle: "Place order", sending: "Placing…", error: "Retry order", success: "Place order" },
+  // Nothing is made before a counter order is paid, so the pad leads straight to the payment.
+  counter: { idle: "Take payment", sending: "Saving…", error: "Try again", success: "Take payment" },
 };
 
 export type PlaceOrderStatus = {

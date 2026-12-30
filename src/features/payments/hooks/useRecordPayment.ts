@@ -7,7 +7,7 @@ import { fetchBill, payBill } from "../paymentsApi";
 export type PayRequest = { method: PaymentMethod; clientPaymentId: string; expectedTotalCents: number };
 
 /**
- * A table's bill and recording its payment. `refreshKey` reloads the bill when
+ * A bill and recording its payment. `refreshKey` reloads the bill when
  * it changes (new orders on the board). `pay` ignores a call while one is
  * running, and resolves `true` once the confirm step is done with: paid, or a
  * problem that confirming again with the same id cannot fix.
@@ -55,9 +55,13 @@ export const useRecordPayment = (sessionId: string, refreshKey?: unknown) => {
     setPending(true);
     setProblem(null);
     try {
-      const payment = await payBill(sessionId, request);
+      const { pickupNumber, ...payment } = await payBill(sessionId, request);
       if (mounted.current) {
-        setBill((current) => (current ? { ...current, payment } : current));
+        setBill((current) =>
+          current
+            ? { ...current, payment, session: pickupNumber ? { ...current.session, pickupNumber } : current.session }
+            : current
+        );
       }
       return true;
     } catch (error) {

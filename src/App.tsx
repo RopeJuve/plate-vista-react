@@ -1,10 +1,8 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./index.css";
 import PrivateRoute from "./pages/PrivateRoute";
 import { GuestAuthProvider } from "./features/guest-ordering/GuestAuthContext";
-import { MenuProvider } from "./features/guest-ordering/MenuProvider";
-import { StaffBoardProvider } from "./features/staff-board/StaffBoardProvider";
 import { RealtimeProvider } from "./shared/realtime/RealtimeProvider";
 import TablesRoute from "./features/tables/TablesRoute";
 import { RestaurantSettingsProvider } from "./shared/restaurant-settings/RestaurantSettingsProvider";
@@ -32,27 +30,11 @@ const TrendingDishes = lazy(() => import("./pages/TrendingDishes"));
 const TotalIncome = lazy(() => import("./pages/TotalIncome"));
 const TotalOrders = lazy(() => import("./pages/TotalOrders"));
 const BestEmployees = lazy(() => import("./pages/BestEmployees"));
-const BarPage = lazy(() => import("./pages/BarPage"));
-const BarPageTableView = lazy(() => import("./pages/BarPageTableView"));
+const BarRoutes = lazy(() => import("./pages/BarRoutes"));
 const Customer = lazy(() => import("./pages/Customer"));
 const PickupOrderPage = lazy(() => import("./features/online-pickup/PickupOrderPage"));
 const PickupStatusPage = lazy(() => import("./features/online-pickup/PickupStatusPage"));
 const ReceiptPage = lazy(() => import("./features/receipt/ReceiptPage"));
-
-const BarLayout = () => {
-  const location = useLocation();
-  return (
-    <ErrorBoundary key={location.pathname}>
-      <MenuProvider>
-        <StaffBoardProvider>
-          <Suspense fallback={<Loading fullScreen={false} />}>
-            <Outlet />
-          </Suspense>
-        </StaffBoardProvider>
-      </MenuProvider>
-    </ErrorBoundary>
-  );
-};
 
 function App() {
   return (
@@ -96,11 +78,8 @@ function App() {
                     <Route path="bestemployees" element={<BestEmployees />} />
                   </Route>
                 </Route>
-                <Route path="/bar" element={<PrivateRoute allowedRoles={["bar", "kitchen"]} />}>
-                  <Route element={<BarLayout />}>
-                    <Route index element={<BarPageTableView />} />
-                    <Route path="table/:tableId" element={<BarPage />} />
-                  </Route>
+                <Route element={<PrivateRoute allowedRoles={["bar", "kitchen"]} />}>
+                  <Route path="/bar/*" element={<BarRoutes />} />
                 </Route>
                 <Route path="/r/:slug/t/:qrCode" element={<Customer />} />
                 <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />

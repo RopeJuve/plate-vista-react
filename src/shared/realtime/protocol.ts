@@ -1,5 +1,5 @@
 /**
- * FE-02 — Protocol v2.5 types.
+ * FE-02 — Protocol v2.8 types.
  *
  * Mirrors `docs/PROTOCOL.md` exactly. This is the single source of truth for
  * every shape that travels over the WebSocket. No optional "alternative"
@@ -59,6 +59,9 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
+/** A Pickup is not served at a table: its last step is handing it over the counter. */
+export const HAND_OVER = "Hand over";
+
 /** The next allowed staff action for a given status, or null if none. */
 export const NEXT_STAFF_ACTION: Record<OrderStatus, { next: OrderStatus; label: string } | null> = {
   pending: { next: "accepted", label: "Accept" },
@@ -70,6 +73,8 @@ export const NEXT_STAFF_ACTION: Record<OrderStatus, { next: OrderStatus; label: 
 };
 
 export type SessionStatus = "open" | "paying" | "closed";
+/** 2.8: a table's visit, or a Pickup, which has no table. */
+export type SessionKind = "table" | "pickup";
 export type TableStatus = "vacant" | "occupied" | "reserved";
 export type Station = "kitchen" | "bar";
 
@@ -99,10 +104,13 @@ export interface Order {
   _id: string;
   restaurantId: string;
   sessionId: string;
-  tableId: string;
+  /** `null` for a Pickup. */
+  tableId: string | null;
   clientOrderId: string;
   /** The slowest ticket that is not cancelled. */
   status: OrderStatus;
+  /** 2.8: the order of an unpaid Pickup. It is no station's ticket yet. Absent from older servers. */
+  held?: boolean;
   rev: number;
   /** One per station the order has items for. */
   tickets: Ticket[];
@@ -114,20 +122,30 @@ export interface Order {
 
 export interface Session {
   _id: string;
-  tableId: string;
+  /** 2.8. Absent from older servers, whose sessions are all a table's. */
+  kind?: SessionKind;
+  /** `null` for a Pickup, like `tableNumber`. */
+  tableId: string | null;
   tableNumber: number | null;
+  /** 2.8: `null` until the Pickup is paid, and for a table. */
+  pickupNumber?: number | null;
+  /** 2.8: the name a Pickup is for, `null` when none was given. */
+  guestName?: string | null;
   status: SessionStatus;
   openedAt: string;
   closedAt: string | null;
-  /** Code late guests enter to join this open table. Staff board only. */
-  joinCode?: string;
+  /** Code late guests enter to join this open table, `null` for a Pickup. Staff board only. */
+  joinCode?: string | null;
 }
 
-/** A table closed in the last 12 hours (`GET /staff/board` → `recentlyClosed`). */
+/** A table or Pickup closed in the last 12 hours (`GET /staff/board` → `recentlyClosed`). */
 export interface ClosedSession {
   _id: string;
-  tableId: string;
+  kind?: SessionKind;
+  tableId: string | null;
   tableNumber: number | null;
+  pickupNumber?: number | null;
+  guestName?: string | null;
   status: "closed";
   openedAt: string;
   closedAt: string;
@@ -137,7 +155,7 @@ export interface ClosedSession {
 /** GET /api/v1/sessions/:sessionId/bill — open or closed, cancelled orders excluded. */
 export interface SessionBill {
   sessionId: string;
-  session: Pick<Session, "_id" | "tableId" | "status" | "openedAt" | "closedAt">;
+  session: Omit<Session, "joinCode" | "tableNumber"> & { tableNumber?: number | null };
   orders: Order[];
   totalCents: number;
   /** The payment that settled this bill, or null while it is unpaid. */
@@ -167,6 +185,8 @@ export interface BoardSession extends Session {
    * Missing when the API predates 2.4.
    */
   payment?: Payment | null;
+  /** 2.8: the order of a Pickup waiting for its payment; `null` once paid and for a table. */
+  heldOrder?: Order | null;
 }
 
 /** GET /api/v1/staff/board */
@@ -212,17 +232,26 @@ export interface OrderCreateItemInput {
   notes?: string;
 }
 
+/** 2.8: makes an order a Pickup. */
+export interface PickupInput {
+  guestName?: string;
+}
+
 export interface OrderCreatePayload {
   clientOrderId: string;
   items: OrderCreateItemInput[];
   /** Staff only. Ignored for guests — the server takes tableId/sessionId from the token. */
   tableId?: string;
   sessionId?: string;
+  /** Staff only (2.8), in place of a table: opens a Pickup, held until it is paid. */
+  pickup?: PickupInput;
 }
 
 export interface OrderUpdatePayload {
   orderId: string;
   items: OrderCreateItemInput[];
+  /** 2.8, an unpaid Pickup only: left out, the name stays; blank, it is removed. */
+  pickup?: PickupInput;
 }
 
 export interface OrderStatusPayload {
@@ -288,6 +317,9 @@ export type ErrorCode =
   | "SESSION_CLOSED"
   | "BILL_PAID"
   | "BILL_FROZEN"
+  | "BILL_UNPAID"
+  | "TABLES_DISABLED"
+  | "PICKUP_DISABLED"
   | "RATE_LIMITED"
   | "INTERNAL"
   | "TIMEOUT";
@@ -355,7 +387,13 @@ export type AckMessage<T = AckOrderData> = AckSuccessMessage<T> | AckFailureMess
 
 export interface SessionOpenedEvent {
   event: "session.opened";
-  data: { session: Session };
+  data: { session: BoardSession };
+}
+
+/** Staff room only (2.8): a Pickup was edited or paid. Replaces the session on the board, or adds it. */
+export interface PickupUpdatedEvent {
+  event: "pickup.updated";
+  data: { session: BoardSession };
 }
 
 export interface OrderCreatedEvent {
@@ -384,7 +422,7 @@ export interface OrderStatusChangedEvent {
 
 export interface SessionClosedEvent {
   event: "session.closed";
-  data: { sessionId: string; tableId: string };
+  data: { sessionId: string; tableId: string | null };
 }
 
 export interface MenuUpdatedEvent {
@@ -492,6 +530,7 @@ export interface WaiterDismissedEvent {
 
 export type ServerEvent =
   | SessionOpenedEvent
+  | PickupUpdatedEvent
   | OrderCreatedEvent
   | OrderUpdatedEvent
   | OrderStatusChangedEvent
@@ -556,6 +595,7 @@ export const LIMITS = {
   MAX_ITEMS_PER_ORDER: 50,
   MAX_QUANTITY_PER_ITEM: 99,
   MAX_NOTES_LENGTH: 200,
+  MAX_GUEST_NAME_LENGTH: 60,
 } as const;
 
 // ---------------------------------------------------------------------------

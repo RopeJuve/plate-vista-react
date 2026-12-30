@@ -81,6 +81,11 @@ export interface Payment {
   paymentDetails?: CardPresentDetails | null;
 }
 
+/** The answer of `POST /sessions/:id/payments`. A Pickup's has the number to tell the guest; a table's has no such field. */
+export interface RecordedPayment extends Payment {
+  pickupNumber?: number;
+}
+
 /** Body of `POST /sessions/:id/close` when an owner/admin closes an unpaid bill anyway. */
 export interface CloseUnpaidBody {
   unpaidReason: string;
@@ -219,6 +224,7 @@ export type PaymentErrorCode =
   | "BILL_CHANGED"
   | "BILL_UNPAID"
   | "BILL_EMPTY"
+  | "SESSION_CLOSED"
   | "TSE_NOT_ACTIVE"
   | "RESTAURANT_DETAILS_MISSING"
   | "TSE_SETUP_FAILED"
