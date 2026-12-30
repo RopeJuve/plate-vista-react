@@ -156,7 +156,7 @@ describe("a paid Pickup", () => {
     openPage(token);
 
     await numberShown();
-    expect(localStorage.getItem(cartKey)).toBeNull();
+    await waitFor(() => expect(localStorage.getItem(cartKey)).toBeNull());
   });
 
   it("leaves a cart alone that was filled after it", async () => {

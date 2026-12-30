@@ -24,7 +24,7 @@ The production build fails if the production API, WebSocket, or frontend URL is 
 - **admin** — `/admin/*` (orders, tables, employees, menu, QR codes, statistics)
 - **bar** / **kitchen** — `/bar` monitoring and `/bar/table/:id` table service
 - **guest** — `/table/:n` after `POST /auth/table/:n`
-- **guest ordering ahead** — `/r/:slug/pickup`, public: menu, cart, name, then Stripe; one Pickup's own page is `/r/:slug/pickup/:pickupToken`
+- **guest ordering ahead** — `/r/:slug/pickup`, public: menu, cart, name, then Stripe; one Pickup's own page is `/r/:slug/pickup/:pickupToken`, where the guest follows it live from the payment to the handover
 
 Staff login is `POST /auth/employee/login`. The JWT is sent as `Authorization: Bearer <token>` on all non-public requests. Employee tokens last one hour.
 
