@@ -1,4 +1,5 @@
 import type { RealtimeStatus } from "../../shared/realtime/protocol";
+import LampDot from "./LampDot";
 import { cn } from "@/lib/utils";
 
 const LABEL: Record<RealtimeStatus, string> = {
@@ -26,14 +27,9 @@ const Lamp = ({
       role="status"
       aria-live="polite"
     >
-      <span
-        className={cn(
-          "h-2.5 w-2.5 rounded-full",
-          live && "bg-pass shadow-[0_0_0_3px_hsl(var(--pass)/0.22)]",
-          !live && !dead && "animate-lamp bg-amber shadow-[0_0_0_3px_hsl(var(--amber)/0.22)]",
-          dead && "bg-alert shadow-[0_0_0_3px_hsl(var(--alert)/0.22)]"
-        )}
-        aria-hidden="true"
+      <LampDot
+        color={live ? "on" : dead ? "off" : "waiting"}
+        className={live || dead ? undefined : "animate-lamp"}
       />
       <span className={showLabel ? "" : "sr-only"}>{LABEL[status]}</span>
     </span>
