@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { useStateContext } from "../../contexts/ContextProvider";
-import TableIcon from "./TableIcon";
 import RestaurantLogo from "../../features/restaurant-profile/RestaurantLogo";
 import type { PublicProfileState } from "../../features/restaurant-profile/hooks/usePublicProfile";
 
 const NavBarCustomer = ({
-  tableNum,
+  badge,
   joinCode,
   onShowCode,
   profile,
   action,
 }: {
-  tableNum?: number;
+  /** What the guest orders for, shown at the end of the row: their table, or a pickup. */
+  badge?: ReactNode;
   /** Shown as a small chip; tapping it brings the big code back. */
   joinCode?: string;
   onShowCode?: () => void;
@@ -41,7 +41,7 @@ const NavBarCustomer = ({
               {joinCode}
             </button>
           )}
-          <TableIcon tableNum={tableNum} />
+          {badge}
         </div>
       </div>
       <div className="relative mt-3">

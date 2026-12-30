@@ -37,7 +37,7 @@ const Customer = () => {
 
   return (
     <MenuProvider slug={slug}>
-      <CartProvider sessionId={session.sessionId}>
+      <CartProvider cartId={session.sessionId}>
         <GuestBillProvider sessionId={session.sessionId}>
           <GuestSessionShell sessionId={session.sessionId} qrCode={qrCode} slug={slug} />
         </GuestBillProvider>

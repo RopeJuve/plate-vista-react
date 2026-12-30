@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { RestaurantSettings } from "../shared/restaurant-settings/restaurantSettings";
+import { mockPickupRestaurant } from "./handlers/onlinePickup";
 import { settingsHandlers } from "./handlers/restaurantSettings";
 import { apiPaths, type ApiPath } from "./handlers/paths";
 import { server } from "./server";
@@ -44,6 +45,20 @@ export const mockChangeSettingsResponse = (status: number, body?: unknown) =>
 
 export const mockPublicProfileResponse = (status: number, body?: unknown) =>
   mockResponse("get", "publicProfile", status, body);
+
+/** A restaurant guests can order ahead from; the controls sell items out, report payments, and list what was started. */
+export const mockOnlinePickups = (options?: Parameters<typeof mockPickupRestaurant>[0]) => {
+  const { handlers, ...controls } = mockPickupRestaurant(options);
+  server.use(...handlers);
+  return controls;
+};
+
+export const mockPickupAvailabilityResponse = (status: number, body?: unknown) =>
+  mockResponse("get", "pickupAvailability", status, body);
+
+/** Any of `startPickupErrors` from `fixtures/onlinePickup`. */
+export const mockStartPickupResponse = (status: number, body?: unknown) =>
+  mockResponse("post", "startPickup", status, body);
 
 export const mockReceiptResponse = (status: number, body?: unknown) =>
   mockResponse("get", "receipt", status, body);

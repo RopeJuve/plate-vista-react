@@ -22,6 +22,8 @@ const orders = new Map();
 const tickets = new Map();
 /** refreshToken -> { payload, used } — single use, like the real API. */
 const refreshTokens = new Map();
+/** clientOrderId -> online Pickup checkout: one id is one Pickup, as in the API. */
+const onlinePickups = new Map();
 /** guest token -> sessionId, so a device that joined before gets back in. */
 const guestTokens = new Map();
 let sessionCounter = 0;
@@ -347,6 +349,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Stands in for Stripe Checkout: the amount, and the ways back to the app.
+  if (path.startsWith("/stripe/")) {
+    const checkout = [...onlinePickups.values()].find(({ pickupToken }) => path.endsWith(pickupToken));
+    const page = url.searchParams.get("page");
+    res.writeHead(checkout ? 200 : 404, { "Content-Type": "text/html" });
+    res.end(
+      `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a>`
+    );
+    return;
+  }
+
   const route = path.replace(/^\/api\/v1/, "") || "/";
   const body = ["POST", "PUT", "PATCH"].includes(req.method || "") ? await readBody(req) : {};
 
@@ -358,6 +371,7 @@ const server = http.createServer(async (req, res) => {
     tables.length = 0;
     sessions.clear();
     orders.clear();
+    onlinePickups.clear();
     refreshTokens.clear();
     guestTokens.clear();
     lastPickupNumber = 0;
@@ -710,6 +724,44 @@ const server = http.createServer(async (req, res) => {
       openingHours: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
       timezone: "Europe/Berlin",
     });
+    return;
+  }
+
+  // Online Pickups (docs/payments-contract.md). The guest pays on /stripe/:token below.
+  const pickupReason = settings.pickupEnabled ? null : "PICKUP_DISABLED";
+  if (req.method === "GET" && /^\/r\/[^/]+\/pickup$/.test(route)) {
+    sendJson(res, 200, { available: !pickupReason, reason: pickupReason });
+    return;
+  }
+
+  const startPickup = req.method === "POST" && route.match(/^\/r\/([^/]+)\/pickups$/);
+  if (startPickup) {
+    const started = onlinePickups.get(body.clientOrderId);
+    if (started) {
+      sendJson(res, 200, started);
+      return;
+    }
+    if (pickupReason) {
+      sendJson(res, 409, { code: pickupReason, message: "This restaurant does not take pickup orders" });
+      return;
+    }
+    const lines = body.items.map((line) => ({ ...line, item: menu.find((entry) => entry._id === line.productId) }));
+    const productIds = lines.filter(({ item }) => !item?.inStock || item.archived).map((line) => line.productId);
+    if (productIds.length) {
+      sendJson(res, 409, { code: "OUT_OF_STOCK", message: "Out of stock", details: { productIds } });
+      return;
+    }
+    const pickupToken = randomUUID().replaceAll("-", "");
+    const page = `${req.headers.origin}/r/${startPickup[1]}/pickup/${pickupToken}`;
+    const checkout = {
+      pickupToken,
+      paid: false,
+      url: `http://127.0.0.1:${PORT}/stripe/${pickupToken}?page=${encodeURIComponent(page)}`,
+      expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      totalCents: lines.reduce((sum, { item, quantity }) => sum + item.priceCents * quantity, 0),
+    };
+    onlinePickups.set(body.clientOrderId, checkout);
+    sendJson(res, 201, checkout);
     return;
   }
 
