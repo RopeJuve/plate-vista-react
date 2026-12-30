@@ -44,7 +44,7 @@ const PickupOrdering = ({ slug, lastPaid, justPaid }: { slug: string; lastPaid: 
     );
   }
   if (state.status === "unavailable") {
-    return <NotTakingOrders availability={state} profile={profile} onRetry={retry} />;
+    return <NotTakingOrders slug={slug} availability={state} profile={profile} onRetry={retry} />;
   }
   return (
     <MenuBrowser header={<NavBarCustomer profile={profile} badge={<PickupBadge />} />}>

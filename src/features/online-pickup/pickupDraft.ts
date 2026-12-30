@@ -116,6 +116,10 @@ export const forgetAttempt = (slug: string, clientOrderId: string) =>
     attempts: loadDraft(slug).attempts.filter((attempt) => attempt.clientOrderId !== clientOrderId),
   });
 
+/** The same, for a Pickup found over on its own page. */
+export const forgetEndedPickup = (slug: string, pickupToken: string) =>
+  changeDraft(slug, { attempts: loadDraft(slug).attempts.filter((attempt) => attempt.pickupToken !== pickupToken) });
+
 /** The Pickup the cart was sent as last, when the server has said so. */
 export const latestPickupToken = (slug: string) => loadDraft(slug).attempts.slice(-1)[0]?.pickupToken;
 

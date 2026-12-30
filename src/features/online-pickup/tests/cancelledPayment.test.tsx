@@ -75,6 +75,19 @@ describe("going back from the payment page", () => {
     await expectCartKept(user);
   });
 
+  it("doesn't lead back to the ended Pickup when the restaurant has closed meanwhile", async () => {
+    const { stopTaking } = mockOnlinePickups();
+    const user = goBack(await goToPayment());
+    await heading("Payment not completed");
+    stopTaking("RESTAURANT_CLOSED");
+
+    await user.click(screen.getByRole("link", { name: "Back to your order" }));
+
+    expect(await heading("Closed right now")).toBeInTheDocument();
+    expect(screen.getByText(/Your cart stays on this device/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See your last order" })).not.toBeInTheDocument();
+  });
+
   it("starts a new Pickup when the guest pays after all", async () => {
     const { pickups, starts } = mockOnlinePickups();
     const user = goBack(await goToPayment());
@@ -84,7 +97,7 @@ describe("going back from the payment page", () => {
     await user.click(screen.getByRole("button", { name: /^Pay / }));
 
     await waitFor(() => expect(pickups()).toHaveLength(2));
-    expect(starts[2].clientOrderId).not.toBe(starts[0].clientOrderId);
+    expect(starts[starts.length - 1].clientOrderId).not.toBe(starts[0].clientOrderId);
   });
 
   it("goes to the Pickup's page and empties the cart when the payment did go through", async () => {

@@ -240,3 +240,30 @@ describe("a new cart hours after the last one", () => {
     expect(states({ pickups })).toEqual(["PROCESSING", "UNPAID"]);
   });
 });
+
+describe("the restaurant stops taking orders while the guest is paying", () => {
+  const cartStays = /Your cart stays on this device/;
+
+  it.each(["ONLINE_PICKUP_PAUSED", "RESTAURANT_CLOSED"])(
+    "says that the cart is kept and leads to the running order after a reload (%s)",
+    async (reason) => {
+      const { stopTaking, pickupToken } = await backFromPayment();
+      stopTaking(reason);
+
+      const user = reload();
+
+      expect(await screen.findByText(cartStays)).toBeInTheDocument();
+      await user.click(screen.getByRole("link", { name: "See your last order" }));
+      expect(await screen.findByText(`Status of ${pickupToken}`)).toBeInTheDocument();
+    }
+  );
+
+  it("mentions neither to a guest who has none", async () => {
+    mockOnlinePickups({ reason: "ONLINE_PICKUP_PAUSED" });
+    openPage();
+
+    await screen.findByRole("heading", { name: "Online ordering is paused" });
+    expect(screen.queryByText(cartStays)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See your last order" })).not.toBeInTheDocument();
+  });
+});
