@@ -6,6 +6,7 @@ import { onlinePaymentHandlers } from "./onlinePayments";
 import { profileHandlers } from "./profile";
 import { paymentHandlers } from "./payments";
 import { receiptHandlers } from "./receipts";
+import { settingsHandlers } from "./restaurantSettings";
 import { staffBoardHandlers } from "./staffBoard";
 import { tseHandlers } from "./tse";
 
@@ -15,6 +16,7 @@ export const handlers = [
   ...menuImportHandlers,
   ...legalHandlers,
   ...profileHandlers,
+  ...settingsHandlers(),
   ...tseHandlers,
   ...paymentHandlers,
   ...receiptHandlers,
