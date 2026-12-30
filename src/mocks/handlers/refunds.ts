@@ -41,11 +41,14 @@ const withoutRefunded = (order: Order, refunds: Refund[]): Order => {
       ? { ...ticket, status: "cancelled" as const, cancelReason: "Refunded" }
       : ticket
   );
+  if (tickets.every(({ status }) => status === "cancelled")) {
+    // A cancelled order keeps the total of what was cancelled.
+    return { ...order, items, tickets, status: "cancelled" };
+  }
   return {
     ...order,
     items,
     tickets,
-    status: tickets.every(({ status }) => status === "cancelled") ? "cancelled" : order.status,
     totalCents: items.reduce((sum, item) => sum + (item.quantity - item.refundedQuantity) * item.unitPriceCents, 0),
   };
 };

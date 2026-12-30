@@ -172,6 +172,20 @@ describe("a refund that did not simply go through", () => {
     await waitFor(() => expect(pickup.retries()).toEqual(["refund-1"]));
   });
 
+  it("does not say that the order is unchanged while a bounced refund is sent again", async () => {
+    const pickup = mockRefunds(pickupBillPaidBy("ONLINE"));
+    const refund = pickup.refundElsewhere();
+    pickup.changeLater(refund.id, "cardGone");
+    pickup.endAs("processing");
+    const { user } = openPickup();
+    const list = await refundList();
+    await user.click(within(list).getByRole("button", { name: "Retry refund" }));
+
+    expect(await within(list).findByText("Refund in progress")).toBeInTheDocument();
+    expect(within(list).getByText(/The items stay refunded/)).toBeInTheDocument();
+    expect(within(list).queryByText(/Nothing has changed on the order/)).not.toBeInTheDocument();
+  });
+
   it("does not offer to retry one whose items another refund has", async () => {
     const pickup = mockRefunds();
     pickup.refundElsewhere("declined");

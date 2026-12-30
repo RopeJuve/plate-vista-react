@@ -42,11 +42,13 @@ export const mockRefunds = ({ sessions, orders, faults, restaurant, emitToStaff,
         ? { ...ticket, status: "cancelled", cancelReason: "Refunded" }
         : ticket
     );
-    order.totalCents = sum(order.items, (item) => (item.quantity - item.refundedQuantity) * item.unitPriceCents);
     order.rev += 1;
     const over = order.tickets.every(({ status }) => status === "cancelled");
+    // A cancelled order keeps the total of what was cancelled.
     if (over) {
       order.status = "cancelled";
+    } else {
+      order.totalCents = sum(order.items, (item) => (item.quantity - item.refundedQuantity) * item.unitPriceCents);
     }
     session.refundedCents = refundedCents(session._id);
     const data = {

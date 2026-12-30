@@ -22,15 +22,15 @@ const DONE_NOTE: Record<Refund["method"], string> = {
 const PENDING: Record<NonNullable<Refund["pendingReason"]>, { label: string; note: string }> = {
   PROCESSING: {
     label: "Refund in progress",
-    note: "The money is on its way through Stripe. Nothing has changed on the order yet.",
+    note: "The money is on its way through Stripe.",
   },
   INSUFFICIENT_BALANCE: {
     label: "Refund waiting",
-    note: "There is not enough money in the Stripe balance yet. Nothing has changed on the order.",
+    note: "There is not enough money in the Stripe balance yet.",
   },
   UNCONFIRMED: {
     label: "Refund not confirmed",
-    note: "Stripe has not answered, so nobody knows yet whether the money left. Check before you give it back another way.",
+    note: "Stripe has not answered, so nobody knows yet whether the money left. Don't give it back another way.",
   },
 };
 
@@ -43,7 +43,10 @@ export const refundStatus = (refund: Refund): RefundStatusText => {
     return { label: "Refunded", tone: "done", cause: null, note: DONE_NOTE[refund.method] };
   }
   if (refund.status === "pending") {
-    return { ...PENDING[refund.pendingReason ?? "PROCESSING"], tone: "waiting", cause: null };
+    const { label, note } = PENDING[refund.pendingReason ?? "PROCESSING"];
+    // One that bounced and was sent again is pending too, but took effect long ago.
+    const order = tookEffect(refund) ? "The items stay refunded." : "Nothing has changed on the order yet.";
+    return { label, tone: "waiting", cause: null, note: `${note} ${order}` };
   }
   const cause = refund.failure?.message ?? null;
   return tookEffect(refund)
