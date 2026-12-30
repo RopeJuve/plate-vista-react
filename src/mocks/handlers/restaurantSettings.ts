@@ -3,7 +3,9 @@ import { RESTAURANT_TYPES, type RestaurantSettings } from "../../shared/restaura
 import { restaurantSettings } from "../fixtures/restaurantSettings";
 import { apiPaths } from "./paths";
 
-const SWITCHES = ["tablesEnabled", "pickupEnabled"] as const;
+/** At least one of these stays on. */
+const WAYS_TO_ORDER = ["tablesEnabled", "pickupEnabled"] as const;
+const SWITCHES = [...WAYS_TO_ORDER, "onlinePickupPaused"] as const;
 const KEEP_ONE_ON = "Keep tables or pickup switched on";
 
 const validation = (fields: Record<string, string>) =>
@@ -26,9 +28,9 @@ export const settingsHandlers = (initial: RestaurantSettings = restaurantSetting
   return [
     http.get(apiPaths.settings, () => HttpResponse.json<RestaurantSettings>(settings)),
     http.patch(apiPaths.settings, async ({ request }) => {
-      const { type, tablesEnabled, pickupEnabled } = (await request.json()) as Partial<RestaurantSettings>;
+      const { type, tablesEnabled, pickupEnabled, onlinePickupPaused } = (await request.json()) as Partial<RestaurantSettings>;
       const change = Object.fromEntries(
-        Object.entries({ type, tablesEnabled, pickupEnabled }).filter(([, value]) => value !== undefined)
+        Object.entries({ type, tablesEnabled, pickupEnabled, onlinePickupPaused }).filter(([, value]) => value !== undefined)
       );
       const wrong = wrongFields(change);
       if (Object.keys(wrong).length) {
@@ -36,7 +38,7 @@ export const settingsHandlers = (initial: RestaurantSettings = restaurantSetting
       }
       const after = { ...settings, ...change };
       if (!after.tablesEnabled && !after.pickupEnabled) {
-        const switchedOff = SWITCHES.filter((name) => change[name] === false);
+        const switchedOff = WAYS_TO_ORDER.filter((name) => change[name] === false);
         return validation(Object.fromEntries(switchedOff.map((name) => [name, KEEP_ONE_ON])));
       }
       settings = after;

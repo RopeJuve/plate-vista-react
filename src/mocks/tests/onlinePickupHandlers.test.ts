@@ -54,3 +54,35 @@ describe("online Pickup handlers", () => {
     });
   });
 });
+
+describe("giving up an online Pickup", () => {
+  const cancel = async (pickupToken: string) => {
+    const response = await fetch(`http://localhost/api/v1/pickups/${pickupToken}/cancel`, { method: "POST" });
+    return { status: response.status, body: await response.json() };
+  };
+
+  it("abandons it, however often it is asked, and keeps a paid one", async () => {
+    const pickups = mockOnlinePickups();
+    const body = order();
+    const { pickupToken } = (await start(body)).body;
+
+    expect(await cancel(pickupToken)).toEqual({ status: 200, body: { paid: false, latePaymentRefund: null } });
+    expect((await cancel(pickupToken)).status).toBe(200);
+    expect(await start(body)).toMatchObject({ status: 409, body: { code: "SESSION_CLOSED" } });
+
+    const paid = (await start(order())).body.pickupToken;
+    pickups.markPaid(paid);
+    expect((await cancel(paid)).body).toEqual({ paid: true, latePaymentRefund: null });
+  });
+
+  it("changes nothing while the payment is processed, and knows no other token", async () => {
+    const pickups = mockOnlinePickups();
+    const body = order();
+    const { pickupToken } = (await start(body)).body;
+    pickups.keepProcessing(pickupToken);
+
+    expect(await cancel(pickupToken)).toMatchObject({ status: 409, body: { code: "BILL_PAYING_ONLINE" } });
+    expect(await start(body)).toMatchObject({ status: 409, body: { code: "BILL_PAYING_ONLINE" } });
+    expect(await cancel("0".repeat(32))).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+  });
+});

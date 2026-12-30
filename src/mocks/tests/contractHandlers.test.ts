@@ -82,12 +82,15 @@ describe("contract handlers", () => {
       type: "imbiss",
       tablesEnabled: true,
       pickupEnabled: false,
+      onlinePickupPaused: false,
     });
     await patch({ pickupEnabled: true });
+    await patch({ onlinePickupPaused: true });
     expect((await call("/restaurant/settings")).body).toEqual({
       type: "imbiss",
       tablesEnabled: true,
       pickupEnabled: true,
+      onlinePickupPaused: true,
     });
   });
 

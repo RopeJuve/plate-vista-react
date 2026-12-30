@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import CartLines from "../../Components/Customer/CartLines";
 import { useCart } from "../../contexts/CartContext";
 import { formatCents } from "../../shared/money/formatCents";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: PickupCheckoutState }) => {
   const { cart } = useCart();
   const { guestName, setGuestName, dishesById } = draft;
-  const { pay, pending, problem, totalCents, newTotalCents } = checkout;
+  const { pay, pending, problem, totalCents, newTotalCents, payingPath } = checkout;
   const [nameMissing, setNameMissing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const check = checkCart(cart, dishesById);
@@ -71,9 +72,16 @@ const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: P
             {message}
           </p>
         )}
-        <Button type="submit" size="xl" className="w-full" disabled={pending || check.blocking}>
-          {pending ? "Opening the payment page…" : `Pay ${formatCents(totalCents)}`}
-        </Button>
+        {payingPath ? (
+          // Paying again is the one thing not to do now.
+          <Button asChild size="xl" className="w-full">
+            <Link to={payingPath}>See your order</Link>
+          </Button>
+        ) : (
+          <Button type="submit" size="xl" className="w-full" disabled={pending || check.blocking}>
+            {pending ? "Opening the payment page…" : `Pay ${formatCents(totalCents)}`}
+          </Button>
+        )}
         <p className="mt-2 text-center text-xs text-ink-soft">
           The kitchen starts once your payment is confirmed.
         </p>

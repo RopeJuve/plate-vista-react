@@ -12,7 +12,7 @@ const PickupMessagePage = ({
 }: {
   profile?: PublicProfileState;
   title: string;
-  text: string;
+  text: ReactNode;
   /** The way on, when there is one. */
   action?: ReactNode;
 }) => (
