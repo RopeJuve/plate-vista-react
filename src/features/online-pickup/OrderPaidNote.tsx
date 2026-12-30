@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import CartDock from "../../Components/Customer/CartDock";
-import { pickupStatusPath } from "./pickupPaths";
+import { pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 /** Where the cart was, once it has been paid for in another tab: the guest is not to order it again. */

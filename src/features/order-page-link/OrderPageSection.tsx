@@ -1,6 +1,6 @@
 import { useAuth } from "../../contexts/AuthContext";
 import { isOwner } from "../../shared/auth/roles";
-import { pickupOrderPath } from "../online-pickup/pickupPaths";
+import { pickupOrderPath } from "../online-pickup/guestPickupPaths";
 import { guestAppBaseUrl } from "../tables/guestLink";
 import { usePaymentReadiness } from "./hooks/usePaymentReadiness";
 import OrderPageLink from "./OrderPageLink";

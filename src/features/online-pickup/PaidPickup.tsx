@@ -7,7 +7,7 @@ import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicPr
 import type { PickupStatusState } from "./hooks/usePickupStatus";
 import PickupItems from "./PickupItems";
 import PickupMoney from "./PickupMoney";
-import { pickupOrderPath } from "./pickupPaths";
+import { pickupOrderPath } from "./guestPickupPaths";
 import PickupProgressNote from "./PickupProgressNote";
 import { asTicketed, PICKUP_STATUS_LABEL, pickupProgress } from "./pickupStatus";
 import type { PickupStatus } from "./types";

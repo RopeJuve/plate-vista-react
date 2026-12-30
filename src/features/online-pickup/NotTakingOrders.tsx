@@ -4,7 +4,7 @@ import Loading from "../../pages/Loading";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import { latestPickupToken } from "./pickupDraft";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupStatusPath } from "./pickupPaths";
+import { pickupStatusPath } from "./guestPickupPaths";
 import { pickupNotice } from "./pickupUnavailable";
 import type { PickupAvailability } from "./types";
 import { Button } from "@/components/ui/button";

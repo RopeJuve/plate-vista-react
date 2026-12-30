@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { formatCents } from "../../shared/money/formatCents";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath } from "./pickupPaths";
+import { pickupOrderPath } from "./guestPickupPaths";
 import type { LatePaymentRefund } from "./types";
 import { Button } from "@/components/ui/button";
 

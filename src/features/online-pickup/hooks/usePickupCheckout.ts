@@ -4,7 +4,7 @@ import { useCart } from "../../../contexts/CartContext";
 import { useMenu } from "../../guest-ordering/MenuProvider";
 import { toOrderItems } from "../../guest-ordering/pendingOrder";
 import { latestPickupToken } from "../pickupDraft";
-import { pickupStatusPath } from "../pickupPaths";
+import { pickupStatusPath } from "../guestPickupPaths";
 import { sendPickup } from "../sendPickup";
 import { earlierAttemptProblem, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 

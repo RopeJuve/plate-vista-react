@@ -7,7 +7,7 @@ import LatePaymentRefunded from "./LatePaymentRefunded";
 import NothingOrdered from "./NothingOrdered";
 import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath, pickupStatusPath } from "./pickupPaths";
+import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 type CancelledPaymentProps = { slug: string; pickupToken: string; profile?: PublicProfileState };

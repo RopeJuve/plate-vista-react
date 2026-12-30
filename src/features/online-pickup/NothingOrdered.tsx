@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath } from "./pickupPaths";
+import { pickupOrderPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 /** For a guest whose payment was not completed: no food is on its way, and their cart is where it was. */
