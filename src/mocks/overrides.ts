@@ -1,4 +1,6 @@
 import { http, HttpResponse } from "msw";
+import type { RestaurantSettings } from "../shared/restaurant-settings/restaurantSettings";
+import { settingsHandlers } from "./handlers/restaurantSettings";
 import { apiPaths, type ApiPath } from "./handlers/paths";
 import { server } from "./server";
 
@@ -29,6 +31,16 @@ export const mockTseSetupResponse = (status: number, body?: unknown) =>
   mockResponse("post", "tseSetup", status, body);
 
 export const mockLegalResponse = (status: number, body?: unknown) => mockResponse("get", "legal", status, body);
+
+/** A restaurant with these settings (`fixtures/restaurantSettings`); it remembers changes for the rest of the test. */
+export const mockRestaurantSettings = (settings: RestaurantSettings) => server.use(...settingsHandlers(settings));
+
+export const mockSettingsResponse = (status: number, body?: unknown) =>
+  mockResponse("get", "settings", status, body);
+
+/** `(409, tablesInUseError)` while a table is still open. */
+export const mockChangeSettingsResponse = (status: number, body?: unknown) =>
+  mockResponse("patch", "settings", status, body);
 
 export const mockPublicProfileResponse = (status: number, body?: unknown) =>
   mockResponse("get", "publicProfile", status, body);

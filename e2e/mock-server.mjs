@@ -12,6 +12,8 @@ const restaurant = {
   slug: "",
   name: "",
 };
+/** GET and PATCH /restaurant/settings; registration sets them from the type. */
+const settings = { type: "restaurant", tablesEnabled: true, pickupEnabled: false };
 const employees = new Map();
 const owners = new Map();
 const tables = [];
@@ -156,7 +158,7 @@ const sendJson = (res, status, body, extraHeaders = {}) => {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, content-type, x-restaurant-id",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Expose-Headers": "Authorization",
     ...extraHeaders,
   });
@@ -314,6 +316,9 @@ const server = http.createServer(async (req, res) => {
     restaurant.id = "rest-1";
     restaurant.slug = String(body.slug || "harbor");
     restaurant.name = String(body.restaurantName || "Restaurant");
+    settings.type = body.type === "imbiss" ? "imbiss" : "restaurant";
+    settings.tablesEnabled = settings.type === "restaurant";
+    settings.pickupEnabled = settings.type === "imbiss";
     const tokens = issueTokens({
       position: "admin",
       role: "admin",
@@ -335,6 +340,31 @@ const server = http.createServer(async (req, res) => {
       slug: restaurant.slug,
       restaurantId: restaurant.id,
     });
+    return;
+  }
+
+  if (req.method === "GET" && route === "/restaurant/settings") {
+    sendJson(res, 200, settings);
+    return;
+  }
+
+  if (req.method === "PATCH" && route === "/restaurant/settings") {
+    const after = { ...settings, ...body };
+    if (!after.tablesEnabled && !after.pickupEnabled) {
+      const message = "Keep tables or pickup switched on";
+      const fields = Object.fromEntries(
+        ["tablesEnabled", "pickupEnabled"].filter((name) => body[name] === false).map((name) => [name, message])
+      );
+      sendJson(res, 400, { code: "VALIDATION", message, details: { fields } });
+      return;
+    }
+    const tableInUse = [...sessions.values()].some((session) => ["open", "paying"].includes(session.status));
+    if (settings.tablesEnabled && !after.tablesEnabled && tableInUse) {
+      sendJson(res, 409, { code: "TABLES_IN_USE", message: "Close every open table before switching tables off" });
+      return;
+    }
+    Object.assign(settings, after);
+    sendJson(res, 200, settings);
     return;
   }
 

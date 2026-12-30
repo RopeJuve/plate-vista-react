@@ -15,6 +15,7 @@ export const apiPaths = {
   cloudinaryUpload: "https://api.cloudinary.com/v1_1/:cloudName/:resourceType/upload",
   legal: "*/restaurant/legal",
   profile: "*/restaurant/profile",
+  settings: "*/restaurant/settings",
   publicProfile: "*/r/:slug/profile",
   tse: "*/tse",
   tseSetup: "*/tse/setup",

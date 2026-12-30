@@ -9,15 +9,26 @@ import {
   Medal,
   QrCode,
   ReceiptText,
+  Settings,
   ShoppingCart,
   Store,
   TrendingUp,
   User,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import type { ChartConfig } from "@/components/ui/chart";
+import type { RestaurantSettings } from "../shared/restaurant-settings/restaurantSettings";
 
-export const links = [
+type AdminLink = {
+  name: string;
+  label: string;
+  icon: LucideIcon;
+  /** Shown only while the restaurant has tables. */
+  needsTables?: boolean;
+};
+
+const links: { title: string; links: AdminLink[] }[] = [
   {
     title: "Numbers",
     links: [
@@ -35,14 +46,19 @@ export const links = [
       { name: "menu", label: "Menu", icon: BookOpen },
       { name: "categories", label: "Categories", icon: Tags },
       { name: "orders", label: "Orders", icon: ReceiptText },
-      { name: "tables", label: "Tables", icon: LayoutGrid },
+      { name: "tables", label: "Tables", icon: LayoutGrid, needsTables: true },
       { name: "employees", label: "Employees", icon: Users },
-      { name: "qrcodes", label: "QR Codes", icon: QrCode },
+      { name: "qrcodes", label: "QR Codes", icon: QrCode, needsTables: true },
       { name: "kasse", label: "Till & payments", icon: CreditCard },
       { name: "profile", label: "Restaurant profile", icon: Store },
+      { name: "settings", label: "Settings", icon: Settings },
     ],
   },
 ];
+
+/** The dashboard's navigation, without the pages this restaurant has switched off. */
+export const linksFor = ({ tablesEnabled }: RestaurantSettings) =>
+  links.map((group) => ({ ...group, links: group.links.filter((link) => tablesEnabled || !link.needsTables) }));
 
 export const bestEmployees = [
   {
