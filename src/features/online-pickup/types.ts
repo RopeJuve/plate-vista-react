@@ -1,4 +1,4 @@
-import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import type { OrderCreateItemInput, OrderStatus, Station } from "../../shared/realtime/protocol";
 
 /**
  * Ordering ahead over HTTP, without a table: `docs/payments-contract.md` → "Online Pickups"
@@ -60,3 +60,37 @@ export interface StartPickupErrorBody {
 
 /** What the API accepts as a guest's name, after trimming. */
 export const MAX_GUEST_NAME = 60;
+
+/** Money that came for a Pickup after it was abandoned, and was given back in full. */
+export interface LatePaymentRefund {
+  amountCents: number;
+  refundedAt: string;
+}
+
+export interface PickupStatusItem {
+  title: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  notes: string;
+  station: Station;
+}
+
+/** `GET /pickups/:pickupToken`: "Following a Pickup" in the payments contract. */
+export interface PickupStatus {
+  /** `awaiting_payment` and `abandoned`: not paid, so nothing was ordered. Else the order's own status. */
+  status: "awaiting_payment" | "abandoned" | OrderStatus;
+  /** Null until it is paid. */
+  pickupNumber: number | null;
+  /** Null once it was deleted, 30 days after the Pickup closed. */
+  guestName: string | null;
+  items: PickupStatusItem[];
+  tickets: { station: Station; status: OrderStatus }[];
+  rev: number;
+  totalCents: number;
+  /** Null until it is paid. */
+  receiptToken: string | null;
+  /** Set once the Pickup is over. */
+  closedAt: string | null;
+  latePaymentRefund: LatePaymentRefund | null;
+}

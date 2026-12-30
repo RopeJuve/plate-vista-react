@@ -3,15 +3,24 @@ import {
   MAX_GUEST_NAME,
   type PickupAvailability,
   type PickupCheckout,
+  type PickupStatus,
   type StartPickupBody,
 } from "../../features/online-pickup/types";
-import { imbissMenu, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
+import { imbissMenu, pickupErrors, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
+import type { OrderStatus, Station } from "../../shared/realtime/protocol";
 import { apiPaths } from "./paths";
+import { abandoned, awaitingPayment, moved, paid } from "./pickupStatus";
 
 /** How long the API keeps a checkout open. */
 const CHECKOUT_MINUTES = 30;
 
-type MockPickup = { pickupToken: string; totalCents: number; state: "UNPAID" | "PAID" | "CLOSED" };
+type MockPickup = {
+  pickupToken: string;
+  totalCents: number;
+  state: "UNPAID" | "PAID" | "CLOSED";
+  /** What the guest's page is told. */
+  status: PickupStatus;
+};
 
 type MockRestaurant = {
   menu?: PublicMenuItem[];
@@ -54,10 +63,26 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
           expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000).toISOString(),
         };
 
-  const setState = (pickupToken: string, state: MockPickup["state"]) =>
-    pickups.forEach((pickup) => {
-      if (pickup.pickupToken === pickupToken) pickup.state = state;
-    });
+  let lastNumber = 46;
+
+  const find = (pickupToken: unknown) => [...pickups.values()].find((pickup) => pickup.pickupToken === pickupToken);
+
+  const change = (pickupToken: string, next: (pickup: MockPickup) => Partial<MockPickup>) => {
+    const pickup = find(pickupToken);
+    if (pickup) Object.assign(pickup, next(pickup));
+  };
+
+  const create = (body: StartPickupBody): MockPickup => {
+    const status = awaitingPayment(body, items);
+    const pickup: MockPickup = {
+      pickupToken: crypto.randomUUID().replace(/-/g, ""),
+      totalCents: status.totalCents,
+      state: "UNPAID",
+      status,
+    };
+    pickups.set(body.clientOrderId, pickup);
+    return pickup;
+  };
 
   const handlers = [
     http.get(apiPaths.publicMenu, () => HttpResponse.json(items)),
@@ -97,13 +122,20 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
       if (!totalCents) {
         return refuse(startPickupErrors.billEmpty);
       }
-      const pickup: MockPickup = {
-        pickupToken: crypto.randomUUID().replace(/-/g, ""),
-        totalCents,
-        state: "UNPAID",
-      };
-      pickups.set(body.clientOrderId, pickup);
-      return HttpResponse.json(checkout(pickup, request, slug), { status: 201 });
+      return HttpResponse.json(checkout(create(body), request, slug), { status: 201 });
+    }),
+    http.get(apiPaths.pickupStatus, ({ params }) => {
+      const pickup = find(params.pickupToken);
+      return pickup ? HttpResponse.json<PickupStatus>(pickup.status) : refuse(pickupErrors.notFound);
+    }),
+    http.post(apiPaths.pickupGuestToken, ({ params }) => {
+      const pickup = find(params.pickupToken);
+      if (!pickup) {
+        return refuse(pickupErrors.notFound);
+      }
+      return pickup.status.closedAt
+        ? refuse(pickupErrors.over)
+        : HttpResponse.json({ token: `guest-of-${pickup.pickupToken}` });
     }),
   ];
 
@@ -122,9 +154,24 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
     stopTaking: (why: string) => {
       unavailable = why;
     },
-    /** Stripe reported the payment. */
-    markPaid: (pickupToken: string) => setState(pickupToken, "PAID"),
+    /** A Pickup sent from another device or an earlier visit. Answers its token. */
+    place: (order: Partial<Pick<StartPickupBody, "guestName" | "items">> = {}) =>
+      create({
+        clientOrderId: crypto.randomUUID(),
+        guestName: "Mira",
+        items: [{ productId: menu[0]._id, quantity: 2 }],
+        ...order,
+      }).pickupToken,
+    /** Stripe reported the payment: only now it has a number. */
+    markPaid: (pickupToken: string) =>
+      change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) })),
     /** It was abandoned, or its checkout expired. */
-    close: (pickupToken: string) => setState(pickupToken, "CLOSED"),
+    close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
+    /** Staff moved one station's ticket, or the whole order. */
+    move: (pickupToken: string, to: OrderStatus, station?: Station) =>
+      change(pickupToken, ({ status }) => ({ status: moved(status, to, station) })),
+    /** Anything else the API may answer for it. */
+    changeStatus: (pickupToken: string, changed: Partial<PickupStatus>) =>
+      change(pickupToken, ({ status }) => ({ status: { ...status, ...changed } })),
   };
 };

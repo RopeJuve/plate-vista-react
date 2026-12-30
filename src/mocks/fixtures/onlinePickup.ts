@@ -54,3 +54,9 @@ export const startPickupErrors = {
   }),
   rateLimited: error(429, { code: "RATE_LIMITED", message: "Too many requests" }),
 };
+
+/** The refusals of `/pickups/:pickupToken`. */
+export const pickupErrors = {
+  notFound: { status: 404, body: { code: "NOT_FOUND", message: "Not found" } },
+  over: { status: 409, body: { code: "SESSION_CLOSED", message: "This pickup is over" } },
+};
