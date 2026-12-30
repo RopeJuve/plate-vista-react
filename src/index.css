@@ -237,6 +237,36 @@
   }
 }
 
+/*
+ * Printing a page that has a `PrintSheet`: only the sheet, on one A4 page of its own.
+ * The card on it is laid out for the screen and enlarged, so preview and print match.
+ */
+.print-sheet {
+  display: none;
+}
+
+@page print-sheet {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  body:has(> .print-sheet) > :not(.print-sheet) {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block;
+    page: print-sheet;
+  }
+
+  .print-sheet-content {
+    width: 16rem;
+    margin: 0 auto;
+    zoom: 1.9; /* A logo and a name of four lines still fit on the page. */
+  }
+}
+
 @keyframes print-in {
   from {
     clip-path: inset(0 0 100% 0);

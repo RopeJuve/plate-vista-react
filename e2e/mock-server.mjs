@@ -719,7 +719,7 @@ const server = http.createServer(async (req, res) => {
   // A restaurant without a profile of its own: guests see its legal address.
   if (req.method === "GET" && /^\/r\/[^/]+\/profile$/.test(route)) {
     sendJson(res, 200, {
-      name: "Mock Restaurant",
+      name: restaurant.name,
       logoUrl: null,
       address: { street: "Hauptstraße 1", zip: "10115", city: "Berlin" },
       openingHours: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
