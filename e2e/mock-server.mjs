@@ -5,6 +5,7 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
+import { pickupStatus } from "./mock-pickup-status.mjs";
 
 const PORT = 5099;
 const restaurant = {
@@ -124,10 +125,10 @@ const openSession = (table) => {
 };
 
 // Like the API (protocol 2.8): a Pickup is a session without a table, and its one order is held until it is paid.
-const openPickup = (pickup) => {
+const openPickup = (pickup, id) => {
   sessionCounter += 1;
   const session = {
-    _id: `pickup-${sessionCounter}`,
+    _id: id ?? `pickup-${sessionCounter}`,
     kind: "pickup",
     tableId: null,
     tableNumber: null,
@@ -155,6 +156,51 @@ const closePickup = (session) => {
   session.status = "closed";
   session.closedAt = new Date().toISOString();
   emitToStaff("session.closed", { sessionId: session._id, tableId: null });
+  // Its guest hears it too, and is then sent away for good.
+  emitToGuest(session, "session.closed", { sessionId: session._id, tableId: null });
+  sockets.forEach((client) => client.identity.sessionId === session._id && client.close(4004, "session closed"));
+};
+
+/** The one way a held order reaches the stations: its payment is recorded, and it gets its number. */
+const releasePickup = (session, order) => {
+  session.pickupNumber = lastPickupNumber += 1;
+  order.held = false;
+  order.rev += 1;
+  emitToStaff("pickup.updated", { session: boardSession(session) });
+  const { id: paymentId, receiptToken, method, amountCents } = session.payment;
+  const paid = { sessionId: session._id, paymentId, receiptToken, method, totalCents: amountCents };
+  for (const tell of [emitToStaff, (event, data) => emitToGuest(session, event, data)]) {
+    tell("order.created", { order });
+    tell("bill.paid", paid);
+  }
+};
+
+/** What `POST /r/:slug/pickups` tells of it. */
+const checkoutAnswer = ({ pickupToken, paid, url, expiresAt, totalCents }) => ({
+  pickupToken,
+  paid,
+  url,
+  expiresAt,
+  totalCents,
+});
+
+const checkoutOf = (token) => [...onlinePickups.values()].find(({ pickupToken }) => pickupToken === token);
+
+/** Stripe's word for an online Pickup arrives: staff see it from here on. */
+const recordOnlinePayment = (checkout) => {
+  const session = openPickup(checkout.placed, checkout.sessionId);
+  const order = newOrder(checkout.placed, session._id, null, true);
+  session.payment = {
+    id: randomUUID(),
+    sessionId: session._id,
+    method: "ONLINE",
+    amountCents: order.totalCents,
+    paidAt: new Date().toISOString(),
+    receiptToken: randomUUID(),
+    signature: { status: "SIGNED" },
+  };
+  Object.assign(checkout, { paid: true, url: null, expiresAt: null });
+  releasePickup(session, order);
 };
 
 const issueTokens = (payload) => {
@@ -255,6 +301,8 @@ const broadcast = (message, filter) => {
 
 const emit = (event, data) => broadcast({ type: "event", event, data });
 const emitToStaff = (event, data) => broadcast({ type: "event", event, data }, (client) => !client.identity.sessionId);
+const emitToGuest = (session, event, data) =>
+  broadcast({ type: "event", event, data }, (client) => client.identity.sessionId === session._id);
 
 // Like the API: one ticket per station the order has items for, and the order
 // is as far along as its slowest ticket.
@@ -349,13 +397,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Stands in for Stripe Checkout: the amount, and the ways back to the app.
+  // Stands in for Stripe Checkout: the amount, paying, and the ways back to the app.
   if (path.startsWith("/stripe/")) {
     const checkout = [...onlinePickups.values()].find(({ pickupToken }) => path.endsWith(pickupToken));
     const page = url.searchParams.get("page");
+    if (checkout && url.searchParams.has("pay")) {
+      checkout.payment = "sent";
+      res.writeHead(302, { Location: `${page}?payment=return` });
+      res.end();
+      return;
+    }
     res.writeHead(checkout ? 200 : 404, { "Content-Type": "text/html" });
     res.end(
-      `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a>`
+      `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;pay">Pay</a>`
     );
     return;
   }
@@ -649,13 +703,7 @@ const server = http.createServer(async (req, res) => {
     };
     const released = heldOrderOf(sessionId);
     if (released) {
-      session.pickupNumber = lastPickupNumber += 1;
-      released.held = false;
-      released.rev += 1;
-      emitToStaff("pickup.updated", { session: boardSession(session) });
-      emitToStaff("order.created", { order: released });
-      const { id: paymentId, receiptToken, method } = session.payment;
-      emitToStaff("bill.paid", { sessionId, paymentId, receiptToken, method, totalCents });
+      releasePickup(session, released);
     }
     sendJson(res, 201, answer());
     return;
@@ -738,7 +786,7 @@ const server = http.createServer(async (req, res) => {
   if (startPickup) {
     const started = onlinePickups.get(body.clientOrderId);
     if (started) {
-      sendJson(res, 200, started);
+      sendJson(res, 200, checkoutAnswer(started));
       return;
     }
     if (pickupReason) {
@@ -759,9 +807,47 @@ const server = http.createServer(async (req, res) => {
       url: `http://127.0.0.1:${PORT}/stripe/${pickupToken}?page=${encodeURIComponent(page)}`,
       expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
       totalCents: lines.reduce((sum, { item, quantity }) => sum + item.priceCents * quantity, 0),
+      placed: body,
+      // Its session, which the board has only once it is paid.
+      sessionId: `online-${pickupToken}`,
     };
     onlinePickups.set(body.clientOrderId, checkout);
-    sendJson(res, 201, checkout);
+    sendJson(res, 201, checkoutAnswer(checkout));
+    return;
+  }
+
+  // Following an online Pickup (docs/payments-contract.md), by the token in its link alone.
+  const followed = route.match(/^\/pickups\/([^/]+)(\/guest-token)?$/);
+  if (followed) {
+    const checkout = checkoutOf(followed[1]);
+    if (!checkout) {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "Not found" });
+      return;
+    }
+    if (followed[2]) {
+      const over = sessions.get(checkout.sessionId)?.closedAt || checkout.abandoned;
+      if (over) {
+        sendJson(res, 409, { code: "SESSION_CLOSED", message: "This pickup is over" });
+      } else {
+        sendJson(res, 200, { token: signToken({ role: "pickup_guest", sessionId: checkout.sessionId }) });
+      }
+      return;
+    }
+    // Like the API, reading asks Stripe too. The first time it has not heard yet, so the page has to wait.
+    if (checkout.payment === "sent") {
+      checkout.payment = "confirmed";
+    } else if (checkout.payment === "confirmed" && !checkout.paid) {
+      recordOnlinePayment(checkout);
+    }
+    const session = sessions.get(checkout.sessionId);
+    const items = orderItems(checkout.placed.items);
+    const order = [...orders.values()].find((entry) => entry.sessionId === session?._id) ?? {
+      items,
+      tickets: ticketsFor(items),
+      totalCents: checkout.totalCents,
+      rev: 1,
+    };
+    sendJson(res, 200, pickupStatus({ checkout, session, order }));
     return;
   }
 
