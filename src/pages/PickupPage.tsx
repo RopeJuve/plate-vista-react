@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import BarHeader from "../Components/BarComponents/BarHeader";
 import DiscardOrderButton from "../Components/BarComponents/DiscardOrderButton";
-import PickupLines from "../Components/BarComponents/PickupLines";
+import ItemLines from "../Components/BarComponents/ItemLines";
 import PickupNumber from "../Components/BarComponents/PickupNumber";
 import { useAuth } from "../contexts/AuthContext";
 import { isBillBeingPaid } from "../features/payments/billPayment";
@@ -59,7 +59,7 @@ const PickupPage = () => {
             </p>
           ) : (
             <>
-              {order && <PickupLines order={order} />}
+              {order && <ItemLines items={order.items} amounts />}
               <div className="perf" />
               {/* Bar and kitchen staff cannot open the till settings, so a missing TSE goes to the owner. */}
               <PayBillPanel
