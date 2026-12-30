@@ -1,8 +1,10 @@
+import { useEffect, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router-dom";
 import ToastProvider from "../../../Components/ToastProvider";
+import { useAuth } from "../../../contexts/AuthContext";
 import { pickupBoards, pickupMenu } from "../../../mocks/fixtures/pickups";
 import { restaurantSettings } from "../../../mocks/fixtures/restaurantSettings";
 import { mockRestaurantSettings, mockStaffBoardResponse } from "../../../mocks/overrides";
@@ -19,12 +21,20 @@ import { saveTokens } from "../../../shared/api/tokens";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 
-/** The staff screens under /bar as the app routes them, for a signed-in member of the bar. */
+/** What `PrivateRoute` tells the screens about who signed in. */
+const SignedInAs = ({ role, children }: { role: string; children: ReactNode }) => {
+  const { user, setUser } = useAuth();
+  useEffect(() => setUser({ role, position: "bar" }), [role, setUser]);
+  return user ? <>{children}</> : null;
+};
+
+/** The staff screens under /bar as the app routes them, for someone who works at the bar; `role` says what else they are. */
 export const renderBar = ({
   path = "/bar",
   board = pickupBoards.none,
   settings = restaurantSettings.imbiss,
-}: { path?: string; board?: StaffBoard; settings?: RestaurantSettings } = {}) => {
+  role = "bar",
+}: { path?: string; board?: StaffBoard; settings?: RestaurantSettings; role?: string } = {}) => {
   saveTokens({ accessToken: "staff-token" });
   mockRestaurantSettings(settings);
   mockStaffBoardResponse(200, board);
@@ -37,9 +47,11 @@ export const renderBar = ({
   render(
     <ToastProvider>
       <RealtimeTestProviders realtime={realtime} path={path}>
-        <Routes>
-          <Route path="/bar/*" element={<BarRoutes />} />
-        </Routes>
+        <SignedInAs role={role}>
+          <Routes>
+            <Route path="/bar/*" element={<BarRoutes />} />
+          </Routes>
+        </SignedInAs>
       </RealtimeTestProviders>
     </ToastProvider>
   );

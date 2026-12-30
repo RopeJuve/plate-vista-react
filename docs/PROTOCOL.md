@@ -9,6 +9,7 @@ This release is **2.1**. Clients connect with `/ws?v=2`. A missing `v` defaults 
 ### 2.8 (the parts this app uses so far)
 
 - Counter Pickups (see [Pickups](#pickups)). Staff `order.create` takes `pickup` in place of a table. `Order` gains `held`; `Session` gains `kind`, `pickupNumber` and `guestName`; `sessions` on the board and `session.opened` gain `heldOrder`. New event to the staff room: `pickup.updated`. New errors `PICKUP_DISABLED`, `TABLES_DISABLED` and, on the socket, `BILL_UNPAID`.
+- Refunds of a paid Pickup, made over REST by an owner or admin. An order's items gain `refundedQuantity`, `Session` gains `refundedCents`. New events: `bill.refunded` (staff room and the session's room) and `refund.updated` (staff room only).
 
 Releases 2.2 to 2.7 are described in the API's `src/realtime/PROTOCOL.md`; this copy has only their bill events.
 
@@ -236,6 +237,13 @@ Later releases add bill events; their payloads and the REST side are in the API'
 { "type": "event", "event": "bill.unfrozen", "data": { "sessionId": "...", "reason": "CANCELLED|EXPIRED|STAFF_PAYMENT|FAILED" } }
 { "type": "event", "event": "bill.paymentFailed", "data": { "sessionId": "...", "tableNumber": 4, "readerName": "Bar", "amountCents": 4250, "reason": "INSUFFICIENT_FUNDS", "message": "The card was declined for insufficient funds.", "failedAt": "ISO-8601" } }
 ```
+
+```json
+{ "type": "event", "event": "bill.refunded", "data": { "sessionId": "...", "refundId": "...", "amountCents": 1800, "refundedCents": 1800, "receiptToken": "..." } }
+{ "type": "event", "event": "refund.updated", "data": { "refund": { "id": "...", "status": "pending|done|failed", "pendingReason": "PROCESSING|INSUFFICIENT_BALANCE|UNCONFIRMED|null", "failure": { "reason": "DECLINED", "message": "...", "failedAt": "ISO-8601" }, "signature": { "status": "PENDING|SIGNED|FAILED" } } } }
+```
+
+`bill.refunded` (2.8) is sent once, when a Refund takes effect; `refundedCents` is the Session's new value. When the Pickup is still open, `order.updated` with the whole order comes before it, and `session.closed` after it if nothing is left to hand over. `refund.updated` (2.8, staff room only) carries the whole `Refund` each time it changes: pending at Stripe, done, failed (also after it was done), signed, or signing it failed. A `failed` one with a `refundedAt` stays in effect: change nothing on the order.
 
 `bill.paid` (2.3) is sent when the bill is paid, by staff or online (2.5) or on a card reader (2.7); the bill takes no more orders or cancellations after it. `bill.frozen` (2.5) is sent when a guest starts paying online or (2.7) staff start a card reader payment: the session is `paying` and orders and cancels fail with `BILL_FROZEN` until `bill.unfrozen` or `bill.paid`. `bill.unfrozen` carries why (2.7): cancelled, expired, staff recorded a payment or closed the table, or (card readers only) the card failed. All three go to the staff room and the session's room; `kind`, `readerName`, `totalCents` and `reason` are absent from servers before 2.7.
 
