@@ -1,5 +1,6 @@
 import type { Refund, RefundLine } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
+import { deviceStorage } from "../../shared/storage/deviceStorage";
 import { choiceProblem, chosenLines, refundChoices, type RefundDraft } from "./refundChoice";
 import { refundableLines } from "./refunds";
 
@@ -37,8 +38,6 @@ const PREFIX = "refund-attempt:";
 const storageKey = (sessionId: string) => `${PREFIX}${sessionId}`;
 
 const listeners = new Set<() => void>();
-/** What the browser refused to store; it then lasts as long as this tab. */
-const unstored = new Map<string, string>();
 
 const changed = () => listeners.forEach((listener) => listener());
 
@@ -58,14 +57,7 @@ export const subscribeAttempts = (listener: () => void) => {
 };
 
 /** The attempt as it is stored, for `useSyncExternalStore`: the same text while nothing changed. */
-export const storedAttempt = (sessionId: string): string | null => {
-  const key = storageKey(sessionId);
-  try {
-    return unstored.get(key) ?? localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
+export const storedAttempt = (sessionId: string): string | null => deviceStorage.get(storageKey(sessionId));
 
 export const parseAttempt = (stored: string | null): RefundAttempt | null => {
   try {
@@ -85,14 +77,7 @@ export const parseAttempt = (stored: string | null): RefundAttempt | null => {
 export const readAttempt = (sessionId: string) => parseAttempt(storedAttempt(sessionId));
 
 export const keepAttempt = (sessionId: string, attempt: RefundAttempt) => {
-  const key = storageKey(sessionId);
-  const text = JSON.stringify(attempt);
-  try {
-    localStorage.setItem(key, text);
-    unstored.delete(key);
-  } catch {
-    unstored.set(key, text);
-  }
+  deviceStorage.set(storageKey(sessionId), JSON.stringify(attempt));
   changed();
 };
 
@@ -101,13 +86,7 @@ export const forgetAttempt = (sessionId: string, { clientRefundId }: RefundAttem
   if (readAttempt(sessionId)?.clientRefundId !== clientRefundId) {
     return;
   }
-  const key = storageKey(sessionId);
-  unstored.delete(key);
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Without storage there was nothing to remove.
-  }
+  deviceStorage.remove(storageKey(sessionId));
   changed();
 };
 

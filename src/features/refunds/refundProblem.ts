@@ -1,4 +1,5 @@
 import type { RefundErrorBody, RefundLine } from "../../shared/api/payments";
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import { apiMessage } from "../../utils/notify";
 
 /**
@@ -13,8 +14,7 @@ export const UNKNOWN_START =
 const UNKNOWN_RETRY = "No answer from the server, so we don't know whether it went through. Try again: it is never refunded twice.";
 const NOT_CONFIGURED = "Card refunds are not available right now. Nothing was refunded.";
 
-const answerOf = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<RefundErrorBody> } } | null)?.response;
+const answerOf = (error: unknown) => errorAnswer<RefundErrorBody>(error);
 
 const isUnanswered = (status: number | undefined, code: string | undefined) =>
   !status || (status >= 500 && code !== "STRIPE_NOT_CONFIGURED");
