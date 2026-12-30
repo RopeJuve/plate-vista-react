@@ -7,10 +7,20 @@ import { countItems, linesTotalCents } from "../guest-ordering/cartLines";
 import { useMenu } from "../guest-ordering/MenuProvider";
 import { usePickupCheckout } from "./hooks/usePickupCheckout";
 import { usePickupDraft } from "./hooks/usePickupDraft";
+import OrderPaidNote from "./OrderPaidNote";
 import PickupOrder from "./PickupOrder";
 
+type PickupCartProps = {
+  slug: string;
+  timezone?: string;
+  /** The Pickup this device paid for last, before this cart. */
+  lastPaid: string | null;
+  /** It was paid in another tab while this page was open. */
+  justPaid: boolean;
+};
+
 /** The bar with the guest's pickup order, and the sheet they pay from. */
-const PickupCart = ({ slug, timezone }: { slug: string; timezone?: string }) => {
+const PickupCart = ({ slug, timezone, lastPaid, justPaid }: PickupCartProps) => {
   const { cart } = useCart();
   const { items, loading, error } = useMenu();
   const draft = usePickupDraft(slug);
@@ -18,6 +28,7 @@ const PickupCart = ({ slug, timezone }: { slug: string; timezone?: string }) => 
   const checkout = usePickupCheckout({
     slug,
     timezone,
+    lastPaid,
     guestName: draft.guestName,
     shownTotalCents: linesTotalCents(cart, draft.dishesById),
   });
@@ -40,6 +51,7 @@ const PickupCart = ({ slug, timezone }: { slug: string; timezone?: string }) => 
           />
         </CartDock>
       )}
+      {count === 0 && justPaid && lastPaid && <OrderPaidNote slug={slug} pickupToken={lastPaid} />}
       {open && (
         <CartSheet
           label="Your order"

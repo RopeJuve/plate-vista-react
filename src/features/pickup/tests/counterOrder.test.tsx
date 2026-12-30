@@ -99,6 +99,33 @@ describe("entering a counter order", () => {
     expect(await screen.findByText("Pickup is switched off, so no counter orders can be taken.")).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      "PICKUP_UNAVAILABLE",
+      "Pickup orders cannot be taken right now: this server still has to be set up for them",
+      "Pickup orders cannot be taken right now: this server still has to be set up for them",
+    ],
+    [
+      "BILL_EMPTY",
+      "This pickup costs nothing, so it can't be paid; add an item with a price",
+      "This order costs nothing, so there is nothing to pay. Add something with a price.",
+    ],
+  ] as const)("keeps what was entered and says why after %s", async (code, message, text) => {
+    const bar = renderBar({ path: "/bar/counter" });
+    await tapInOrder(bar);
+    await bar.user.type(screen.getByRole("textbox", { name: "Name (optional)" }), "Ada");
+    bar.realtime.onRequest(() => Promise.reject(new ProtocolError(code, message)));
+    await bar.user.click(screen.getByRole("button", { name: "Take payment" }));
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name (optional)" })).toHaveValue("Ada");
+    expect(screen.getByRole("button", { name: "Remove Margherita slice" })).toBeInTheDocument();
+
+    answerCreate(bar);
+    await bar.user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Waiting for payment")).toBeInTheDocument();
+  });
+
   it("opens the start screen instead when pickup is switched off", async () => {
     renderBar({ path: "/bar/counter", settings: restaurantSettings.restaurant });
     expect(await screen.findByRole("tab", { selected: true })).toHaveTextContent("Dine In");
@@ -125,6 +152,20 @@ describe("editing an unpaid order", () => {
       }),
     ]);
     expect(await screen.findByText("Waiting for payment")).toBeInTheDocument();
+  });
+
+  it("stays on the changed order when it would cost nothing", async () => {
+    const bar = renderBar({ path: `/bar/counter/${PICKUP_ID}`, board: pickupBoards.waiting });
+    await bar.user.click(await screen.findByRole("button", { name: "Remove Spezi" }));
+    bar.realtime.onRequest(() => Promise.reject(new ProtocolError("BILL_EMPTY", "This pickup costs nothing")));
+    await bar.user.click(screen.getByRole("button", { name: "Save and take payment" }));
+
+    expect(
+      await screen.findByText("This order costs nothing, so there is nothing to pay. Add something with a price.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name (optional)" })).toHaveValue("Ada");
+    expect(screen.queryByRole("button", { name: "Remove Spezi" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save and take payment" })).toBeEnabled();
   });
 
   it("shows the number instead once a colleague has taken the payment", async () => {
@@ -154,6 +195,8 @@ describe("paying a counter order", () => {
     expect(screen.getByRole("link", { name: "New order" })).toHaveAttribute("href", "/bar/counter");
     expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    // It closes by itself once it is handed over; the server refuses to close it before (PICKUP_IN_PROGRESS).
+    expect(screen.queryByRole("button", { name: /^Close/ })).not.toBeInTheDocument();
   });
 
   it("shows the number when the payment is taken on another screen", async () => {

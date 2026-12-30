@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { LatePaymentRefund, PickupCancellation } from "./types";
 
 /** Where a Pickup stands after its guest went back from the payment page. */
@@ -14,6 +15,9 @@ export type CancelAnswer =
   /** Nothing is known and nothing changed: the payment page may still be open. Ask again. */
   | { status: "failed" };
 
+/** The answers for an earlier Pickup of this device that keep a new one from starting. */
+export type EarlierAttempt = Extract<CancelAnswer, { status: "refunded" | "processing" | "failed" }>;
+
 export const cancelAnswer = ({ paid, latePaymentRefund }: PickupCancellation): CancelAnswer => {
   if (paid) {
     return { status: "paid" };
@@ -23,7 +27,7 @@ export const cancelAnswer = ({ paid, latePaymentRefund }: PickupCancellation): C
 
 /** What a refused cancel, or one without an answer, says about the Pickup. */
 export const refusedCancelAnswer = (error: unknown): CancelAnswer => {
-  const answer = (error as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+  const answer = errorAnswer(error);
   if (answer?.data?.code === "BILL_PAYING_ONLINE") {
     return { status: "processing" };
   }

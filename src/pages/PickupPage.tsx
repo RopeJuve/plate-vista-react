@@ -46,6 +46,7 @@ const PickupPage = () => {
     <div className="steel steel-ground flex min-h-dvh flex-col text-paper">
       <BarHeader back="pickups" />
       <main className="mx-auto w-full max-w-lg px-3 py-5 sm:py-8">
+        {/* A panel like a table's check, not a chit: staff take the payment on it, and it hangs on no rail. */}
         <div className="space-y-5 rounded-xl bg-paper p-5 text-ink shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] sm:p-6">
           {stage === "paid" && number !== null && <PickupNumber number={number} />}
           <div className={stage === "paid" ? "text-center" : undefined}>

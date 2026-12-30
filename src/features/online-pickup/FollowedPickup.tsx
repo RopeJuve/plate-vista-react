@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import { usePickupStatus } from "./hooks/usePickupStatus";
-import { forgetPaidCart } from "./pickupDraft";
+import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupStage from "./PickupStage";
 import { isPaid, pickupProgress } from "./pickupStatus";
 import type { PickupStatus } from "./types";
@@ -24,12 +24,15 @@ const FollowedPickup = ({
   const state = usePickupStatus(pickupToken);
   const { pickup } = state;
   const paid = pickup !== null && isPaid(pickup);
+  const ended = pickup?.status === "abandoned";
 
   useEffect(() => {
     if (paid) {
       forgetPaidCart(slug, pickupToken);
+    } else if (ended) {
+      forgetEndedPickup(slug, pickupToken);
     }
-  }, [paid, pickupToken, slug]);
+  }, [ended, paid, pickupToken, slug]);
 
   return (
     <>

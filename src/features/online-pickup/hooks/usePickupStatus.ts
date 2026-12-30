@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorAnswer } from "../../../shared/api/errorAnswer";
 import type { ServerEventName } from "../../../shared/realtime/protocol";
 import { useRealtime } from "../../../shared/realtime/RealtimeProvider";
 import { fetchPickupStatus, fetchPickupTicket } from "../onlinePickupApi";
@@ -55,7 +56,7 @@ export const usePickupStatus = (pickupToken: string) => {
 
     fetchPickupStatus(pickupToken, controller.signal).then(
       (pickup) => settle(null, pickup),
-      (error) => settle(error?.response?.status === 404 ? "NOT_FOUND" : "FAILED")
+      (error) => settle(errorAnswer(error)?.status === 404 ? "NOT_FOUND" : "FAILED")
     );
     return () => {
       controller.abort();

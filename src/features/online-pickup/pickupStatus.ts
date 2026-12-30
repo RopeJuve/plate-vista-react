@@ -2,7 +2,7 @@ import { ORDER_STATUS_LABEL, type OrderStatus } from "../../shared/realtime/prot
 import { TICKET_LABEL, type ticketsOf } from "../../shared/realtime/tickets";
 import type { PickupStatus } from "./types";
 
-/** What each status is called on a Pickup guest's page. */
+/** What each status is called on a Pickup guest's page. On purpose not the staff's words: see PRODUCT.md, principle 1. */
 export const PICKUP_STATUS_LABEL: Record<OrderStatus, string> = {
   ...ORDER_STATUS_LABEL,
   pending: "Received",

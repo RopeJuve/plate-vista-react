@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath } from "./pickupPaths";
+import { pickupOrderPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 /** Between paying and the restaurant hearing of it. It promises neither the payment nor the order. */

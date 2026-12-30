@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { PaymentErrorBody, PaymentMethod } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
 
@@ -32,6 +33,10 @@ export const canPayBill = (bill: SessionBill) => !bill.payment && bill.totalCent
 export const nothingToPay = (pickup: boolean) =>
   pickup ? "Nothing to pay — discard the order instead" : "Nothing to pay — close the table instead";
 
+/** What staff read when the bill can't be paid any more. Only an unpaid Pickup closes without a payment by being discarded. */
+export const closedUnpaid = (pickup: boolean) =>
+  pickup ? "This order was discarded, so it can't be paid" : "This bill was closed, so it can't be paid";
+
 /** The bill is frozen while a payment runs, online or on a card reader, so its orders can't change. */
 export const isBillBeingPaid = (bill: SessionBill) =>
   !bill.payment && (Boolean(bill.freeze) || bill.cardReaderPayment?.status === "IN_PROGRESS");
@@ -57,20 +62,19 @@ export type PayProblem =
   | { kind: "NETWORK" }
   | { kind: "FAILED" };
 
-const errorAnswer = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
+const paymentErrorAnswer = (error: unknown) => errorAnswer<PaymentErrorBody>(error);
 
 /**
  * 409 BILL_PAYING_ONLINE from paying, closing or unfreezing: the guest's online payment
  * was already going through, so the bill is about to be paid online.
  */
 export const billPayingOnline = (error: unknown) => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   return answer?.status === 409 && answer.data?.code === "BILL_PAYING_ONLINE";
 };
 
 export const payProblem = (error: unknown): PayProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { kind: "NETWORK" };
   }

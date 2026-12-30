@@ -63,7 +63,7 @@ const PickupList = ({ canOrder }: { canOrder: boolean }) => {
           <div className="grid place-items-center rounded-xl border border-dashed border-steel-700 px-6 py-16 text-center">
             <p className="text-lg font-bold text-paper">No Pickups right now</p>
             <p className="mt-1 max-w-sm text-sm text-steel-300">
-              Orders taken at the counter show up here until they are handed over.
+              Orders from the counter and paid online orders show up here until they are handed over.
             </p>
           </div>
         )}

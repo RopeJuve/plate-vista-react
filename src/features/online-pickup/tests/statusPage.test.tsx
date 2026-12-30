@@ -13,7 +13,7 @@ import { attemptFor, pickupCartId, rememberPickup } from "../pickupDraft";
 import PickupStatusPage from "../PickupStatusPage";
 
 const [margherita, , , , lemonade] = imbissMenu;
-const cartKey = `cart:${pickupCartId("pizza-eck")}`;
+const cartKey = `cart:${pickupCartId("pizza-eck", null)}`;
 
 const openPage = (pickupToken: string, query = "") => {
   const realtime = createMockRealtime();
@@ -304,7 +304,7 @@ describe("a Pickup that is not paid", () => {
     pickups.close(token);
     const realtime = openPage(token);
 
-    expect(await screen.findByRole("heading", { name: "Nothing was ordered" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Payment not completed" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to the menu" })).toHaveAttribute("href", "/r/pizza-eck/pickup");
     expect(localStorage.getItem(cartKey)).not.toBeNull();
     expect(realtime.client().getStatus()).toBe("closed");
@@ -320,7 +320,7 @@ describe("a Pickup whose payment came too late", () => {
 
     expect(await screen.findByRole("heading", { name: "Your payment was refunded" })).toBeInTheDocument();
     expect(screen.getByText(/arrived too late, so nothing was ordered/)).toHaveTextContent(/7,00\s€/);
-    expect(screen.queryByText("Nothing was ordered")).not.toBeInTheDocument();
+    expect(screen.queryByText("Payment not completed")).not.toBeInTheDocument();
     expect(localStorage.getItem(cartKey)).not.toBeNull();
   });
 });

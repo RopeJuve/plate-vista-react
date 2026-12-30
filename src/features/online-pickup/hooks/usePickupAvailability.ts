@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { errorAnswer } from "../../../shared/api/errorAnswer";
 import { fetchPickupAvailability } from "../onlinePickupApi";
 import type { PickupAvailability } from "../types";
 
@@ -24,7 +25,7 @@ export const usePickupAvailability = (slug: string) => {
       )
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setState({ status: error?.response?.status === 404 ? "notFound" : "failed" });
+          setState({ status: errorAnswer(error)?.status === 404 ? "notFound" : "failed" });
         }
       });
     return () => controller.abort();

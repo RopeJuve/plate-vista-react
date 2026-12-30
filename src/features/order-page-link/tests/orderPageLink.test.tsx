@@ -14,7 +14,7 @@ import {
   mockRestaurantSettings,
   mockTseResponse,
 } from "../../../mocks/overrides";
-import { qrCodeImageSrc } from "../../receipt/receiptQrCode";
+import { qrCodeImageSrc } from "../../../shared/links/qrCodeImage";
 import { openDashboard } from "../../restaurant-settings/tests/openDashboard";
 
 const ADDRESS = "https://guests.example/r/pizza-eck/pickup";
@@ -179,6 +179,14 @@ describe("When guests can order", () => {
     expect(await card.findByText("Trattoria Sole")).toBeInTheDocument();
     expect(card.queryByRole("list")).not.toBeInTheDocument();
     expect(card.queryByText(/couldn't check/)).not.toBeInTheDocument();
+  });
+
+  it("says that the server has to be set up first, which no setting here changes", async () => {
+    mockOnlinePickups({ reason: "PICKUP_UNAVAILABLE" });
+    openSettings();
+    const card = within(await section());
+    expect(await card.findByText(/Guests can't order here yet\. The server still has to be set up/)).toBeInTheDocument();
+    expect(card.queryByRole("link", { name: /Till/ })).not.toBeInTheDocument();
   });
 
   it("says so when it could not check", async () => {
