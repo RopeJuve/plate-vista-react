@@ -16,12 +16,13 @@ import {
 /**
  * Starting a bill's card reader payment, retrying a failed one on the same reader, cancelling it and,
  * on a Simulated Reader, presenting a test card (approved or declined).
- * `onStarted` hears the attempt the server answered with, `onCancelled` that the cancel went through;
+ * `pickup` words the problems for a bill without a table. `onStarted` hears the attempt the server answered with, `onCancelled` that the cancel went through;
  * `reload` reads the bill again when an answer says the bill on screen is out of date. What happens
  * next arrives as events. A second tap while a request is running sends nothing.
  */
 export const useCardReaderPayment = (
   sessionId: string,
+  pickup: boolean,
   onStarted: (payment: CardReaderPayment) => void,
   reload: () => unknown,
   onCancelled: () => void = () => undefined
@@ -40,7 +41,7 @@ export const useCardReaderPayment = (
   const run = async <T>(
     send: () => Promise<T>,
     onDone: (answer: T) => void,
-    problemOf: (error: unknown) => CardReaderProblem = cardReaderProblem
+    problemOf: (error: unknown, pickup: boolean) => CardReaderProblem = cardReaderProblem
   ) => {
     if (inFlight.current) {
       return;
@@ -54,7 +55,7 @@ export const useCardReaderPayment = (
         onDone(answer);
       }
     } catch (error) {
-      const next = problemOf(error);
+      const next = problemOf(error, pickup);
       if (mounted.current) {
         setProblem(next.message);
       }

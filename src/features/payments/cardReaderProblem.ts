@@ -1,8 +1,10 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { PaymentErrorBody } from "../../shared/api/payments";
 import { formatCents } from "../../shared/money/formatCents";
+import { billLabelInSentence } from "../../shared/realtime/billLabel";
+import { closedUnpaid, nothingToPay } from "./billPayment";
 
-const errorAnswer = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
+const paymentErrorAnswer = (error: unknown) => errorAnswer<PaymentErrorBody>(error);
 
 /** Why starting a card reader payment failed, and whether the bill on screen is out of date. */
 export type CardReaderProblem = { message: string; reloadsBill: boolean };
@@ -11,8 +13,8 @@ const detail = <T>(data: Partial<PaymentErrorBody> | undefined, key: string): T 
   (data?.details?.[key] ?? (data as Record<string, unknown> | undefined)?.[key]) as T | undefined;
 
 /** A contract error from `POST /sessions/:id/card-reader-payment` (or its test card), in words staff can act on. */
-export const cardReaderProblem = (error: unknown): CardReaderProblem => {
-  const answer = errorAnswer(error);
+export const cardReaderProblem = (error: unknown, pickup = false): CardReaderProblem => {
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { message: "Could not reach the server. Try again.", reloadsBill: false };
   }
@@ -21,7 +23,9 @@ export const cardReaderProblem = (error: unknown): CardReaderProblem => {
     case "BILL_PAID":
       return { message: "Already paid.", reloadsBill: true };
     case "BILL_EMPTY":
-      return { message: "Nothing to pay — close the table instead.", reloadsBill: true };
+      return { message: `${nothingToPay(pickup)}.`, reloadsBill: true };
+    case "SESSION_CLOSED":
+      return { message: `${closedUnpaid(pickup)}.`, reloadsBill: true };
     case "BILL_CHANGED": {
       const totalCents = detail<number>(data, "totalCents");
       const total = typeof totalCents === "number" ? ` — new total ${formatCents(totalCents)}` : "";
@@ -36,12 +40,14 @@ export const cardReaderProblem = (error: unknown): CardReaderProblem => {
       return { message, reloadsBill: true };
     }
     case "CARD_READER_BUSY": {
-      const tableNumber = detail<number | null>(data, "tableNumber");
+      const otherBill = billLabelInSentence({
+        kind: detail(data, "kind"),
+        tableNumber: detail(data, "tableNumber"),
+        pickupNumber: detail(data, "pickupNumber"),
+        guestName: detail(data, "guestName"),
+      });
       return {
-        message:
-          typeof tableNumber === "number"
-            ? `This reader is busy with table ${tableNumber}.`
-            : "The card reader is busy with another payment.",
+        message: otherBill ? `This reader is busy with ${otherBill}.` : "The card reader is busy with another payment.",
         reloadsBill: true,
       };
     }
@@ -65,14 +71,14 @@ export const cardReaderProblem = (error: unknown): CardReaderProblem => {
 };
 
 /** Why retrying a failed card reader payment did not start: as starting, or nothing left to retry (404). */
-export const retryProblem = (error: unknown): CardReaderProblem =>
-  errorAnswer(error)?.status === 404
+export const retryProblem = (error: unknown, pickup = false): CardReaderProblem =>
+  paymentErrorAnswer(error)?.status === 404
     ? { message: "There is no failed card reader payment to retry any more.", reloadsBill: true }
-    : cardReaderProblem(error);
+    : cardReaderProblem(error, pickup);
 
 /** Why cancelling a card reader payment failed; `reloadsBill` when the bill on screen is out of date. */
 export const cancelCardReaderProblem = (error: unknown): CardReaderProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { message: "Could not reach the server. Try again.", reloadsBill: false };
   }

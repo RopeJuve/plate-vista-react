@@ -13,7 +13,7 @@ import {
 const CancelTicketDialog = ({
   id,
   title,
-  tableNumber,
+  billName,
   open,
   onOpenChange,
   onConfirm,
@@ -21,7 +21,8 @@ const CancelTicketDialog = ({
   /** Tells apart the reason fields of the tickets on the rail. */
   id: string;
   title: string;
-  tableNumber: number;
+  /** Whose ticket it is: "Table 4". */
+  billName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The dialog closes once this settles, whatever the outcome; the caller reports errors. */
@@ -40,7 +41,7 @@ const CancelTicketDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Table {tableNumber} will see this reason on their bill.</DialogDescription>
+          <DialogDescription>{billName} will see this reason on their bill.</DialogDescription>
         </DialogHeader>
         <label htmlFor={`reason-${id}`} className="text-sm font-semibold">
           Reason

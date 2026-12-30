@@ -74,8 +74,9 @@ export const triggerUnauthorized = () => {
     new CustomEvent(AUTH_EVENTS.LOGOUT, { detail: { reason: "session-expired" } })
   );
 
-  const isGuestTable = /^\/r\/[^/]+\/t\//.test(window.location.pathname);
-  if (isGuestTable) {
+  // A staff login that ran out in this browser is no reason to take a guest's page away.
+  const isGuestPage = /^\/r\/[^/]+\/(t\/|pickup(\/|$))/.test(window.location.pathname);
+  if (isGuestPage) {
     return;
   }
 

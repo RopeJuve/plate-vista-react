@@ -13,15 +13,18 @@ const StepRow = ({
   className,
   showLabel = true,
   tone = "paper",
+  labels = ORDER_STATUS_LABEL,
 }: {
   status: OrderStatus;
   className?: string;
   showLabel?: boolean;
   tone?: "paper" | "steel";
+  /** What each status is called here, where that is not the staff's word for it. */
+  labels?: Record<OrderStatus, string>;
 }) => {
   const cancelled = status === "cancelled";
   const reached = cancelled ? -1 : STEPS.indexOf(status);
-  const label = ORDER_STATUS_LABEL[status];
+  const label = labels[status];
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -51,7 +54,7 @@ const StepRow = ({
       {showLabel && (
         <span
           className={cn(
-            "min-w-[4.5rem] text-right text-[0.7rem] font-bold uppercase tracking-[0.08em]",
+            "min-w-[4.5rem] whitespace-nowrap text-right text-[0.7rem] font-bold uppercase tracking-[0.08em]",
             status === "pending" && "text-signal-ink",
             (status === "ready" || status === "served") && (tone === "paper" ? "text-pass-ink" : "text-pass"),
             cancelled && "text-alert-ink line-through",

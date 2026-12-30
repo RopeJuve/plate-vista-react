@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 
 type OnlinePaymentsSwitchProps = {
   enabled: boolean;
@@ -21,25 +21,12 @@ const OnlinePaymentsSwitch = ({ enabled, saving, failedTo, onChange }: OnlinePay
       >
         Let guests pay online
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-labelledby="online-payments-switch-label"
+      <Switch
+        checked={enabled}
+        onCheckedChange={onChange}
         disabled={saving}
-        onClick={() => onChange(!enabled)}
-        className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60",
-          enabled ? "bg-pass" : "bg-ink/20"
-        )}
-      >
-        <span
-          className={cn(
-            "inline-block h-5 w-5 rounded-full bg-white shadow transition-transform",
-            enabled ? "translate-x-6" : "translate-x-1"
-          )}
-        />
-      </button>
+        aria-labelledby="online-payments-switch-label"
+      />
     </div>
     {!enabled && <p className="text-sm text-ink-soft">{"Guests can't pay online right now."}</p>}
     {failedTo !== null && (

@@ -64,6 +64,10 @@ export type Order = {
   createdAt?: string;
   tableNumber?: string | number;
   table?: { tableNumber?: string | number };
+  /** What its bill is for; a Pickup has a number instead of a table. */
+  kind?: "table" | "pickup";
+  pickupNumber?: number | null;
+  sessionId?: string;
 };
 
 export type OrderRow = {
@@ -74,6 +78,9 @@ export type OrderRow = {
   orderStatus?: string;
   location: string | number;
   orderId?: string;
+  /** The bill of a Pickup, which can be refunded; an order at a table cannot. */
+  pickupSessionId?: string;
+  refunded?: "full" | "part";
 };
 
 export type EmployeeRow = {

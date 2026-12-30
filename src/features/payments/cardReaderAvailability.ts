@@ -1,5 +1,6 @@
 import type { CardReader, CardReaderPayment, CardReaderUnavailableReason } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
+import { billLabelInSentence } from "../../shared/realtime/billLabel";
 import { READER_OFFLINE } from "./cardReaderAttempt";
 
 const UNAVAILABLE: Record<CardReaderUnavailableReason, string> = {
@@ -26,7 +27,8 @@ const readerChoice = (reader: CardReader): ReaderChoice => {
     return { reader, selectable: false, note: `${READER_OFFLINE} – check its Wi-Fi` };
   }
   if (reader.busyWith) {
-    return { reader, selectable: false, note: `Busy with table ${reader.busyWith.tableNumber}` };
+    const bill = billLabelInSentence(reader.busyWith);
+    return { reader, selectable: false, note: bill ? `Busy with ${bill}` : "Busy" };
   }
   return { reader, selectable: true, note: null };
 };
@@ -73,7 +75,7 @@ export const readerOnline = (bill: SessionBill, payment: CardReaderPayment): boo
 };
 
 /**
- * Why Retry can't go to the reader the attempt failed on (offline, or busy with another table), as the
+ * Why Retry can't go to the reader the attempt failed on (offline, or busy with another bill), as the
  * bill last reported it; `null` when it can, or when the bill doesn't list that reader (the server decides).
  */
 export const retryBlockedNote = (bill: SessionBill, payment: CardReaderPayment): string | null => {

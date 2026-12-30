@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, delay } from "msw";
 import { describe, expect, it } from "vitest";
 import ToastProvider from "../../../Components/ToastProvider";
-import { activeTse, activeTseWithFailures, failedSignatures } from "../../../mocks/fixtures/tse";
+import { activeTse, activeTseWithFailures, failedSignatures, pickupFailedSignature, refundFailedSignature } from "../../../mocks/fixtures/tse";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import { mockTseFailedResponse, mockTseResponse, mockTseRetryResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
@@ -172,5 +172,44 @@ describe("Kasse failed signatures", () => {
     await screen.findByRole("button", { name: "Activate TSE" });
     expect(screen.queryByTestId("failed-signatures-badge")).not.toBeInTheDocument();
     expect(loaded).toBe(false);
+  });
+});
+
+describe("Kasse failed signatures of Pickups", () => {
+  it("names the Pickup where a table's row has its number", async () => {
+    mockTseResponse(200, activeTseWithFailures);
+    mockTseFailedResponse(200, { items: [pickupFailedSignature, failedSignatures[1]] });
+    renderKasse();
+
+    await screen.findByRole("table");
+    expect(screen.getByRole("columnheader", { name: "Table or Pickup" })).toBeInTheDocument();
+    expect(within(rowWith("12,00")).getByText("Pickup 47")).toBeInTheDocument();
+    expect(within(rowWith("18,90")).getByText("7")).toBeInTheDocument();
+  });
+
+  it("shows a refund's as such, and signs it again as a refund", async () => {
+    mockTseResponse(200, activeTseWithFailures);
+    mockTseFailedResponse(200, { items: [refundFailedSignature] });
+    const retried: string[] = [];
+    server.use(
+      http.post(apiPaths.tseRetry, ({ request }) => {
+        retried.push(new URL(request.url).pathname);
+        return HttpResponse.json({ signature: { status: "SIGNED" } });
+      })
+    );
+    const user = renderKasse();
+
+    await screen.findByRole("table");
+    const row = within(rowWith("-12,00"));
+    expect(row.getByText("Refund")).toBeInTheDocument();
+    expect(row.getByText("Pickup 47")).toBeInTheDocument();
+    await user.click(row.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(retried[0]).toMatch(/\/REFUND\/refund-1\/retry$/));
+  });
+
+  it("keeps the column named Table while only tables are listed", async () => {
+    mockTseResponse(200, activeTseWithFailures);
+    renderKasse();
+    expect(await screen.findByRole("columnheader", { name: "Table" })).toBeInTheDocument();
   });
 });

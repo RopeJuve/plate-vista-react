@@ -4,7 +4,8 @@ import { useStateContext } from "../../contexts/ContextProvider";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSignOut } from "../../shared/auth/hooks/useSignOut";
 import { initialOf, staffName } from "../../shared/auth/staffName";
-import { links } from "../../data/data";
+import { linksFor } from "../../data/data";
+import { useRestaurantSettings } from "../../shared/restaurant-settings/RestaurantSettingsProvider";
 import { useFailedSignatureCount } from "../../features/kasse/hooks/useFailedSignatureCount";
 import { failedSignatureBadge } from "../../features/kasse/failedSignatures";
 import { Wordmark } from "../rail";
@@ -16,6 +17,7 @@ const Sidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
   const signOut = useSignOut();
   const navigate = useNavigate();
   const name = staffName(user, "Owner");
+  const { settings } = useRestaurantSettings();
   const { count: failedSignatures } = useFailedSignatureCount();
 
   const handleSignOut = () => {
@@ -42,7 +44,7 @@ const Sidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
       </div>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-3 pb-6 pt-2">
-        {links.map((group) => (
+        {linksFor(settings).map((group) => (
           <div key={group.title}>
             <p className="px-3 pb-2 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-steel-300">
               {group.title}

@@ -1,17 +1,19 @@
 import type {
+  BoardSession,
   BillUnfrozenReason,
   BoardTable,
   ClosedSession,
   Order,
   OrderStatus,
   ServerEvent,
-  Session,
   StaffBoard,
   Station,
   Ticket,
   WaiterCall,
 } from "../../shared/realtime/protocol";
 import { sumCents } from "../../shared/money/formatCents";
+import type { Payment } from "../../shared/api/payments";
+import { billLabel, isPickup, type BillLabel } from "../../shared/realtime/billLabel";
 import { ticketsOf, withStatusChange } from "../../shared/realtime/tickets";
 
 export type TrackedOrder = Order & { cancelReason?: string };
@@ -22,10 +24,12 @@ export type SessionPayment = { paymentId: string; signed: boolean };
 export type BoardState = {
   ordersById: Record<string, TrackedOrder>;
   orderIdsBySession: Record<string, string[]>;
-  sessionsById: Record<string, Session>;
+  /** Every open session: the tables' and the Pickups'. */
+  sessionsById: Record<string, BoardSession>;
+  /** Tables only: a Pickup has no table to be found by. */
   sessionIdByTable: Record<string, string>;
   tablesById: Record<string, BoardTable>;
-  /** Tables closed in the last 12 hours, newest first. */
+  /** Tables and Pickups closed in the last 12 hours, newest first. */
   recentlyClosed: ClosedSession[];
   /** Open sessions whose bill was paid, by session id. */
   paymentsBySession: Record<string, SessionPayment>;
@@ -73,10 +77,10 @@ const withOrder = (state: BoardState, order: TrackedOrder): BoardState => {
 export const applySnapshot = (board: StaffBoard): BoardState => {
   let state = emptyBoard();
   const sessionIdByTable: Record<string, string> = {};
-  const sessionsById: Record<string, Session> = {};
+  const sessionsById: Record<string, BoardSession> = {};
   board.sessions.forEach((session) => {
     sessionsById[session._id] = session;
-    if (session.status !== "closed") {
+    if (session.tableId && session.status !== "closed") {
       sessionIdByTable[session.tableId] = session._id;
     }
   });
@@ -97,10 +101,29 @@ export const applySnapshot = (board: StaffBoard): BoardState => {
     recentlyClosed: board.recentlyClosed.slice(0, MAX_RECENTLY_CLOSED),
     ready: true,
   };
-  board.orders.forEach((order) => {
+  board.orders.filter((order) => !order.held).forEach((order) => {
     state = withOrder(state, order);
   });
   return state;
+};
+
+const heardPayment = (payment: Payment): SessionPayment => ({
+  paymentId: payment.id,
+  signed: payment.signature.status === "SIGNED",
+});
+
+/** A Pickup as the server now shows it. One known to be paid never goes back to waiting. */
+const withPickup = (state: BoardState, session: BoardSession): BoardState => {
+  if (state.sessionsById[session._id]?.pickupNumber && !session.pickupNumber) {
+    return state;
+  }
+  return {
+    ...state,
+    sessionsById: { ...state.sessionsById, [session._id]: session },
+    paymentsBySession: session.payment
+      ? { ...state.paymentsBySession, [session._id]: heardPayment(session.payment) }
+      : state.paymentsBySession,
+  };
 };
 
 /** Forget that a session's bill is being paid on a card reader. */
@@ -136,10 +159,31 @@ const withSessionStatus = (state: BoardState, sessionId: string, status: "open" 
   return { ...state, sessionsById: { ...state.sessionsById, [sessionId]: { ...session, status } } };
 };
 
+/** What was given back of a Pickup, open or closed by now. The sum only grows, so an event heard twice changes nothing. */
+const withRefunded = (state: BoardState, sessionId: string, refundedCents: number): BoardState => {
+  const session = state.sessionsById[sessionId];
+  return {
+    ...state,
+    sessionsById:
+      session && refundedCents > (session.refundedCents ?? 0)
+        ? { ...state.sessionsById, [sessionId]: { ...session, refundedCents } }
+        : state.sessionsById,
+    recentlyClosed: state.recentlyClosed.map((entry) => {
+      const newlyRefunded = refundedCents - (entry.refundedCents ?? 0);
+      return entry._id === sessionId && newlyRefunded > 0
+        ? { ...entry, refundedCents, totalCents: Math.max(0, entry.totalCents - newlyRefunded) }
+        : entry;
+    }),
+  };
+};
+
 export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardState => {
   switch (event.event) {
     case "session.opened": {
       const session = event.data.session;
+      if (!session.tableId) {
+        return withPickup(state, session);
+      }
       const table = state.tablesById[session.tableId];
       return {
         ...state,
@@ -150,11 +194,14 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
           : state.tablesById,
       };
     }
+    case "pickup.updated":
+      return withPickup(state, event.data.session);
     case "order.created":
     case "order.updated": {
       const incoming = event.data.order;
       const current = state.ordersById[incoming._id];
-      if (!isNewer(current?.rev, incoming.rev)) {
+      // Nothing is cooked before payment: a held order is no station's ticket.
+      if (incoming.held || !isNewer(current?.rev, incoming.rev)) {
         return state;
       }
       return withOrder(state, {
@@ -215,15 +262,23 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
         paymentsBySession: { ...state.paymentsBySession, [sessionId]: { ...payment, signed: true } },
       };
     }
+    case "bill.refunded":
+      return withRefunded(state, event.data.sessionId, event.data.refundedCents);
     case "session.closed": {
       const { sessionId, tableId } = event.data;
       const ids = state.orderIdsBySession[sessionId] ?? [];
       const closedSession = state.sessionsById[sessionId];
-      const closedEntry: ClosedSession | null = closedSession
+      const table = tableId ? state.tablesById[tableId] : undefined;
+      // An unpaid Pickup was discarded: nothing happened that staff could look up.
+      const discarded = isPickup(closedSession) && !closedSession.pickupNumber;
+      const closedEntry: ClosedSession | null = closedSession && !discarded
         ? {
             _id: sessionId,
+            kind: closedSession.kind,
             tableId,
-            tableNumber: state.tablesById[tableId]?.tableNumber ?? closedSession.tableNumber,
+            tableNumber: table?.tableNumber ?? closedSession.tableNumber,
+            pickupNumber: closedSession.pickupNumber,
+            guestName: closedSession.guestName,
             status: "closed",
             openedAt: closedSession.openedAt,
             closedAt: new Date().toISOString(),
@@ -231,6 +286,7 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
               const order = state.ordersById[id];
               return order && order.status !== "cancelled" ? total + order.totalCents : total;
             }, 0),
+            refundedCents: closedSession.refundedCents,
           }
         : null;
       const recentlyClosed = closedEntry
@@ -248,12 +304,13 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
       const sessionsById = { ...state.sessionsById };
       delete sessionsById[sessionId];
       const sessionIdByTable = { ...state.sessionIdByTable };
-      delete sessionIdByTable[tableId];
+      if (tableId) {
+        delete sessionIdByTable[tableId];
+      }
       const paymentsBySession = { ...state.paymentsBySession };
       delete paymentsBySession[sessionId];
       const waiterCallsBySession = { ...state.waiterCallsBySession };
       delete waiterCallsBySession[sessionId];
-      const table = state.tablesById[tableId];
       return {
         ...state,
         ordersById,
@@ -264,7 +321,7 @@ export const applyServerEvent = (state: BoardState, event: ServerEvent): BoardSt
         paymentsBySession,
         waiterCallsBySession,
         tablesById: table
-          ? { ...state.tablesById, [tableId]: { ...table, status: "vacant" } }
+          ? { ...state.tablesById, [table._id]: { ...table, status: "vacant" } }
           : state.tablesById,
       };
     }
@@ -279,13 +336,16 @@ export type BoardAction =
   /** The socket dropped: the server sends the calls still open again once it reconnects. */
   | { type: "disconnected" };
 
+const openSessionIds = (state: BoardState): Set<string> =>
+  new Set(Object.values(state.sessionsById).filter(({ status }) => status !== "closed").map(({ _id }) => _id));
+
 /**
  * Payments after a reload: a session the snapshot reports a `payment` for (or
  * `null`, unpaid) takes that; an API without the field leaves the payments the
- * board already heard about on, for tables that are still open.
+ * board already heard about on, for sessions that are still open.
  */
 const withPayments = (next: BoardState, known: BoardState, board: StaffBoard): BoardState => {
-  const open = new Set(Object.values(next.sessionIdByTable));
+  const open = openSessionIds(next);
   const paymentsBySession = Object.fromEntries(
     Object.entries(known.paymentsBySession).filter(([sessionId]) => open.has(sessionId))
   );
@@ -297,14 +357,14 @@ const withPayments = (next: BoardState, known: BoardState, board: StaffBoard): B
       delete paymentsBySession[_id];
       return;
     }
-    paymentsBySession[_id] = { paymentId: payment.id, signed: payment.signature.status === "SIGNED" };
+    paymentsBySession[_id] = heardPayment(payment);
   });
   return { ...next, paymentsBySession };
 };
 
 /** Calls heard before or during a reload stay, for tables the snapshot still shows open. */
 const withWaiterCalls = (next: BoardState, known: BoardState): BoardState => {
-  const open = new Set(Object.values(next.sessionIdByTable));
+  const open = openSessionIds(next);
   return {
     ...next,
     waiterCallsBySession: Object.fromEntries(
@@ -384,8 +444,13 @@ export type ListedTicket = {
   ticket: Ticket;
   /** The order has a ticket at the other station too. */
   split: boolean;
-  tableNumber: number;
+  label: BillLabel;
+  /** When the stations were asked for it: a Pickup's order counts from its payment, not from when it was entered. */
+  since: string;
 };
+
+const tableOf = (state: BoardState, order: Order): BoardTable | undefined =>
+  order.tableId ? state.tablesById[order.tableId] : undefined;
 
 /** The rail hangs one chit per ticket: an order with drinks and food shows as two. */
 export const listTickets = (
@@ -397,6 +462,11 @@ export const listTickets = (
   return Object.values(state.ordersById)
     .flatMap((order) => {
       const tickets = ticketsOf(order);
+      const session = state.sessionsById[order.sessionId];
+      const label = isPickup(session) || !order.tableId
+        ? billLabel({ kind: "pickup", pickupNumber: session?.pickupNumber })
+        : billLabel({ tableNumber: tableOf(state, order)?.tableNumber ?? session?.tableNumber ?? 0 });
+      const since = (isPickup(session) && session.payment?.paidAt) || order.createdAt;
       return tickets
         .filter((ticket) => allowed.has(ticket.status))
         .filter((ticket) => station === "all" || ticket.station === station)
@@ -404,13 +474,11 @@ export const listTickets = (
           order,
           ticket,
           split: tickets.length > 1,
-          tableNumber:
-            state.tablesById[order.tableId]?.tableNumber ??
-            state.sessionsById[order.sessionId]?.tableNumber ??
-            0,
+          label,
+          since,
         }));
     })
-    .sort((a, b) => a.order.createdAt.localeCompare(b.order.createdAt));
+    .sort((a, b) => a.since.localeCompare(b.since));
 };
 
 export type TableSummary = {
@@ -427,7 +495,7 @@ export type TableSummary = {
 export const summariseTables = (state: BoardState): Record<string, TableSummary> => {
   const byTable: Record<string, TableSummary> = {};
   Object.values(state.ordersById).forEach((order) => {
-    if (order.status === "cancelled") {
+    if (!order.tableId || order.status === "cancelled") {
       return;
     }
     const summary = (byTable[order.tableId] ??= { open: 0, ready: 0, totalCents: 0, oldestOpenAt: "" });
@@ -469,7 +537,7 @@ export const tableCheck = (state: BoardState, tableId: string): TableCheck => {
   return {
     table: state.tablesById[tableId],
     sessionId,
-    joinCode: sessionId ? state.sessionsById[sessionId]?.joinCode : undefined,
+    joinCode: sessionId ? state.sessionsById[sessionId]?.joinCode ?? undefined : undefined,
     orders,
     totalCents: sumCents(orders.map((order) => order.totalCents)),
   };

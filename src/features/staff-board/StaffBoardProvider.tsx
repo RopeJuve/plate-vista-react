@@ -13,6 +13,8 @@ import { useRealtime } from "../../shared/realtime/RealtimeProvider";
 import type { ServerEvent, StaffBoard } from "../../shared/realtime/protocol";
 import { notify } from "../../utils/notify";
 import { boardReducer, emptyBoard, type BoardState } from "./boardState";
+import { useRefundFailedAlert } from "./hooks/useRefundFailedAlert";
+import { useRefundedItemsAlert } from "./hooks/useRefundedItemsAlert";
 import { useSignFailedAlert } from "./hooks/useSignFailedAlert";
 
 type StaffBoardValue = {
@@ -50,13 +52,15 @@ const asBoard = (data: unknown): StaffBoard => {
 export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
   const { status, subscribe, request } = useRealtime();
   const [state, setState] = useState<BoardState>(emptyBoard);
-  const waiterCallsRef = useRef(state.waiterCallsBySession);
-  waiterCallsRef.current = state.waiterCallsBySession;
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [failedAttempts, setFailedAttempts] = useState(0);
   const hydratingRef = useRef(false);
   const queueRef = useRef<ServerEvent[]>([]);
   const generationRef = useRef(0);
   useSignFailedAlert();
+  useRefundFailedAlert();
+  useRefundedItemsAlert(stateRef);
 
   const dispatchEvent = useCallback((event: ServerEvent) => {
     setState((current) => boardReducer(current, { type: "event", event }));
@@ -84,17 +88,19 @@ export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
   useEffect(() => {
     const offs = [
       subscribe("session.opened", (data) => enqueue({ event: "session.opened", data })),
+      subscribe("pickup.updated", (data) => enqueue({ event: "pickup.updated", data })),
       subscribe("order.created", (data) => enqueue({ event: "order.created", data })),
       subscribe("order.updated", (data) => enqueue({ event: "order.updated", data })),
       subscribe("order.statusChanged", (data) => enqueue({ event: "order.statusChanged", data })),
       subscribe("session.closed", (data) => enqueue({ event: "session.closed", data })),
       subscribe("bill.paid", (data) => enqueue({ event: "bill.paid", data })),
+      subscribe("bill.refunded", (data) => enqueue({ event: "bill.refunded", data })),
       subscribe("payment.signed", (data) => enqueue({ event: "payment.signed", data })),
       subscribe("bill.frozen", (data) => enqueue({ event: "bill.frozen", data })),
       subscribe("bill.unfrozen", (data) => enqueue({ event: "bill.unfrozen", data })),
       subscribe("waiter.called", (data) => {
         // The server repeats open calls on every reconnect; only a new one is news.
-        if (!waiterCallsRef.current[data.sessionId]) {
+        if (!stateRef.current.waiterCallsBySession[data.sessionId]) {
           notify(data.tableNumber ? `Table ${data.tableNumber} is calling a waiter` : "A table is calling a waiter", "info");
         }
         enqueue({ event: "waiter.called", data });

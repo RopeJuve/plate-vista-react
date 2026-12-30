@@ -2,7 +2,7 @@ import type { Receipt } from "../../shared/api/payments";
 import { formatReceiptDateTime, formatServicePeriod } from "./receipt";
 import { ReceiptField, ReceiptFields } from "./ReceiptFields";
 
-/** The "Beleg" block: which receipt this is, for which table and which stretch of the visit. */
+/** The "Beleg" block: which receipt this is, for which table or Pickup and which stretch of the visit. */
 const ReceiptMeta = ({ receipt }: { receipt: Receipt }) => (
   <section aria-labelledby="receipt-title" className="space-y-3">
     <h2 id="receipt-title" className="text-center text-xl font-black tracking-[-0.02em]">
@@ -14,6 +14,9 @@ const ReceiptMeta = ({ receipt }: { receipt: Receipt }) => (
       </ReceiptField>
       <ReceiptField label="Datum">{formatReceiptDateTime(receipt.paidAt)}</ReceiptField>
       {receipt.tableNumber != null && <ReceiptField label="Tisch">{receipt.tableNumber}</ReceiptField>}
+      {receipt.kind === "pickup" && receipt.pickupNumber != null && (
+        <ReceiptField label="Abholnummer">{receipt.pickupNumber}</ReceiptField>
+      )}
       <ReceiptField label="Leistungszeitraum">{formatServicePeriod(receipt.servicePeriod)}</ReceiptField>
     </ReceiptFields>
   </section>

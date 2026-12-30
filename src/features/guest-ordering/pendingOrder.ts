@@ -1,4 +1,4 @@
-import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import type { OrderCreateItemInput, PickupInput } from "../../shared/realtime/protocol";
 import type { CartLine } from "./types";
 
 export type PendingOrder = {
@@ -6,7 +6,12 @@ export type PendingOrder = {
   items: OrderCreateItemInput[];
   fingerprint: string;
   tableId?: string;
+  /** Set for a counter order, which has no table. */
+  pickup?: PickupInput;
 };
+
+/** Who a staff order is for: a table, or a guest at the counter. A guest's own order names neither. */
+export type OrderFor = Pick<PendingOrder, "tableId" | "pickup">;
 
 export const toOrderItems = (lines: CartLine[]): OrderCreateItemInput[] =>
   lines.map((line) => ({
@@ -15,14 +20,15 @@ export const toOrderItems = (lines: CartLine[]): OrderCreateItemInput[] =>
     notes: line.notes,
   }));
 
-export const cartFingerprint = (items: OrderCreateItemInput[]): string =>
-  JSON.stringify(
-    items.map((item) => ({
-      productId: item.productId,
-      quantity: item.quantity,
-      notes: item.notes ?? "",
-    }))
-  );
+/** What makes two submissions the same order. A counter order under another name is a different one. */
+export const cartFingerprint = (items: OrderCreateItemInput[], pickup?: PickupInput): string => {
+  const lines = items.map((item) => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    notes: item.notes ?? "",
+  }));
+  return JSON.stringify(pickup ? { lines, guestName: pickup.guestName ?? "" } : lines);
+};
 
 /**
  * Keeps the same clientOrderId until the cart contents change.
@@ -31,9 +37,9 @@ export const cartFingerprint = (items: OrderCreateItemInput[]): string =>
 export const resolveClientOrderId = (
   stored: PendingOrder | null,
   items: OrderCreateItemInput[],
-  tableId?: string
+  { tableId, pickup }: OrderFor = {}
 ): PendingOrder => {
-  const fingerprint = cartFingerprint(items);
+  const fingerprint = cartFingerprint(items, pickup);
   if (stored && stored.fingerprint === fingerprint) {
     return tableId ? { ...stored, tableId } : stored;
   }
@@ -42,6 +48,7 @@ export const resolveClientOrderId = (
     items,
     fingerprint,
     tableId,
+    pickup,
   };
 };
 
@@ -71,9 +78,9 @@ export const clearPending = (key: string) => {
   localStorage.removeItem(storageKey(key));
 };
 
-export const invalidatePendingIfCartChanged = (key: string, items: OrderCreateItemInput[]) => {
+export const invalidatePendingIfCartChanged = (key: string, items: OrderCreateItemInput[], pickup?: PickupInput) => {
   const pending = loadPending(key);
-  if (pending && pending.fingerprint !== cartFingerprint(items)) {
+  if (pending && pending.fingerprint !== cartFingerprint(items, pickup)) {
     clearPending(key);
   }
 };

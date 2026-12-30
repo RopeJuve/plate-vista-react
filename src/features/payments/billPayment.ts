@@ -1,3 +1,4 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { PaymentErrorBody, PaymentMethod } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
 
@@ -28,6 +29,18 @@ export const cardMethodDetail = (method: PaymentMethod) => CARD_METHOD[method] ?
 /** Only an unpaid bill with something on it can be paid; an empty one is closed instead. */
 export const canPayBill = (bill: SessionBill) => !bill.payment && bill.totalCents > 0;
 
+/** What staff read about a bill with nothing on it. A Pickup has no table to close. */
+export const nothingToPay = (pickup: boolean) =>
+  pickup ? "Nothing to pay — discard the order instead" : "Nothing to pay — close the table instead";
+
+/** What staff read when the bill can't be paid any more. Only an unpaid Pickup closes without a payment by being discarded. */
+export const closedUnpaid = (pickup: boolean) =>
+  pickup ? "This order was discarded, so it can't be paid" : "This bill was closed, so it can't be paid";
+
+/** The bill is frozen while a payment runs, online or on a card reader, so its orders can't change. */
+export const isBillBeingPaid = (bill: SessionBill) =>
+  !bill.payment && (Boolean(bill.freeze) || bill.cardReaderPayment?.status === "IN_PROGRESS");
+
 /**
  * A guest is paying this bill online right now, so it is frozen; staff may still record cash or card.
  * A bill frozen for a card reader payment is not (a server before 2.7 sends no `freeze`: online).
@@ -43,25 +56,25 @@ export type PayProblem =
   | { kind: "BILL_CHANGED"; totalCents?: number }
   | { kind: "BILL_PAID" }
   | { kind: "BILL_PAYING_ONLINE" }
+  | { kind: "SESSION_CLOSED" }
   | { kind: "TSE_NOT_ACTIVE" }
   | { kind: "BILL_EMPTY" }
   | { kind: "NETWORK" }
   | { kind: "FAILED" };
 
-const errorAnswer = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
+const paymentErrorAnswer = (error: unknown) => errorAnswer<PaymentErrorBody>(error);
 
 /**
  * 409 BILL_PAYING_ONLINE from paying, closing or unfreezing: the guest's online payment
  * was already going through, so the bill is about to be paid online.
  */
 export const billPayingOnline = (error: unknown) => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   return answer?.status === 409 && answer.data?.code === "BILL_PAYING_ONLINE";
 };
 
 export const payProblem = (error: unknown): PayProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { kind: "NETWORK" };
   }
@@ -76,6 +89,9 @@ export const payProblem = (error: unknown): PayProblem => {
   if (answer.status === 409 && code === "BILL_PAYING_ONLINE") {
     return { kind: "BILL_PAYING_ONLINE" };
   }
+  if (answer.status === 409 && code === "SESSION_CLOSED") {
+    return { kind: "SESSION_CLOSED" };
+  }
   if (answer.status === 412 && code === "TSE_NOT_ACTIVE") {
     return { kind: "TSE_NOT_ACTIVE" };
   }
@@ -89,8 +105,8 @@ export const payProblem = (error: unknown): PayProblem => {
 export const canRetryPayment = (problem: PayProblem) => problem.kind === "NETWORK" || problem.kind === "FAILED";
 
 /** The answer means the bill on screen is out of date (or about to be paid online), so it is loaded again. */
-export const reloadsBill = (problem: PayProblem) =>
-  problem.kind === "BILL_CHANGED" || problem.kind === "BILL_PAID" || problem.kind === "BILL_PAYING_ONLINE";
+export const reloadsBill = ({ kind }: PayProblem) =>
+  kind === "BILL_CHANGED" || kind === "BILL_PAID" || kind === "BILL_PAYING_ONLINE" || kind === "SESSION_CLOSED";
 
 /** The guest-facing receipt page for a payment. */
 export const receiptPath = (receiptToken: string) => `/receipt/${encodeURIComponent(receiptToken)}`;

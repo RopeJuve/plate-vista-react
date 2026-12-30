@@ -1,4 +1,5 @@
 import { eurosToCents } from "../../shared/money/formatCents";
+import { billLabelText } from "../../shared/realtime/billLabel";
 import type { Order, OrderRow } from "../../types";
 import { unwrapList } from "../guest-ordering/menu";
 
@@ -37,10 +38,30 @@ const orderTotalCents = (order: Order): number => {
   return typeof order.totalPrice === "number" ? eurosToCents(order.totalPrice) : 0;
 };
 
+type RefundableItem = { quantity?: number; refundedQuantity?: number; unitPriceCents?: number };
+
+/** Whether an order's items were refunded: all that cost something, or some of them. */
+const orderRefunded = (order: Order): OrderRow["refunded"] => {
+  const paid = ((order as { items?: RefundableItem[] }).items ?? []).filter(({ unitPriceCents }) => unitPriceCents !== 0);
+  if (!paid.some(({ refundedQuantity }) => refundedQuantity)) {
+    return undefined;
+  }
+  return paid.every(({ quantity = 0, refundedQuantity = 0 }) => refundedQuantity >= quantity) ? "full" : "part";
+};
+
+const orderLocation = (order: Order, tableNumbersById: Record<string, number>): string | number =>
+  order.kind === "pickup"
+    ? billLabelText({ kind: "pickup", pickupNumber: order.pickupNumber })
+    : order.tableNumber ??
+      order.table?.tableNumber ??
+      tableNumbersById[String((order as { tableId?: string }).tableId ?? "")] ??
+      "";
+
 /**
  * Orders as rows of the admin's order table. A protocol order carries only
  * `tableId`, so the table number is resolved against `tableNumbersById`;
- * legacy payloads that already embed the number still win.
+ * legacy payloads that already embed the number still win. A Pickup has no table
+ * and shows its Pickup Number there.
  */
 export const toOrderRows = (orders: Order[] = [], tableNumbersById: Record<string, number> = {}): OrderRow[] =>
   orders.map((order) => {
@@ -51,12 +72,10 @@ export const toOrderRows = (orders: Order[] = [], tableNumbersById: Record<strin
       quantity: menuItems.reduce((total, item) => total + (item.quantity || 0), 0),
       totalPrice: orderTotalCents(order),
       orderStatus: (order as { status?: string }).status || order.orderStatus,
-      location:
-        order.tableNumber ??
-        order.table?.tableNumber ??
-        tableNumbersById[String((order as { tableId?: string }).tableId ?? "")] ??
-        "",
+      location: orderLocation(order, tableNumbersById),
       orderId: order._id,
+      pickupSessionId: order.kind === "pickup" ? order.sessionId : undefined,
+      refunded: orderRefunded(order),
     };
   });
 

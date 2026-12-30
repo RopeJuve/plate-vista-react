@@ -1,4 +1,5 @@
 import type { OrderRow } from "../../types";
+import RefundMark from "../refunds/RefundMark";
 import { orderStatusBadge } from "./orderStatusBadge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -41,3 +42,15 @@ export const OrderStatusCell = ({ status }: { status?: string }) => {
     </span>
   );
 };
+
+/** What of an order was refunded, and for a Pickup the way to its refunds. */
+export const OrderRefundCell = ({ order, onOpen }: { order: OrderRow; onOpen: () => void }) => (
+  <span className="flex items-center gap-2">
+    <RefundMark extent={order.refunded ?? null} />
+    {order.pickupSessionId && (
+      <Button type="button" variant="outline" size="sm" onClick={onOpen} aria-label={`Refunds of ${order.location}`}>
+        Refunds
+      </Button>
+    )}
+  </span>
+);

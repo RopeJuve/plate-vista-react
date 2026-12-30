@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { ReceiptSignature } from "../../shared/api/payments";
-import { useQrCodeSrc } from "./hooks/useQrCodeSrc";
+import { useQrCodeSrc } from "../../shared/links/hooks/useQrCodeSrc";
 import { formatReceiptDateTime } from "./receipt";
 
 const Field = ({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) => (

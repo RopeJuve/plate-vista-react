@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hoursIssues } from "../features/restaurant-profile/openingHours";
+import { RESTAURANT_TYPES } from "../shared/restaurant-settings/restaurantSettings";
 import { WEEKDAYS } from "../features/restaurant-profile/types";
 
 export const ownerLoginSchema = z.object({
@@ -28,6 +29,7 @@ export const registerSchema = z.object({
 export type RegisterValues = z.infer<typeof registerSchema>;
 
 export const restaurantRegisterSchema = z.object({
+  type: z.enum(RESTAURANT_TYPES),
   restaurantName: z.string().min(1, "Restaurant name is required"),
   slug: z
     .string()

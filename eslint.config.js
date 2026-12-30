@@ -91,6 +91,7 @@ export default [
             "useGuestBill",
             "useMenu",
             "useStaffBoard",
+            "useRestaurantSettings",
           ],
         },
       ],

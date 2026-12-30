@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Coins, ReceiptText, ShoppingCart, Soup, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Coins, ReceiptText, ShoppingCart, Soup, type LucideIcon } from "lucide-react";
 import { bestEmployees } from "../data/data";
 import LineChart from "../Components/AdminComponents/Charts/LineChart";
 import { Header } from "../Components/AdminComponents";
 import { Chit } from "../Components/rail";
 import { formatCents } from "../shared/money/formatCents";
-import { consumeOnboarding, dismissOnboarding } from "../features/admin/onboarding";
+import OnboardingCard from "../features/admin/OnboardingCard";
 import RangeSelect from "../features/stats/RangeSelect";
 import { useSalesByDate, useSummary } from "../features/stats/hooks/useStats";
 import { rangeLabel, xFormatFor, type StatsRange } from "../features/stats/statsRange";
@@ -19,7 +19,6 @@ const Overview = () => {
   const [range, setRange] = useState<StatsRange>("7d");
   const { data: summary } = useSummary(range);
   const { revenue } = useSalesByDate(range);
-  const [showOnboarding, setShowOnboarding] = useState(() => consumeOnboarding());
   const navigate = useNavigate();
 
   // The report reads like a till: money first, then covers, then what sold.
@@ -45,43 +44,7 @@ const Overview = () => {
     <div>
       <Header title="Overview" description={today} />
 
-      {showOnboarding && (
-        <div className="mb-6 flex items-start gap-4 rounded-xl bg-ink p-5 text-paper">
-          <div className="flex-1">
-            <p className="text-lg font-bold">Your restaurant is ready.</p>
-            <p className="mt-1 text-sm text-paper/75">
-              Create your first table and menu item, then print its QR code so guests can order.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="h-9 rounded-md bg-signal px-3 text-sm font-semibold text-ink hover:bg-signal-deep"
-                onClick={() => navigate("/admin/tables")}
-              >
-                Add a table
-              </button>
-              <button
-                type="button"
-                className="h-9 rounded-md bg-white/10 px-3 text-sm font-semibold hover:bg-white/15"
-                onClick={() => navigate("/admin/menu")}
-              >
-                Add a menu item
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="grid h-9 w-9 place-items-center rounded-md text-paper/70 hover:bg-white/10 hover:text-paper"
-            aria-label="Dismiss"
-            onClick={() => {
-              dismissOnboarding();
-              setShowOnboarding(false);
-            }}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <OnboardingCard />
 
       <div className="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
         <Chit lift="paper" innerClassName="bg-white px-6 pt-6">

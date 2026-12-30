@@ -3,8 +3,8 @@ import { useOrder } from "../../contexts/OrderContext";
 import { useMenu } from "../../features/guest-ordering/MenuProvider";
 import { QtyStepper } from "../rail";
 
-/** What staff have tapped in for this table and not sent to the kitchen yet. */
-const UnsentLines = () => {
+/** What staff have tapped in and not sent to the kitchen yet. */
+const UnsentLines = ({ title: heading = "Not sent yet" }: { title?: string }) => {
   const { pad, setQuantity, removeLine } = useOrder();
   const { itemsById } = useMenu();
 
@@ -14,7 +14,7 @@ const UnsentLines = () => {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-signal-ink">Not sent yet</h3>
+      <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-signal-ink">{heading}</h3>
       <ul className="space-y-2">
         {pad.map((line) => {
           const title = itemsById[line.productId]?.title || "Item";

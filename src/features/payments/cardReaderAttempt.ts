@@ -26,11 +26,13 @@ const FAILURE_TITLES: Partial<Record<PaymentFailureReason, string>> = {
 export const cardReaderFailureTitle = (failure: CardReaderPayment["failure"]): string =>
   (failure && FAILURE_TITLES[failure.reason]) || failure?.message || "The card reader payment failed.";
 
-const ENDED: Partial<Record<BillUnfrozenReason, string>> = {
+const ENDED: Partial<Record<Exclude<BillUnfrozenReason, "STAFF_PAYMENT">, string>> = {
   CANCELLED: "The card reader payment was cancelled.",
   EXPIRED: "The card reader payment timed out: no card was presented.",
-  STAFF_PAYMENT: "The card reader payment was stopped: staff recorded a payment or closed the table.",
 };
 
 /** What staff read when a card reader payment ends unpaid (a declined card is told elsewhere). */
-export const cardReaderEndedNote = (reason: BillUnfrozenReason): string | null => ENDED[reason] ?? null;
+export const cardReaderEndedNote = (reason: BillUnfrozenReason, pickup = false): string | null =>
+  reason === "STAFF_PAYMENT"
+    ? `The card reader payment was stopped: staff recorded a payment or ${pickup ? "discarded the order" : "closed the table"}.`
+    : ENDED[reason] ?? null;
