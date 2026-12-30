@@ -1,23 +1,28 @@
-import { LayoutGrid, ReceiptText } from "lucide-react";
+import { LayoutGrid, ReceiptText, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useRealtime } from "../../shared/realtime/RealtimeProvider";
+import type { BarView } from "../../features/staff-board/barViews";
 import { Lamp, Wordmark } from "../rail";
 import StaffChip from "./StaffChip";
 import { cn } from "@/lib/utils";
 
-const TABS = [
-  { id: "dineIn", label: "Dine In", icon: LayoutGrid },
-  { id: "orders", label: "Orders", icon: ReceiptText },
-] as const;
+const TABS: Record<BarView, { label: string; icon: typeof LayoutGrid }> = {
+  tables: { label: "Dine In", icon: LayoutGrid },
+  pickups: { label: "Pickups", icon: ShoppingBag },
+  orders: { label: "Orders", icon: ReceiptText },
+};
 
 const BarPageNav = ({
+  views,
   selected,
   setSelected,
   counts,
 }: {
-  selected: string;
-  setSelected: (tab: string) => void;
-  counts?: Partial<Record<(typeof TABS)[number]["id"], number>>;
+  /** The tabs to offer; a restaurant without tables has none for them. */
+  views: BarView[];
+  selected: BarView;
+  setSelected: (view: BarView) => void;
+  counts?: Partial<Record<BarView, number>>;
 }) => {
   const { status } = useRealtime();
   return (
@@ -33,7 +38,8 @@ const BarPageNav = ({
           aria-label="Board view"
           className="order-last flex w-full rounded-lg bg-steel-800 p-1 sm:order-none sm:ml-4 sm:w-auto"
         >
-          {TABS.map(({ id, label, icon: Icon }) => {
+          {views.map((id) => {
+            const { label, icon: Icon } = TABS[id];
             const active = selected === id;
             const count = counts?.[id];
             return (

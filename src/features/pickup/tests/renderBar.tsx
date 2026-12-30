@@ -1,0 +1,42 @@
+import { render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { Route, Routes } from "react-router-dom";
+import ToastProvider from "../../../Components/ToastProvider";
+import { pickupBoards, pickupMenu } from "../../../mocks/fixtures/pickups";
+import { restaurantSettings } from "../../../mocks/fixtures/restaurantSettings";
+import { mockRestaurantSettings, mockStaffBoardResponse } from "../../../mocks/overrides";
+import { server } from "../../../mocks/server";
+import BarRoutes from "../../../pages/BarRoutes";
+import type { RestaurantSettings } from "../../../shared/restaurant-settings/restaurantSettings";
+import type { StaffBoard } from "../../../shared/realtime/protocol";
+import { saveTokens } from "../../../shared/api/tokens";
+import { createMockRealtime } from "../../../test/mockRealtime";
+import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
+
+/** The staff screens under /bar as the app routes them, for a signed-in member of the bar. */
+export const renderBar = ({
+  path = "/bar",
+  board = pickupBoards.none,
+  settings = restaurantSettings.imbiss,
+}: { path?: string; board?: StaffBoard; settings?: RestaurantSettings } = {}) => {
+  saveTokens({ accessToken: "staff-token" });
+  mockRestaurantSettings(settings);
+  mockStaffBoardResponse(200, board);
+  server.use(
+    http.get("*/menu-items", () => HttpResponse.json(pickupMenu)),
+    http.get("*/menu-items/category", () => HttpResponse.json(["Pizza", "Drinks"]))
+  );
+  const realtime = createMockRealtime();
+  const user = userEvent.setup();
+  render(
+    <ToastProvider>
+      <RealtimeTestProviders realtime={realtime} path={path}>
+        <Routes>
+          <Route path="/bar/*" element={<BarRoutes />} />
+        </Routes>
+      </RealtimeTestProviders>
+    </ToastProvider>
+  );
+  return { user, realtime };
+};

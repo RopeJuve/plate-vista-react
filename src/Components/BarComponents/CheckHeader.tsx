@@ -1,23 +1,23 @@
 import { ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** The top of a table's check: which table, its seats and join code, and the toggle that opens the sheet on phones. */
+/** The top of a check: whose it is, a table's seats and join code, and the toggle that opens the sheet on phones. */
 const CheckHeader = ({
-  tableNumber,
+  title,
   capacity,
   joinCode,
   sheetOpen,
   onToggleSheet,
 }: {
-  tableNumber?: number;
+  title: string;
   capacity?: number;
   joinCode?: string;
   sheetOpen: boolean;
   onToggleSheet: () => void;
 }) => (
   <header className="flex items-center gap-3 px-5 pb-3 pt-4">
-    <h2 id="check-title" className="text-2xl font-black tracking-[-0.02em]">
-      {`Table ${tableNumber ?? ""}`.trim()}
+    <h2 id="check-title" className="min-w-0 truncate text-2xl font-black tracking-[-0.02em]">
+      {title}
     </h2>
     {capacity ? (
       <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-soft">{capacity} seats</span>

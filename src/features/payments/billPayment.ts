@@ -43,6 +43,7 @@ export type PayProblem =
   | { kind: "BILL_CHANGED"; totalCents?: number }
   | { kind: "BILL_PAID" }
   | { kind: "BILL_PAYING_ONLINE" }
+  | { kind: "SESSION_CLOSED" }
   | { kind: "TSE_NOT_ACTIVE" }
   | { kind: "BILL_EMPTY" }
   | { kind: "NETWORK" }
@@ -76,6 +77,9 @@ export const payProblem = (error: unknown): PayProblem => {
   if (answer.status === 409 && code === "BILL_PAYING_ONLINE") {
     return { kind: "BILL_PAYING_ONLINE" };
   }
+  if (answer.status === 409 && code === "SESSION_CLOSED") {
+    return { kind: "SESSION_CLOSED" };
+  }
   if (answer.status === 412 && code === "TSE_NOT_ACTIVE") {
     return { kind: "TSE_NOT_ACTIVE" };
   }
@@ -89,8 +93,8 @@ export const payProblem = (error: unknown): PayProblem => {
 export const canRetryPayment = (problem: PayProblem) => problem.kind === "NETWORK" || problem.kind === "FAILED";
 
 /** The answer means the bill on screen is out of date (or about to be paid online), so it is loaded again. */
-export const reloadsBill = (problem: PayProblem) =>
-  problem.kind === "BILL_CHANGED" || problem.kind === "BILL_PAID" || problem.kind === "BILL_PAYING_ONLINE";
+export const reloadsBill = ({ kind }: PayProblem) =>
+  kind === "BILL_CHANGED" || kind === "BILL_PAID" || kind === "BILL_PAYING_ONLINE" || kind === "SESSION_CLOSED";
 
 /** The guest-facing receipt page for a payment. */
 export const receiptPath = (receiptToken: string) => `/receipt/${encodeURIComponent(receiptToken)}`;
