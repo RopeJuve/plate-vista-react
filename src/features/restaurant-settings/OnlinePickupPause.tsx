@@ -3,7 +3,6 @@ import { useAuth } from "../../contexts/AuthContext";
 import { isOwnerOrAdmin } from "../../shared/auth/roles";
 import { useRestaurantSettings } from "../../shared/restaurant-settings/RestaurantSettingsProvider";
 import { useChangeSettings } from "./hooks/useChangeSettings";
-import { useSettingsRefresh } from "./hooks/useSettingsRefresh";
 import OnlinePickupLamp from "./OnlinePickupLamp";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +14,6 @@ const OnlinePickupPause = ({ explained = false }: { /** Also says what pausing d
   const { user } = useAuth();
   const { settings } = useRestaurantSettings();
   const { saving, change, problemWith } = useChangeSettings();
-  useSettingsRefresh();
   const paused = settings.onlinePickupPaused;
   const problem = problemWith("onlinePickupPaused");
   const Icon = paused ? Play : Pause;

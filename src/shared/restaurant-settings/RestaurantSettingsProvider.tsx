@@ -1,10 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import Loading from "../../pages/Loading";
+import { useLoadedSettings } from "./hooks/useLoadedSettings";
+import { useSettingsRefresh } from "./hooks/useSettingsRefresh";
+import { lastSettings } from "./lastSettings";
 import { DEFAULT_SETTINGS, type RestaurantSettings } from "./restaurantSettings";
-import { fetchSettings } from "./settingsApi";
 
 type RestaurantSettingsValue = {
-  /** Always usable: tables on and pickup off when they could not be loaded. */
+  /** Always usable: when they could not be loaded, those this device saw last, else tables on and pickup off. */
   settings: RestaurantSettings;
   /** True when `settings` is only that assumption. */
   loadFailed: boolean;
@@ -26,42 +29,26 @@ export const useRestaurantSettings = () => {
 
 /**
  * The Restaurant Type and switches of the signed-in restaurant. Its children wait for the first
- * answer, so no screen shows tables first and takes them away again.
+ * answer, so no screen shows tables first and takes them away again; but not for long, as a restaurant
+ * has to work on without it. They are read again for as long as the screens are open.
  */
 export const RestaurantSettingsProvider = ({ children }: { children: ReactNode }) => {
-  const [settings, storeSettings] = useState<RestaurantSettings | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  /** Counts what was put in place, so an answer that was asked for before a change doesn't undo it. */
-  const changes = useRef(0);
-
-  const setSettings = useCallback((next: RestaurantSettings) => {
-    changes.current += 1;
-    storeSettings(next);
-  }, []);
-
-  const reload = useCallback(async () => {
-    const before = changes.current;
-    try {
-      const loaded = await fetchSettings();
-      if (changes.current === before) {
-        storeSettings(loaded);
-      }
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { restaurantId } = useAuth();
+  const { settings, waiting, reload, setSettings } = useLoadedSettings(restaurantId);
+  const loaded = settings !== null;
+  useSettingsRefresh(reload, loaded);
 
   const value = useMemo(
-    () => ({ settings: settings ?? DEFAULT_SETTINGS, loadFailed: loadFailed && !settings, reload, setSettings }),
-    [settings, loadFailed, reload, setSettings]
+    () => ({
+      settings: settings ?? lastSettings(restaurantId) ?? DEFAULT_SETTINGS,
+      loadFailed: !loaded,
+      reload,
+      setSettings,
+    }),
+    [settings, loaded, restaurantId, reload, setSettings]
   );
 
-  if (!settings && !loadFailed) {
+  if (waiting) {
     return <Loading />;
   }
   return <RestaurantSettingsContext.Provider value={value}>{children}</RestaurantSettingsContext.Provider>;

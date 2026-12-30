@@ -21,7 +21,7 @@ const BarLayout = () => {
   const { status } = useRealtime();
   const { loadFailed, reload } = useRestaurantSettings();
 
-  // Without the settings the board only assumes tables, so it asks again as soon as it is connected.
+  // The connection is back: ask now, instead of at the next round.
   useEffect(() => {
     if (loadFailed && status === "open") {
       void reload();
