@@ -6,7 +6,9 @@ import { fetchPaymentSetup } from "../paymentSetupApi";
 export type PaymentReadiness =
   | { status: "checking" | "ready" | "unknown" }
   /** Guests are turned away until these are done. */
-  | { status: "missing"; steps: string[] };
+  | { status: "missing"; steps: string[] }
+  /** The server can't take Pickups yet, which nobody at the restaurant can change. */
+  | { status: "serverNotReady" };
 
 /**
  * Whether guests can pay on the order page. The API's own answer to guests decides; what is behind
@@ -20,6 +22,9 @@ export const usePaymentReadiness = (slug: string, owner: boolean): PaymentReadin
     const check = async (): Promise<PaymentReadiness> => {
       try {
         const { reason } = await fetchPickupAvailability(slug);
+        if (reason === "PICKUP_UNAVAILABLE") {
+          return { status: "serverNotReady" };
+        }
         return reason === "ONLINE_PAYMENT_UNAVAILABLE"
           ? { status: "missing", steps: missingForPayments(await fetchPaymentSetup(owner)) }
           : { status: "ready" };

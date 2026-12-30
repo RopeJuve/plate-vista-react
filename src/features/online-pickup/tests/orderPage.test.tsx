@@ -62,6 +62,7 @@ describe("the order page before a cart is filled", () => {
   it.each([
     ["PICKUP_DISABLED", "No online orders here"],
     ["ONLINE_PAYMENT_UNAVAILABLE", "Online ordering isn't available right now"],
+    ["PICKUP_UNAVAILABLE", "No pickup orders right now"],
     ["A_REASON_ADDED_LATER", "Online ordering isn't available right now"],
   ])("says so instead of showing the menu when the answer is %s", async (reason, title) => {
     mockOnlinePickups({ reason });
@@ -363,6 +364,7 @@ describe("an order that can't go through as it is", () => {
 
   it.each([
     ["ONLINE_PICKUP_PAUSED", /paused online orders.*Try again later, or order at the counter/],
+    ["PICKUP_UNAVAILABLE", /can't take pickup orders at the moment.*Nothing was charged/],
     ["RESTAURANT_CLOSED", /closed right now.*order online again tomorrow at 11:00/],
   ])("keeps the cart and says why when the answer is %s meanwhile", async (reason, message) => {
     vi.setSystemTime("2027-01-10T20:00:00Z");

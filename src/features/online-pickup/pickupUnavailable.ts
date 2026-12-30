@@ -38,6 +38,12 @@ const NOTICES: Record<string, (opening: NextOpening) => PickupNotice> = {
     title: "No online orders here",
     text: "This restaurant doesn't take pickup orders online.",
   }),
+  // The counter can't take them either.
+  PICKUP_UNAVAILABLE: () => ({
+    title: "No pickup orders right now",
+    text: "The restaurant can't take pickup orders at the moment. Please try again later.",
+    passing: true,
+  }),
   ONLINE_PAYMENT_UNAVAILABLE: () => ({
     title: "Online ordering isn't available right now",
     text: `Pickup orders are paid online, and this restaurant can't take online payments at the moment. ${LATER}`,

@@ -328,8 +328,12 @@ export type ErrorCode =
   | "BILL_PAID"
   | "BILL_FROZEN"
   | "BILL_UNPAID"
+  /** A counter order that costs nothing. */
+  | "BILL_EMPTY"
   | "TABLES_DISABLED"
   | "PICKUP_DISABLED"
+  /** The server is not set up for Pickups yet. Its message says so. */
+  | "PICKUP_UNAVAILABLE"
   | "RATE_LIMITED"
   | "INTERNAL"
   | "TIMEOUT";

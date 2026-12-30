@@ -334,6 +334,8 @@ export type PaymentErrorCode =
   | "BILL_CHANGED"
   | "BILL_UNPAID"
   | "BILL_EMPTY"
+  /** Closing a paid Pickup that is not handed over. No screen offers that. */
+  | "PICKUP_IN_PROGRESS"
   | "SESSION_CLOSED"
   | "TSE_NOT_ACTIVE"
   | "RESTAURANT_DETAILS_MISSING"

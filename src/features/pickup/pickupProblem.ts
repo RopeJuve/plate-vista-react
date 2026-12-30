@@ -9,6 +9,7 @@ const PICKUP_TEXT: Partial<Record<ErrorCode, string>> = {
   SESSION_CLOSED: "This order was discarded.",
   BILL_PAID: "This order was just paid, so it can't change anymore.",
   BILL_FROZEN: BEING_PAID,
+  BILL_EMPTY: "This order costs nothing, so there is nothing to pay. Add something with a price.",
 };
 
 /** Why a change to a counter order did not go through, for staff. */

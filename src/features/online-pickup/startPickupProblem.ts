@@ -46,7 +46,7 @@ const tooManyAttempts = (retryAfterMs = 0) => {
 /** Paused, closed or switched off since the guest opened the page. */
 const notTakingOrders = (reason: string, opening: NextOpening) => {
   const { lead, text, passing } = pickupNotice(reason, opening);
-  return [lead, text, passing && "Your cart stays here."].filter(Boolean).join(" ");
+  return [lead, text, passing && "Your cart stays here.", reason === "PICKUP_UNAVAILABLE" && "Nothing was charged."].filter(Boolean).join(" ");
 };
 
 export const startPickupProblem = (error: unknown, timezone?: string): StartPickupProblem => {
