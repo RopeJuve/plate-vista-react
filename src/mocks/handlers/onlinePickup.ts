@@ -1,22 +1,31 @@
 import { http, HttpResponse } from "msw";
 import {
   MAX_GUEST_NAME,
+  type LatePaymentRefund,
   type PickupAvailability,
+  type PickupCancellation,
   type PickupCheckout,
   type StartPickupBody,
 } from "../../features/online-pickup/types";
-import { imbissMenu, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
+import { cancelPickupErrors, imbissMenu, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
 import { apiPaths } from "./paths";
 
 /** How long the API keeps a checkout open. */
 const CHECKOUT_MINUTES = 30;
 
-type MockPickup = { pickupToken: string; totalCents: number; state: "UNPAID" | "PAID" | "CLOSED" };
+type MockPickup = {
+  pickupToken: string;
+  totalCents: number;
+  state: "UNPAID" | "PROCESSING" | "PAID" | "CLOSED";
+  latePaymentRefund: LatePaymentRefund | null;
+};
 
 type MockRestaurant = {
   menu?: PublicMenuItem[];
   /** Why it takes no online Pickups; null when it does. */
   reason?: string | null;
+  /** With RESTAURANT_CLOSED. */
+  nextOpensAt?: string | null;
 };
 
 const refuse = ({ status, body }: { status: number; body: object }) => HttpResponse.json(body, { status });
@@ -36,9 +45,10 @@ const wrongFields = ({ clientOrderId, guestName, items }: Partial<StartPickupBod
  * `clientOrderId` is one Pickup however often it is sent. The returned controls play the parts the
  * guest does not see: a price change, an item selling out, Stripe reporting the payment.
  */
-export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockRestaurant = {}) => {
+export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpensAt = null }: MockRestaurant = {}) => {
   let items = menu.map((item) => ({ ...item }));
   let unavailable = reason;
+  let opensAt = nextOpensAt;
   const pickups = new Map<string, MockPickup>();
   const starts: StartPickupBody[] = [];
 
@@ -54,15 +64,18 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
           expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000).toISOString(),
         };
 
-  const setState = (pickupToken: string, state: MockPickup["state"]) =>
-    pickups.forEach((pickup) => {
-      if (pickup.pickupToken === pickupToken) pickup.state = state;
-    });
+  const byToken = (pickupToken: string) => [...pickups.values()].find((pickup) => pickup.pickupToken === pickupToken);
+
+  const change = (pickupToken: string, next: Partial<MockPickup>) => Object.assign(byToken(pickupToken) ?? {}, next);
 
   const handlers = [
     http.get(apiPaths.publicMenu, () => HttpResponse.json(items)),
     http.get(apiPaths.pickupAvailability, () =>
-      HttpResponse.json<PickupAvailability>({ available: !unavailable, reason: unavailable })
+      HttpResponse.json<PickupAvailability>({
+        available: !unavailable,
+        reason: unavailable,
+        nextOpensAt: unavailable === "RESTAURANT_CLOSED" ? opensAt : null,
+      })
     ),
     http.post(apiPaths.startPickup, async ({ params, request }) => {
       const body = (await request.json()) as StartPickupBody;
@@ -77,12 +90,22 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
       }
       const started = pickups.get(body.clientOrderId);
       if (started) {
-        return started.state === "CLOSED"
-          ? refuse(startPickupErrors.sessionClosed)
+        if (started.state === "CLOSED") {
+          return refuse(startPickupErrors.sessionClosed);
+        }
+        return started.state === "PROCESSING"
+          ? refuse(startPickupErrors.stillPaying)
           : HttpResponse.json(checkout(started, request, slug));
       }
       if (unavailable) {
-        return refuse({ status: 409, body: { code: unavailable, message: "Not available" } });
+        return refuse({
+          status: 409,
+          body: {
+            code: unavailable,
+            message: "Not available",
+            ...(unavailable === "RESTAURANT_CLOSED" && { details: { nextOpensAt: opensAt } }),
+          },
+        });
       }
       const productIds = body.items
         .map((line) => line.productId)
@@ -101,9 +124,26 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
         pickupToken: crypto.randomUUID().replace(/-/g, ""),
         totalCents,
         state: "UNPAID",
+        latePaymentRefund: null,
       };
       pickups.set(body.clientOrderId, pickup);
       return HttpResponse.json(checkout(pickup, request, slug), { status: 201 });
+    }),
+    http.post(apiPaths.cancelPickup, ({ params }) => {
+      const pickup = byToken(String(params.pickupToken));
+      if (!pickup) {
+        return refuse(cancelPickupErrors.notFound);
+      }
+      if (pickup.state === "PROCESSING") {
+        return refuse(cancelPickupErrors.stillPaying);
+      }
+      if (pickup.state === "UNPAID") {
+        pickup.state = "CLOSED";
+      }
+      return HttpResponse.json<PickupCancellation>({
+        paid: pickup.state === "PAID",
+        latePaymentRefund: pickup.latePaymentRefund,
+      });
     }),
   ];
 
@@ -119,12 +159,21 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
     removeItem: (id: string) => {
       items = items.filter((item) => item._id !== id);
     },
-    stopTaking: (why: string) => {
+    stopTaking: (why: string, nextOpening: string | null = null) => {
       unavailable = why;
+      opensAt = nextOpening;
     },
     /** Stripe reported the payment. */
-    markPaid: (pickupToken: string) => setState(pickupToken, "PAID"),
+    markPaid: (pickupToken: string) => change(pickupToken, { state: "PAID" }),
+    /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
+    keepProcessing: (pickupToken: string) => change(pickupToken, { state: "PROCESSING" }),
     /** It was abandoned, or its checkout expired. */
-    close: (pickupToken: string) => setState(pickupToken, "CLOSED"),
+    close: (pickupToken: string) => change(pickupToken, { state: "CLOSED" }),
+    /** Money arrived for a Pickup that was already over, and was given back. */
+    refundLate: (pickupToken: string, amountCents: number) =>
+      change(pickupToken, {
+        state: "CLOSED",
+        latePaymentRefund: { amountCents, refundedAt: new Date().toISOString() },
+      }),
   };
 };

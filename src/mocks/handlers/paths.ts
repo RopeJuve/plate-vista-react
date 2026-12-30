@@ -20,6 +20,7 @@ export const apiPaths = {
   publicMenu: "*/r/:slug/menu-items",
   pickupAvailability: "*/r/:slug/pickup",
   startPickup: "*/r/:slug/pickups",
+  cancelPickup: "*/pickups/:pickupToken/cancel",
   tse: "*/tse",
   tseSetup: "*/tse/setup",
   tseFailed: "*/tse/failed",

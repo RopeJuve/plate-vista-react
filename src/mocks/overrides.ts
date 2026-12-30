@@ -60,6 +60,10 @@ export const mockPickupAvailabilityResponse = (status: number, body?: unknown) =
 export const mockStartPickupResponse = (status: number, body?: unknown) =>
   mockResponse("post", "startPickup", status, body);
 
+/** Any of `cancelPickupErrors` from `fixtures/onlinePickup`. */
+export const mockCancelPickupResponse = (status: number, body?: unknown) =>
+  mockResponse("post", "cancelPickup", status, body);
+
 export const mockReceiptResponse = (status: number, body?: unknown) =>
   mockResponse("get", "receipt", status, body);
 
