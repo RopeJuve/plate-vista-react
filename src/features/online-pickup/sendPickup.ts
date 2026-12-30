@@ -1,6 +1,7 @@
 import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
 import type { EarlierAttempt } from "./cancelAnswer";
 import { endPickup } from "./endPickup";
+import { oneTabAtATime } from "./oneTabAtATime";
 import { startPickup } from "./onlinePickupApi";
 import {
   attemptFor,
@@ -54,12 +55,7 @@ const endAttempt = async (slug: string, attempt: PickupAttempt): Promise<SentPic
   }
 };
 
-/**
- * Sends the cart to be paid, under the id it was sent with before. One device has one payable Pickup
- * at a time: anything else it sent earlier is ended first, or found paid, and then nothing is started.
- * Rejects when this Pickup itself was refused.
- */
-export const sendPickup = async ({ slug, items, guestName, lastPaid }: PickupToSend): Promise<SentPickup> => {
+const settleAndStart = async ({ slug, items, guestName, lastPaid }: PickupToSend): Promise<SentPickup> => {
   // The cart on screen was paid for in another tab, and this one has not heard of it yet.
   const paidElsewhere = lastPaidToken(slug);
   if (paidElsewhere && paidElsewhere !== lastPaid) {
@@ -91,3 +87,11 @@ export const sendPickup = async ({ slug, items, guestName, lastPaid }: PickupToS
     return (await endAttempt(slug, attemptFor(slug, items, guestName))) ?? start();
   }
 };
+
+/**
+ * Sends the cart to be paid, under the id it was sent with before. One device has one payable Pickup
+ * at a time: anything else it sent earlier is ended first, or found paid, and then nothing is started.
+ * Rejects when this Pickup itself was refused.
+ */
+export const sendPickup = (order: PickupToSend): Promise<SentPickup> =>
+  oneTabAtATime(`plate-vista:pickup:${order.slug.toLowerCase()}`, () => settleAndStart(order));
