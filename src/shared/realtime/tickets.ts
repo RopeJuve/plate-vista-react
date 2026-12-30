@@ -8,7 +8,11 @@ export const TICKET_LABEL: Record<"guest" | "staff", Record<Station, string>> = 
   staff: { bar: "Bar", kitchen: "Kitchen" },
 };
 
-type Ticketed = Pick<Order, "items" | "status"> & { tickets?: Ticket[]; cancelReason?: string };
+type Ticketed = Pick<Order, "status"> & {
+  items: Pick<OrderItem, "station">[];
+  tickets?: Ticket[];
+  cancelReason?: string;
+};
 
 /**
  * An order's tickets. An order from before protocol 2.2 (a guest's saved bill,
@@ -37,7 +41,7 @@ export const droppedStations = (order: Ticketed): Set<Station> => {
 };
 
 /** The lines that count towards the bill: all but those of a cancelled ticket. */
-export const billedLines = (order: Ticketed): OrderItem[] => {
+export const billedLines = (order: Omit<Ticketed, "items"> & { items: OrderItem[] }): OrderItem[] => {
   const dropped = droppedStations(order);
   return order.items.filter((item) => !dropped.has(item.station));
 };

@@ -35,7 +35,7 @@ const ticketMoved = (status: OrderStatus) => ({ orderId: "order-1", status, rev:
 const numberShown = () => screen.findByRole("heading", { level: 1, name: "Pickup 47" });
 
 /** What a screen reader is told as it changes. */
-const announced = () => screen.getByTestId("pickup-announcement");
+const announced = () => screen.getAllByRole("status").map((region) => region.textContent);
 
 /** A Pickup the cart on this device was sent as. */
 const placeFromCart = (pickups: ReturnType<typeof mockOnlinePickups>) => {
@@ -89,8 +89,7 @@ describe("a paid Pickup", () => {
     pickups.move(token, "ready");
     realtime.emit("order.statusChanged", ticketMoved("ready"));
     expect(await screen.findByRole("heading", { name: "Ready to collect" })).toBeInTheDocument();
-    expect(announced()).toHaveTextContent("Pickup 47: Ready to collect");
-    expect(announced()).toHaveAttribute("role", "status");
+    expect(announced()).toContainEqual(expect.stringContaining("Pickup 47: Ready to collect"));
 
     pickups.move(token, "served");
     realtime.emit("order.statusChanged", ticketMoved("served"));
@@ -172,6 +171,69 @@ describe("a paid Pickup", () => {
   });
 });
 
+describe("a refunded Pickup", () => {
+  it("shows live what was given back, next to what was paid", async () => {
+    const pickups = mockOnlinePickups();
+    const token = pickups.place();
+    pickups.markPaid(token);
+    const realtime = openPage(token);
+    await numberShown();
+
+    pickups.refund(token);
+    realtime.emit("bill.refunded", {
+      sessionId: "session-1",
+      refundId: "refund-1",
+      amountCents: 700,
+      refundedCents: 700,
+      receiptToken: "refund-receipt-token-1",
+    });
+
+    expect(await screen.findByRole("heading", { name: "Cancelled" })).toBeInTheDocument();
+    expect(screen.getByText("Paid").parentElement).toHaveTextContent(/7,00/);
+    expect(screen.getByText("Refunded").parentElement).toHaveTextContent(/-7,00/);
+  });
+
+  it("says which dishes the guest won't be handed when only some were refunded", async () => {
+    const pickups = mockOnlinePickups();
+    const token = pickups.place({
+      items: [
+        { productId: margherita._id, quantity: 2 },
+        { productId: lemonade._id, quantity: 1 },
+      ],
+    });
+    pickups.markPaid(token);
+    const [slices, drink] = pickups.pickups()[0].status.items;
+    pickups.changeStatus(token, {
+      items: [{ ...slices, refundedQuantity: 1 }, drink],
+      totalCents: 670,
+      refundedCents: 350,
+      refunds: [{ amountCents: 350, refundedAt: "2026-12-30T12:00:00.000Z", receiptToken: "refund-receipt-token-1" }],
+    });
+    openPage(token);
+    await numberShown();
+
+    const [first, second] = within(screen.getByRole("list", { name: "Your order" })).getAllByRole("listitem");
+    expect(first).toHaveTextContent("1 of 2 refunded");
+    expect(second).not.toHaveTextContent("refunded");
+    expect(screen.getByText("Paid").parentElement).toHaveTextContent(/10,20/);
+    expect(screen.getByText("Refunded").parentElement).toHaveTextContent(/-3,50/);
+    expect(screen.getByRole("heading", { name: "Received" })).toBeInTheDocument();
+  });
+
+  it("sends the guest to the restaurant when the refunded money did not arrive", async () => {
+    const pickups = mockOnlinePickups();
+    const token = pickups.place();
+    pickups.markPaid(token);
+    pickups.refund(token);
+    pickups.changeStatus(token, { refunds: [], refundedCents: 0 });
+    openPage(token);
+    await numberShown();
+
+    expect(screen.getByText(/refund didn't reach you/)).toBeInTheDocument();
+    expect(screen.queryByText("Refunded")).not.toBeInTheDocument();
+  });
+});
+
 describe("a Pickup that is not paid", () => {
   it("waits for the payment without a number, then shows it", async () => {
     const pickups = mockOnlinePickups();
@@ -179,7 +241,8 @@ describe("a Pickup that is not paid", () => {
     const realtime = openPage(token, "?payment=return");
 
     expect(await screen.findByRole("heading", { name: "Confirming your payment…" })).toBeInTheDocument();
-    expect(screen.queryByText(/47|receipt/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: /^Pickup/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View receipt" })).not.toBeInTheDocument();
     expect(localStorage.getItem(cartKey)).not.toBeNull();
 
     pickups.markPaid(token);
@@ -192,7 +255,7 @@ describe("a Pickup that is not paid", () => {
     });
 
     expect(await numberShown()).toBeInTheDocument();
-    expect(announced()).toHaveTextContent("Pickup 47: Received");
+    expect(announced()).toContainEqual(expect.stringContaining("Pickup 47: Received"));
     expect(localStorage.getItem(cartKey)).toBeNull();
   });
 

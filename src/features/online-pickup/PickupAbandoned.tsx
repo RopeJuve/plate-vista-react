@@ -1,0 +1,21 @@
+import { Link } from "react-router-dom";
+import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
+import PickupMessagePage from "./PickupMessagePage";
+import { pickupOrderPath } from "./pickupPaths";
+import { Button } from "@/components/ui/button";
+
+/** A Pickup that ended unpaid. */
+const PickupAbandoned = ({ slug, profile }: { slug: string; profile: PublicProfileState }) => (
+  <PickupMessagePage
+    profile={profile}
+    title="Nothing was ordered"
+    text="This order ended before a payment was confirmed, so the restaurant isn't making it."
+    action={
+      <Button asChild className="h-11 px-6">
+        <Link to={pickupOrderPath(slug)}>Back to the menu</Link>
+      </Button>
+    }
+  />
+);
+
+export default PickupAbandoned;

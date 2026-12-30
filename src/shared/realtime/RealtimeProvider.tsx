@@ -37,6 +37,11 @@ type RealtimeContextValue = {
   ) => Promise<D>;
   subscribe: <K extends ServerEventName>(event: K, handler: (data: EventData<K>) => void) => () => void;
   disconnect: () => void;
+  /**
+   * Connects for a page that brings its own way in, whoever else is signed in here, until the returned
+   * function is called. `getTicket` runs before every connect. The page shows the connection itself.
+   */
+  follow: (getTicket: () => Promise<string>) => () => void;
 };
 
 const RealtimeContext = createContext<RealtimeContextValue | undefined>(undefined);
@@ -60,15 +65,18 @@ export const RealtimeProvider = ({
   const [sessionEnded, setSessionEnded] = useState(false);
   const [closeAction, setCloseAction] = useState<CloseAction | null>(null);
   const [fatalMessage, setFatalMessage] = useState("");
+  const [followTicket, setFollowTicket] = useState<(() => Promise<string>) | null>(null);
 
   const tokenRef = useRef<string | null>(null);
   const guestRef = useRef(session);
   const staffTokenRef = useRef(authToken);
   const guestPathRef = useRef(false);
+  const followTicketRef = useRef(followTicket);
   /** Staff get one refresh-and-retry on 4003 before being logged out. */
   const forbiddenRetriedRef = useRef(false);
   guestRef.current = session;
   staffTokenRef.current = authToken;
+  followTicketRef.current = followTicket;
   guestPathRef.current = isGuestPath(location.pathname);
 
   const accessToken = guestPathRef.current ? session?.token ?? null : authToken;
@@ -79,6 +87,9 @@ export const RealtimeProvider = ({
     clientRef.current = createClient({
       wsBaseUrl: plateVistaConfig.VITE_WS_API_URL || "",
       getTicket: async () => {
+        if (followTicketRef.current) {
+          return followTicketRef.current();
+        }
         const token = tokenRef.current;
         if (!token) {
           throw new Error("Missing access token");
@@ -93,6 +104,15 @@ export const RealtimeProvider = ({
       },
       onClose: (_code, _reason, action) => {
         setCloseAction(action);
+        if (followTicketRef.current) {
+          if (action === "reload") {
+            setFatalMessage("Please reload the app.");
+          } else if (action === "refreshToken") {
+            // Once the client has settled: the next connect asks for a new ticket.
+            void Promise.resolve().then(() => followTicketRef.current && clientRef.current?.connect());
+          }
+          return;
+        }
         if (action === "guestThankYou") {
           setSessionEnded(true);
           return;
@@ -154,7 +174,18 @@ export const RealtimeProvider = ({
 
   useEffect(() => {
     const client = clientRef.current;
-    if (!client) {
+    if (!client || !followTicket) {
+      return;
+    }
+    // Whatever connection there was belongs to someone else.
+    client.disconnect();
+    client.connect();
+    return () => client.disconnect();
+  }, [followTicket]);
+
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!client || followTicket) {
       return;
     }
     if (!enabled || !tokenRef.current) {
@@ -162,7 +193,7 @@ export const RealtimeProvider = ({
       return;
     }
     client.connect();
-  }, [enabled, accessToken, sessionEnded]);
+  }, [enabled, accessToken, sessionEnded, followTicket]);
 
   useEffect(() => {
     if (!guestPathRef.current) {
@@ -198,6 +229,13 @@ export const RealtimeProvider = ({
     return () => clientRef.current?.disconnect();
   }, []);
 
+  const follow = useMemo(() => {
+    return (getTicket: () => Promise<string>) => {
+      setFollowTicket(() => getTicket);
+      return () => setFollowTicket((current) => (current === getTicket ? null : current));
+    };
+  }, []);
+
   const value = useMemo<RealtimeContextValue>(
     () => ({
       status,
@@ -207,11 +245,12 @@ export const RealtimeProvider = ({
       request,
       subscribe,
       disconnect,
+      follow,
     }),
-    [status, sessionEnded, closeAction, fatalMessage, request, subscribe, disconnect]
+    [status, sessionEnded, closeAction, fatalMessage, request, subscribe, disconnect, follow]
   );
 
-  const connecting = status === "connecting" || status === "reconnecting";
+  const connecting = !followTicket && (status === "connecting" || status === "reconnecting");
 
   return (
     <RealtimeContext.Provider value={value}>
@@ -225,7 +264,7 @@ export const RealtimeProvider = ({
           Connecting…
         </div>
       )}
-      {status === "closed" && enabled && !sessionEnded && !fatalMessage && (
+      {status === "closed" && enabled && !followTicket && !sessionEnded && !fatalMessage && (
         <div className="fixed top-0 left-0 right-0 z-[1500] bg-amber-100 px-4 py-2 text-center text-sm text-amber-950" role="status">
           Connecting…
         </div>
