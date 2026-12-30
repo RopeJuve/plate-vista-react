@@ -11,6 +11,24 @@ export type VatRate = "NORMAL" | "REDUCED_1";
 /** `CARD_READER` is recorded only by Stripe's webhook, never sent by the staff app. */
 export type PaymentMethod = "CASH" | "CARD_TERMINAL" | "CARD_READER" | "ONLINE";
 
+/**
+ * Which bill something belongs to: a table's, or a Pickup's with no table. Every shape with a `tableNumber`
+ * says so; servers before 2.8 send the table number alone. `billLabel` puts it in words.
+ */
+export interface BillOwner {
+  /** `null` for a Pickup. */
+  tableNumber: number | null;
+  kind?: "table" | "pickup";
+  /** `null` for a table, and for a Pickup that was never paid. */
+  pickupNumber?: number | null;
+}
+
+/** A `BillOwner` that may be an unpaid Pickup, which has no number yet: the name tells staff which one. */
+export interface NamedBillOwner extends BillOwner {
+  /** `null` for a table, and when no name was given. */
+  guestName?: string | null;
+}
+
 /** State of the TSE signature on a payment. */
 export type SignatureStatus = "PENDING" | "SIGNED" | "FAILED";
 
@@ -45,7 +63,10 @@ export type FailedSignatureKind = "PAYMENT" | "ORDER";
 export interface FailedSignature {
   kind: FailedSignatureKind;
   id: string;
-  tableNumber: number;
+  tableNumber: number | null;
+  /** The bill's kind; `kind` is what was not signed. Absent from servers before 2.8. */
+  billKind?: BillOwner["kind"];
+  pickupNumber?: number | null;
   at: string;
   amountCents: number;
   error: string;
@@ -129,7 +150,7 @@ export interface CardReader {
   /** A Simulated Reader, which only exists in test mode. */
   simulated: boolean;
   /** The bill whose card reader payment it is taking now. */
-  busyWith: { sessionId: string; tableNumber: number } | null;
+  busyWith: ({ sessionId: string } & NamedBillOwner) | null;
   addedAt: string;
 }
 
@@ -166,21 +187,23 @@ export type CardReaderErrorCode =
   | "PAYMENT_PROVIDER_ERROR"
   | "NOT_FOUND";
 
-/** Error body of the Card Reader endpoints; `CARD_READER_BUSY` names the table it is taking a payment for. */
+/** Whose payment a busy reader is taking. All `null` when it is busy with something outside Plate Vista. */
+export type CardReaderBusyDetails = { [Field in keyof NamedBillOwner]: NamedBillOwner[Field] | null };
+
+/** Error body of the Card Reader endpoints; `CARD_READER_BUSY` names the bill it is taking a payment for. */
 export interface CardReaderErrorBody {
   code: CardReaderErrorCode;
   message?: string;
-  details?: { tableNumber?: number };
+  details?: CardReaderBusyDetails;
 }
 
 /** Why a Late Payment was refunded instead of becoming a Payment. */
 export type OnlinePaymentRefundReason = "BILL_ALREADY_PAID" | "BILL_NOT_FROZEN" | "SESSION_CLOSED";
 
 /** A Late Payment, refunded in full automatically. */
-export interface OnlinePaymentRefund {
+export interface OnlinePaymentRefund extends NamedBillOwner {
   id: string;
   sessionId: string;
-  tableNumber: number;
   amountCents: number;
   reason: OnlinePaymentRefundReason;
   refundedAt: string;
@@ -393,7 +416,12 @@ export interface Receipt {
   };
   /** The TSE transaction number (ADR-0007); null until the payment is signed. */
   receiptNumber: number | null;
+  /** Absent for a Pickup. */
   tableNumber?: number;
+  /** Absent from servers before 2.8. */
+  kind?: BillOwner["kind"];
+  /** A Pickup's number, next to the Receipt Number. */
+  pickupNumber?: number | null;
   /** From the first order that was not wholly cancelled to the payment. */
   servicePeriod: { start: string; end: string };
   lines: ReceiptLine[];
