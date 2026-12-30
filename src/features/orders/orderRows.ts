@@ -38,6 +38,17 @@ const orderTotalCents = (order: Order): number => {
   return typeof order.totalPrice === "number" ? eurosToCents(order.totalPrice) : 0;
 };
 
+type RefundableItem = { quantity?: number; refundedQuantity?: number; unitPriceCents?: number };
+
+/** Whether an order's items were refunded: all that cost something, or some of them. */
+const orderRefunded = (order: Order): OrderRow["refunded"] => {
+  const paid = ((order as { items?: RefundableItem[] }).items ?? []).filter(({ unitPriceCents }) => unitPriceCents !== 0);
+  if (!paid.some(({ refundedQuantity }) => refundedQuantity)) {
+    return undefined;
+  }
+  return paid.every(({ quantity = 0, refundedQuantity = 0 }) => refundedQuantity >= quantity) ? "full" : "part";
+};
+
 const orderLocation = (order: Order, tableNumbersById: Record<string, number>): string | number =>
   order.kind === "pickup"
     ? billLabelText({ kind: "pickup", pickupNumber: order.pickupNumber })
@@ -63,6 +74,8 @@ export const toOrderRows = (orders: Order[] = [], tableNumbersById: Record<strin
       orderStatus: (order as { status?: string }).status || order.orderStatus,
       location: orderLocation(order, tableNumbersById),
       orderId: order._id,
+      pickupSessionId: order.kind === "pickup" ? order.sessionId : undefined,
+      refunded: orderRefunded(order),
     };
   });
 

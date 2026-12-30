@@ -1,3 +1,5 @@
+import { format } from "date-fns/format";
+import { parseISO } from "date-fns/parseISO";
 import type { Refund } from "../../shared/api/payments";
 import { tookEffect } from "./refunds";
 
@@ -31,6 +33,9 @@ const PENDING: Record<NonNullable<Refund["pendingReason"]>, { label: string; not
     note: "Stripe has not answered, so nobody knows yet whether the money left. Check before you give it back another way.",
   },
 };
+
+/** With its day, since a refund can fail days after it was made: "07.11.2026, 20:12". */
+export const formatRefundTime = (iso: string) => format(parseISO(iso), "dd.MM.yyyy, HH:mm");
 
 /** What staff read about where a Refund stands. Only `done` says the guest got the money. */
 export const refundStatus = (refund: Refund): RefundStatusText => {

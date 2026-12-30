@@ -20,9 +20,10 @@ describe("failedSignatureBadge", () => {
 });
 
 describe("failedKindLabel", () => {
-  it("names payments and orders", () => {
+  it("names payments, orders and refunds", () => {
     expect(failedKindLabel("PAYMENT")).toBe("Payment");
     expect(failedKindLabel("ORDER")).toBe("Order");
+    expect(failedKindLabel("REFUND")).toBe("Refund");
   });
 });
 

@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import type { Refund } from "../../shared/api/payments";
 import { formatCents } from "../../shared/money/formatCents";
-import { clockTime } from "../../services/time";
 import { useRetryRefund } from "./hooks/useRetryRefund";
 import { refundReceiptPath, tookEffect } from "./refunds";
-import { refundStatus } from "./refundStatus";
+import { formatRefundTime, refundStatus } from "./refundStatus";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +34,7 @@ const RefundRow = ({
       <div className="flex items-baseline justify-between gap-3">
         <p className="min-w-0 font-mono font-bold uppercase tracking-[0.1em]">
           <span className={TONE[tone]}>{label}</span>
-          <span className="font-normal text-ink-soft"> · {clockTime(refund.refundedAt ?? refund.createdAt)}</span>
+          <span className="font-normal text-ink-soft"> · {formatRefundTime(refund.refundedAt ?? refund.createdAt)}</span>
         </p>
         <span className="font-mono font-bold tabular">{amount}</span>
       </div>

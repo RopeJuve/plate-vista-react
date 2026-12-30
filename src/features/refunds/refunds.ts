@@ -1,6 +1,6 @@
 import type { PaymentMethod, Refund, RefundLine } from "../../shared/api/payments";
 import { isPickup } from "../../shared/realtime/billLabel";
-import type { SessionBill } from "../../shared/realtime/protocol";
+import type { ClosedSession, SessionBill } from "../../shared/realtime/protocol";
 import { sumCents } from "../../shared/money/formatCents";
 
 /** It changed the order and has its receipt; also when the bank sent the money back afterwards. */
@@ -70,13 +70,16 @@ export type RefundExtent = "full" | "part";
 export const refundExtent = (paidCents: number, refundedCents = 0): RefundExtent | null =>
   refundedCents <= 0 ? null : refundedCents >= paidCents ? "full" : "part";
 
+/** What was given back of a bill, as its receipts say. */
+export const refundedTotal = (bill: SessionBill) =>
+  sumCents((bill.refunds ?? []).filter(tookEffect).map(({ amountCents }) => amountCents));
+
 export const billRefundExtent = (bill: SessionBill): RefundExtent | null =>
-  bill.payment
-    ? refundExtent(
-        bill.payment.amountCents,
-        sumCents((bill.refunds ?? []).filter(tookEffect).map(({ amountCents }) => amountCents))
-      )
-    : null;
+  bill.payment ? refundExtent(bill.payment.amountCents, refundedTotal(bill)) : null;
+
+/** The same for a closed bill in a list, whose total leaves out what was refunded. */
+export const closedRefundExtent = ({ totalCents, refundedCents = 0 }: ClosedSession): RefundExtent | null =>
+  refundExtent(totalCents + refundedCents, refundedCents);
 
 /** The guest-facing receipt of one Refund. */
 export const refundReceiptPath = (receiptToken: string) => `/refund-receipts/${encodeURIComponent(receiptToken)}`;

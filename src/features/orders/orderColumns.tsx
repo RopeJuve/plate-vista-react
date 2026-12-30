@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatCents } from "../../shared/money/formatCents";
 import type { OrderRow } from "../../types";
-import { OrderItemsCell, OrderStatusCell } from "./OrderCells";
+import { OrderItemsCell, OrderRefundCell, OrderStatusCell } from "./OrderCells";
 import { shortOrderId } from "./orderRows";
 
 /** Columns of the admin's order history. Defined once, outside render, so the table keeps its state. */
@@ -32,5 +32,15 @@ export const ORDER_COLUMNS: ColumnDef<OrderRow>[] = [
         {shortOrderId(row.original.orderId)}
       </span>
     ),
+  },
+];
+
+/** The history's columns with the way to each Pickup's refunds. Keep the result between renders, for the same reason. */
+export const orderColumns = (onOpenRefunds: (row: OrderRow) => void): ColumnDef<OrderRow>[] => [
+  ...ORDER_COLUMNS,
+  {
+    id: "refund",
+    header: "Refund",
+    cell: ({ row }) => <OrderRefundCell order={row.original} onOpen={() => onOpenRefunds(row.original)} />,
   },
 ];

@@ -1,10 +1,8 @@
-import { useEffect, type ReactNode } from "react";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router-dom";
 import ToastProvider from "../../../Components/ToastProvider";
-import { useAuth } from "../../../contexts/AuthContext";
 import { pickupBoards, pickupMenu } from "../../../mocks/fixtures/pickups";
 import { restaurantSettings } from "../../../mocks/fixtures/restaurantSettings";
 import { mockRestaurantSettings, mockStaffBoardResponse } from "../../../mocks/overrides";
@@ -20,13 +18,7 @@ import type { StaffBoard } from "../../../shared/realtime/protocol";
 import { saveTokens } from "../../../shared/api/tokens";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
-
-/** What `PrivateRoute` tells the screens about who signed in. */
-const SignedInAs = ({ role, children }: { role: string; children: ReactNode }) => {
-  const { user, setUser } = useAuth();
-  useEffect(() => setUser({ role, position: "bar" }), [role, setUser]);
-  return user ? <>{children}</> : null;
-};
+import SignedInAs from "../../../test/SignedInAs";
 
 /** The staff screens under /bar as the app routes them, for someone who works at the bar; `role` says what else they are. */
 export const renderBar = ({
@@ -47,7 +39,7 @@ export const renderBar = ({
   render(
     <ToastProvider>
       <RealtimeTestProviders realtime={realtime} path={path}>
-        <SignedInAs role={role}>
+        <SignedInAs role={role} position="bar">
           <Routes>
             <Route path="/bar/*" element={<BarRoutes />} />
           </Routes>

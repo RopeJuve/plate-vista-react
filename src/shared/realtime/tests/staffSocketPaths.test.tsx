@@ -19,7 +19,7 @@ const renderAt = (path: string) => {
 afterEach(() => clearTokens());
 
 describe("staff socket", () => {
-  it.each(["/bar", "/admin/kasse"])("connects on %s", async (path) => {
+  it.each(["/bar", "/admin/kasse", "/admin/orders"])("connects on %s", async (path) => {
     renderAt(path);
     expect(await screen.findByText("open")).toBeInTheDocument();
   });

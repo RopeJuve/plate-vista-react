@@ -13,6 +13,7 @@ import { useRealtime } from "../../shared/realtime/RealtimeProvider";
 import type { ServerEvent, StaffBoard } from "../../shared/realtime/protocol";
 import { notify } from "../../utils/notify";
 import { boardReducer, emptyBoard, type BoardState } from "./boardState";
+import { useRefundFailedAlert } from "./hooks/useRefundFailedAlert";
 import { useSignFailedAlert } from "./hooks/useSignFailedAlert";
 
 type StaffBoardValue = {
@@ -57,6 +58,7 @@ export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
   const queueRef = useRef<ServerEvent[]>([]);
   const generationRef = useRef(0);
   useSignFailedAlert();
+  useRefundFailedAlert();
 
   const dispatchEvent = useCallback((event: ServerEvent) => {
     setState((current) => boardReducer(current, { type: "event", event }));
@@ -90,6 +92,7 @@ export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
       subscribe("order.statusChanged", (data) => enqueue({ event: "order.statusChanged", data })),
       subscribe("session.closed", (data) => enqueue({ event: "session.closed", data })),
       subscribe("bill.paid", (data) => enqueue({ event: "bill.paid", data })),
+      subscribe("bill.refunded", (data) => enqueue({ event: "bill.refunded", data })),
       subscribe("payment.signed", (data) => enqueue({ event: "payment.signed", data })),
       subscribe("bill.frozen", (data) => enqueue({ event: "bill.frozen", data })),
       subscribe("bill.unfrozen", (data) => enqueue({ event: "bill.unfrozen", data })),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PaginationState } from "@tanstack/react-table";
 import type { Order } from "../../../types";
 import { apiMessage, notify } from "../../../utils/notify";
@@ -14,7 +14,7 @@ export const useOrderHistory = () => {
   const [total, setTotal] = useState(0);
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: ORDERS_PAGE_SIZE });
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetchOrdersPage({ page: pagination.pageIndex + 1, limit: ORDERS_PAGE_SIZE })
       .then((page) => {
         setOrders(page.orders);
@@ -27,6 +27,8 @@ export const useOrderHistory = () => {
         notify(apiMessage(error, "Could not load orders"));
       });
   }, [pagination.pageIndex]);
+
+  useEffect(load, [load]);
 
   useEffect(() => {
     fetchTableList()
@@ -44,5 +46,6 @@ export const useOrderHistory = () => {
     pageCount: Math.ceil(total / ORDERS_PAGE_SIZE) || 1,
     pagination,
     setPagination,
+    reload: load,
   };
 };
