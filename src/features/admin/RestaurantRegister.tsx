@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
@@ -9,6 +9,7 @@ import { restaurantRegisterSchema, type RestaurantRegisterValues } from "@/lib/s
 import { markOnboarding } from "./onboarding";
 import { OWNER_LOGIN_PATH, rememberLoginKind } from "../../shared/auth/loginPaths";
 import { readRestaurantIdFromUnknown, readTokenFromHeaders } from "../../shared/api/jwt";
+import RestaurantTypeChoice from "../restaurant-settings/RestaurantTypeChoice";
 import AuthShell from "../../Components/AdminComponents/Auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ const RestaurantRegister = () => {
   const form = useForm<RestaurantRegisterValues>({
     resolver: zodResolver(restaurantRegisterSchema),
     defaultValues: {
+      type: "restaurant",
       restaurantName: "",
       slug: "",
       employee: "",
@@ -35,11 +37,13 @@ const RestaurantRegister = () => {
       password: "",
     },
   });
+  const isImbiss = useWatch({ control: form.control, name: "type" }) === "imbiss";
 
   const handleRegister = async (values: RestaurantRegisterValues) => {
     setServerError("");
     try {
       const response = await api.post("/auth/register", {
+        type: values.type,
         restaurantName: values.restaurantName,
         slug: values.slug,
         employee: values.employee,
@@ -71,13 +75,18 @@ const RestaurantRegister = () => {
         <form onSubmit={form.handleSubmit(handleRegister)} className="space-y-4">
           <div className="pb-1">
             <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.025em]">Create your restaurant</h1>
-            <p className="mt-1 text-ink-soft">You’ll be the owner. Add tables, menu and staff next.</p>
+            <p className="mt-1 text-ink-soft">You’ll be the owner. Add {isImbiss ? "your menu" : "tables, menu"} and staff next.</p>
           </div>
           {serverError && (
             <p className="rounded-md bg-alert/10 px-3 py-2 text-sm font-semibold text-alert-ink" role="alert">
               {serverError}
             </p>
           )}
+          <FormField
+            control={form.control}
+            name="type"
+            render={({ field }) => <RestaurantTypeChoice value={field.value} onChange={field.onChange} />}
+          />
           {(
             [
               ["restaurantName", "Restaurant name", "text"],
@@ -111,7 +120,7 @@ const RestaurantRegister = () => {
                   </FormControl>
                   {name === "slug" && (
                     <p className="text-xs text-ink-soft">
-                      Guests’ links look like <span className="font-mono">/r/{field.value || "your-slug"}/t/…</span>
+                      Guests’ links look like <span className="font-mono">/r/{field.value || "your-slug"}/{isImbiss ? "…" : "t/…"}</span>
                     </p>
                   )}
                   <FormMessage />
