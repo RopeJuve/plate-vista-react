@@ -1,4 +1,6 @@
 import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import { deviceStorage } from "../../shared/storage/deviceStorage";
+import { forgetCart } from "../guest-ordering/cartStorage";
 import { cartFingerprint } from "../guest-ordering/pendingOrder";
 
 /**
@@ -11,6 +13,8 @@ export type PickupAttempt = {
   clientOrderId: string;
   /** The items and name it was made for: anything else is another order, and needs another id. */
   fingerprint: string;
+  /** When it was made, in ms. */
+  startedAt: number;
   /** The Pickup it became, once the server has said so. */
   pickupToken?: string;
 };
@@ -41,7 +45,7 @@ export const pickupCartId = (slug: string, lastPaid: string | null) =>
 
 export const loadDraft = (slug: string): PickupDraft => {
   try {
-    const stored = JSON.parse(localStorage.getItem(draftKey(slug)) || "{}") as Partial<PickupDraft> | null;
+    const stored = JSON.parse(deviceStorage.get(draftKey(slug)) || "{}") as Partial<PickupDraft> | null;
     return {
       guestName: typeof stored?.guestName === "string" ? stored.guestName : "",
       titles: stored?.titles && typeof stored.titles === "object" ? stored.titles : {},
@@ -55,14 +59,22 @@ export const loadDraft = (slug: string): PickupDraft => {
 
 /** Changes what is stored now, not what this tab read earlier: another tab may have paid meanwhile. */
 const changeDraft = (slug: string, change: Partial<PickupDraft>) =>
-  localStorage.setItem(draftKey(slug), JSON.stringify({ ...loadDraft(slug), ...change }));
+  deviceStorage.set(draftKey(slug), JSON.stringify({ ...loadDraft(slug), ...change }));
 
 export const saveGuestName = (slug: string, guestName: string) => changeDraft(slug, { guestName });
 
 export const saveTitles = (slug: string, titles: Record<string, string>) => changeDraft(slug, { titles });
 
-/** Starting over: an emptied cart takes the name with it. What was sent stays known, as it may still be paid. */
-export const forgetDraft = (slug: string) => changeDraft(slug, { guestName: "", titles: {} });
+/** Far beyond the 30 minutes a payment page works: what became of an attempt this old no longer matters to a new cart. */
+const ATTEMPT_LIFE_MS = 4 * 60 * 60_000;
+
+/** Starting over: an emptied cart takes the name with it. What was sent lately stays known, as it may still be paid. */
+export const forgetDraft = (slug: string) =>
+  changeDraft(slug, {
+    guestName: "",
+    titles: {},
+    attempts: loadDraft(slug).attempts.filter(({ startedAt }) => Date.now() - startedAt < ATTEMPT_LIFE_MS),
+  });
 
 export const lastPaidToken = (slug: string) => loadDraft(slug).lastPaid;
 
@@ -84,7 +96,7 @@ const keepAsLatest = (slug: string, attempt: PickupAttempt) => {
 export const attemptFor = (slug: string, items: OrderCreateItemInput[], guestName: string): PickupAttempt => {
   const fingerprint = orderFingerprint(items, guestName);
   const before = loadDraft(slug).attempts.find((attempt) => attempt.fingerprint === fingerprint);
-  return keepAsLatest(slug, before ?? { clientOrderId: crypto.randomUUID(), fingerprint });
+  return keepAsLatest(slug, before ?? { clientOrderId: crypto.randomUUID(), startedAt: Date.now(), fingerprint });
 };
 
 /** What was sent from this device for anything but this cart, the latest first. */
@@ -109,8 +121,8 @@ export const latestPickupToken = (slug: string) => loadDraft(slug).attempts.slic
 
 /** Empties the cart that was paid for as this Pickup. */
 export const settlePaidCart = (slug: string, pickupToken: string) => {
-  localStorage.removeItem(`cart:${pickupCartId(slug, lastPaidToken(slug))}`);
-  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: pickupToken }));
+  forgetCart(pickupCartId(slug, lastPaidToken(slug)));
+  deviceStorage.set(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: pickupToken }));
 };
 
 /**

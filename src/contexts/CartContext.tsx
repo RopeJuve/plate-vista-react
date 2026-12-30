@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, ReactNode } from "react";
-import { restoreLines } from "../features/guest-ordering/cartLines";
+import { readCart, saveCart } from "../features/guest-ordering/cartStorage";
 import { useCartLines } from "../features/guest-ordering/hooks/useCartLines";
 import type { CartLine } from "../features/guest-ordering/types";
 
@@ -14,45 +14,19 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
-const CART_TTL_MS = 4 * 60 * 60 * 1000;
-
-const readCart = (storageKey: string): CartLine[] => {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw) as { expiresAt?: number; items?: unknown } | unknown[];
-    if (!Array.isArray(parsed) && parsed?.expiresAt && Date.now() > parsed.expiresAt) {
-      localStorage.removeItem(storageKey);
-      return [];
-    }
-    return restoreLines(Array.isArray(parsed) ? parsed : parsed.items);
-  } catch {
-    return [];
-  }
-};
-
 /** The guest's cart: the lines they are about to order, kept on the device under `cartId` (a table session, or a restaurant's pickup cart). */
 export const CartProvider = ({ children, cartId }: { children?: ReactNode; cartId: string }) => {
-  const storageKey = cartId ? `cart:${cartId}` : "cart";
   const { lines: cart, addLine, setQuantity, setNotes, removeLine, clearLines, replaceLines } = useCartLines(() =>
-    readCart(storageKey)
+    readCart(cartId)
   );
 
   useEffect(() => {
-    replaceLines(readCart(storageKey));
-  }, [replaceLines, storageKey]);
+    replaceLines(readCart(cartId));
+  }, [replaceLines, cartId]);
 
   useEffect(() => {
-    localStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        items: cart,
-        expiresAt: Date.now() + CART_TTL_MS,
-      })
-    );
-  }, [cart, storageKey]);
+    saveCart(cartId, cart);
+  }, [cart, cartId]);
 
   const value = useMemo(
     () => ({ cart, addLine, setQuantity, setNotes, removeLine, clearCart: clearLines }),

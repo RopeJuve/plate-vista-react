@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cancelPickupErrors, imbissMenu } from "../../../mocks/fixtures/onlinePickup";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import { mockCancelPickupResponse, mockOnlinePickups } from "../../../mocks/overrides";
@@ -8,6 +8,8 @@ import { server } from "../../../mocks/server";
 import { startPickup } from "../onlinePickupApi";
 import { attemptFor, forgetPaidCart, rememberPickup } from "../pickupDraft";
 import { add, assign, openCart, openPage, payButton, readyToPay, reload } from "./openOrderPage";
+
+afterEach(() => vi.restoreAllMocks());
 
 const SLUG = "pizza-eck";
 const [margherita, salami] = imbissMenu;
@@ -199,5 +201,42 @@ describe("paying for a changed cart after the browser's way back", () => {
     await user.click(payButton());
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
     expect(pickups()).toHaveLength(2);
+  });
+});
+
+describe("a device that keeps nothing", () => {
+  it("still has one payable Pickup for as long as the page is open", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    const { user, cart, pickups } = await backFromPayment();
+
+    await user.click(payButton());
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
+    expect(pickups()).toHaveLength(1);
+
+    fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
+    await user.click(cart.getByRole("button", { name: `Increase ${margherita.title}` }));
+    await user.click(payButton());
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(3));
+    expect(states({ pickups })).toEqual(["CLOSED", "UNPAID"]);
+  });
+});
+
+describe("a new cart hours after the last one", () => {
+  it("is ordered without asking about an old payment", async () => {
+    const { user, cart, pickups, keepProcessing, pickupToken } = await backFromPayment();
+    keepProcessing(pickupToken);
+    await user.click(cart.getByRole("button", { name: `Remove ${margherita.title}` }));
+
+    vi.setSystemTime(Date.now() + 5 * 60 * 60_000);
+    const later = reload();
+    await add(later, salami.title);
+    const next = await openCart(later);
+    await later.type(next.getByLabelText("Your name"), "Mira");
+    await later.click(payButton());
+
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
+    expect(states({ pickups })).toEqual(["PROCESSING", "UNPAID"]);
   });
 });
