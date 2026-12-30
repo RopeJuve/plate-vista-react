@@ -5,7 +5,7 @@ import type { PickupAvailability } from "../types";
 export type PickupAvailabilityState =
   | { status: "loading" }
   | { status: "available" }
-  | { status: "unavailable"; reason: PickupAvailability["reason"] }
+  | ({ status: "unavailable" } & Pick<PickupAvailability, "reason" | "nextOpensAt">)
   /** There is no such restaurant. */
   | { status: "notFound" }
   | { status: "failed" };
@@ -19,7 +19,9 @@ export const usePickupAvailability = (slug: string) => {
     const controller = new AbortController();
     setState({ status: "loading" });
     fetchPickupAvailability(slug, controller.signal)
-      .then(({ available, reason }) => setState(available ? { status: "available" } : { status: "unavailable", reason }))
+      .then(({ available, reason, nextOpensAt }) =>
+        setState(available ? { status: "available" } : { status: "unavailable", reason, nextOpensAt })
+      )
       .catch((error) => {
         if (!controller.signal.aborted) {
           setState({ status: error?.response?.status === 404 ? "notFound" : "failed" });

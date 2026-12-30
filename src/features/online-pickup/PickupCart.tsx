@@ -10,12 +10,17 @@ import { usePickupDraft } from "./hooks/usePickupDraft";
 import PickupOrder from "./PickupOrder";
 
 /** The bar with the guest's pickup order, and the sheet they pay from. */
-const PickupCart = ({ slug }: { slug: string }) => {
+const PickupCart = ({ slug, timezone }: { slug: string; timezone?: string }) => {
   const { cart } = useCart();
   const { items, loading, error } = useMenu();
   const draft = usePickupDraft(slug);
   // The checkout lives here, not in the sheet, so closing it loses nothing.
-  const checkout = usePickupCheckout(slug, draft.guestName, linesTotalCents(cart, draft.dishesById));
+  const checkout = usePickupCheckout({
+    slug,
+    timezone,
+    guestName: draft.guestName,
+    shownTotalCents: linesTotalCents(cart, draft.dishesById),
+  });
   const [open, setOpen] = useState(false);
   const count = countItems(cart);
 

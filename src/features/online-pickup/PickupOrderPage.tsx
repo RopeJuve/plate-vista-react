@@ -11,7 +11,7 @@ import PickupBadge from "./PickupBadge";
 import PickupCart from "./PickupCart";
 import { pickupCartId } from "./pickupDraft";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupNotice } from "./pickupUnavailable";
+import NotTakingOrders from "./NotTakingOrders";
 import { Button } from "@/components/ui/button";
 
 /** One restaurant's page to order ahead: its menu while it takes online Pickups, else why it doesn't. */
@@ -42,12 +42,12 @@ const PickupOrdering = ({ slug }: { slug: string }) => {
     );
   }
   if (state.status === "unavailable") {
-    return <PickupMessagePage profile={profile} {...pickupNotice(state.reason)} />;
+    return <NotTakingOrders availability={state} profile={profile} onRetry={retry} />;
   }
   return (
     <MenuBrowser header={<NavBarCustomer profile={profile} badge={<PickupBadge />} />}>
       <GuestFooter state={profile} />
-      <PickupCart slug={slug} />
+      <PickupCart slug={slug} timezone={profile.profile?.timezone} />
     </MenuBrowser>
   );
 };

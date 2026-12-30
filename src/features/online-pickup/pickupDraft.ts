@@ -88,13 +88,15 @@ export const attemptFor = (
 export const rememberPickup = (slug: string, attempt: PickupAttempt, pickupToken: string) =>
   keepAsLatest(slug, { ...attempt, pickupToken });
 
+/** The Pickup the cart was sent as last, when the server has said so. */
+export const latestPickupToken = (slug: string) => loadDraft(slug).attempts.slice(-1)[0]?.pickupToken;
+
 /**
  * Empties the cart once its payment is confirmed. Only when this Pickup is the last thing the cart was
  * sent as: opening an old Pickup's page must not touch the cart being filled now.
  */
 export const forgetPaidCart = (slug: string, pickupToken: string) => {
-  const [latest] = loadDraft(slug).attempts.slice(-1);
-  if (latest?.pickupToken !== pickupToken) {
+  if (latestPickupToken(slug) !== pickupToken) {
     return;
   }
   localStorage.removeItem(`cart:${pickupCartId(slug)}`);
