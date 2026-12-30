@@ -1,12 +1,10 @@
 import { useCart } from "../../contexts/CartContext";
 import { useGuestBill } from "../../features/guest-ordering/GuestBillProvider";
-import { linesTotalCents } from "../../features/guest-ordering/cartLines";
 import { useMenu } from "../../features/guest-ordering/MenuProvider";
 import type { PlaceOrder } from "../../features/guest-ordering/hooks/usePlaceOrder";
 import { PLACE_ORDER_LABEL } from "../../features/guest-ordering/placeOrderStatus";
 import { errorMessage } from "../../shared/realtime/errorMessages";
-import { Chit, TotalLine } from "../rail";
-import CartLineRow from "./CartLineRow";
+import CartLines from "./CartLines";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +17,6 @@ const CartTab = ({ placeOrder }: { placeOrder: PlaceOrder }) => {
   // A paid or frozen bill takes no orders, whatever else the cart has to say.
   const locked = Boolean(paid) || frozen;
   const message = paid ? errorMessage("BILL_PAID") : frozen ? errorMessage("BILL_FROZEN") : placeOrder.message;
-  const estimated = linesTotalCents(cart, itemsById);
 
   return (
     <>
@@ -49,21 +46,7 @@ const CartTab = ({ placeOrder }: { placeOrder: PlaceOrder }) => {
           </div>
         )}
         {cart.length > 0 && (
-          <Chit lift="paper" innerClassName="bg-white px-4 pt-3">
-            <ul>
-              {cart.map((line, index) => (
-                <CartLineRow
-                  key={line.productId}
-                  line={line}
-                  menuItem={itemsById[line.productId]}
-                  unavailable={unavailableIds.includes(line.productId)}
-                  errors={[fieldErrors[`items.${index}.quantity`], fieldErrors[`items.${index}.notes`]].filter(Boolean)}
-                />
-              ))}
-            </ul>
-            <div className="perf mb-3 mt-1" />
-            <TotalLine label="Total" cents={estimated} strong />
-          </Chit>
+          <CartLines lines={cart} itemsById={itemsById} unavailableIds={unavailableIds} fieldErrors={fieldErrors} />
         )}
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-2 border-t border-ink/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">

@@ -35,6 +35,8 @@ const BestEmployees = lazy(() => import("./pages/BestEmployees"));
 const BarPage = lazy(() => import("./pages/BarPage"));
 const BarPageTableView = lazy(() => import("./pages/BarPageTableView"));
 const Customer = lazy(() => import("./pages/Customer"));
+const PickupOrderPage = lazy(() => import("./features/online-pickup/PickupOrderPage"));
+const PickupStatusPage = lazy(() => import("./features/online-pickup/PickupStatusPage"));
 const ReceiptPage = lazy(() => import("./features/receipt/ReceiptPage"));
 
 const BarLayout = () => {
@@ -101,6 +103,8 @@ function App() {
                   </Route>
                 </Route>
                 <Route path="/r/:slug/t/:qrCode" element={<Customer />} />
+                <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
+                <Route path="/r/:slug/pickup/:pickupToken" element={<PickupStatusPage />} />
                 <Route path="/receipt/:receiptToken" element={<ReceiptPage />} />
               </Routes>
             </Suspense>

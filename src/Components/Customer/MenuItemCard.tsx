@@ -1,16 +1,13 @@
 import { Minus, Plus } from "lucide-react";
 import { useCart } from "../../contexts/CartContext";
-import { useGuestBill } from "../../features/guest-ordering/GuestBillProvider";
 import type { MenuRecord } from "../../features/guest-ordering/menu";
 import { formatCents } from "../../shared/money/formatCents";
 import { cn } from "@/lib/utils";
 import MenuItemImage from "../../features/menu/MenuItemImage";
 
-const MenuItemCard = ({ item }: { item: MenuRecord }) => {
+/** One dish on the menu, with its place in the cart. `locked`: nothing more can be added right now. */
+const MenuItemCard = ({ item, locked = false }: { item: MenuRecord; locked?: boolean }) => {
   const { cart, addLine, setQuantity, removeLine } = useCart();
-  const { paid, frozen } = useGuestBill();
-  // A paid bill takes nothing more; a frozen one nothing until the online payment ends.
-  const locked = Boolean(paid) || frozen;
   const unavailable = !item.inStock || item.archived;
   const quantity = cart.find((line) => line.productId === item._id)?.quantity ?? 0;
 
