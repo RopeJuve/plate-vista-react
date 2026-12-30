@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { Route, Routes, useParams } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ContextProvider } from "../../../contexts/ContextProvider";
+import { describe, expect, it, vi } from "vitest";
 import { imbissMenu, startPickupErrors } from "../../../mocks/fixtures/onlinePickup";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
@@ -14,92 +12,9 @@ import {
 } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
 import { formatCents } from "../../../shared/money/formatCents";
-import { createMockRealtime } from "../../../test/mockRealtime";
-import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
-import PickupOrderPage from "../PickupOrderPage";
+import { add, assign, openCart, openPage, payButton, readyToPay, reload } from "./openOrderPage";
 
 const [margherita, salami, , salad] = imbissMenu;
-
-const StatusProbe = () => <p>Status of {useParams().pickupToken}</p>;
-
-const realLocation = window.location;
-let assign: ReturnType<typeof vi.fn>;
-
-const openPage = (slug = "pizza-eck") => {
-  const user = userEvent.setup();
-  render(
-    <ContextProvider>
-      <RealtimeTestProviders realtime={createMockRealtime()} path={`/r/${slug}/pickup`}>
-        <Routes>
-          <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
-          <Route path="/r/:slug/pickup/:pickupToken" element={<StatusProbe />} />
-        </Routes>
-      </RealtimeTestProviders>
-    </ContextProvider>
-  );
-  return user;
-};
-
-type User = ReturnType<typeof openPage>;
-
-const add = async (user: User, title: string) =>
-  user.click(await screen.findByRole("button", { name: `Add ${title} to cart` }));
-
-const openCart = async (user: User) => {
-  await user.click(await screen.findByRole("button", { name: /^Open cart/ }));
-  return within(screen.getByRole("dialog", { name: "Your order" }));
-};
-
-const payButton = () => screen.getByRole("button", { name: /^Pay / });
-
-/** One Margherita slice for Mira, with the cart open and ready to pay. */
-const readyToPay = async () => {
-  const user = openPage();
-  await add(user, margherita.title);
-  const cart = await openCart(user);
-  await user.type(cart.getByLabelText("Your name"), "Mira");
-  return { user, cart };
-};
-
-const reload = (slug?: string) => {
-  cleanup();
-  return openPage(slug);
-};
-
-beforeEach(() => {
-  // The category row measures and scrolls itself; jsdom does neither.
-  Element.prototype.scrollIntoView = () => undefined;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  // `location.assign` cannot be spied on in jsdom, so the test swaps in a location that records it.
-  assign = vi.fn();
-  Object.defineProperty(window, "location", {
-    configurable: true,
-    value: new Proxy({} as Location, {
-      get: (_, key) => {
-        if (key === "assign") {
-          return assign;
-        }
-        const value = Reflect.get(realLocation, key, realLocation);
-        return typeof value === "function" ? value.bind(realLocation) : value;
-      },
-    }),
-  });
-});
-
-afterEach(() => {
-  cleanup();
-  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  localStorage.clear();
-});
 
 describe("ordering ahead", () => {
   it("sends the cart with its note and the guest's name, and goes to the payment page", async () => {
