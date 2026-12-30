@@ -6,6 +6,7 @@ import {
   type ErrorDetails,
   type Order,
   type OrderCreateItemInput,
+  type PickupInput,
   type ValidationDetails,
 } from "../../../shared/realtime/protocol";
 import { checkCart } from "../cartLimits";
@@ -16,6 +17,7 @@ import {
   loadPending,
   resolveClientOrderId,
   savePending,
+  type OrderFor,
   toOrderItems,
   type PendingOrder,
 } from "../pendingOrder";
@@ -44,6 +46,8 @@ type PlaceOrderOptions = {
   menuById: Record<string, MenuRecord | undefined>;
   /** Staff only: the table the order is for. A guest's order goes to their own table. */
   tableId?: string;
+  /** Staff only: a counter order, for a guest without a table. */
+  pickup?: PickupInput;
   /**
    * Runs for every accepted order, including one landed by the reconnect retry
    * below. Everything that must settle after a successful order (clearing the
@@ -60,7 +64,7 @@ type PlaceOrderOptions = {
  * and the order limits, keeps one clientOrderId per unchanged set of lines so
  * a resend is never a second order, and retries once after a reconnect.
  */
-export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, onPlaced, onFailed }: PlaceOrderOptions) => {
+export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, pickup, onPlaced, onFailed }: PlaceOrderOptions) => {
   const { request, status, sessionEnded } = useRealtime();
   const onPlacedRef = useRef(onPlaced);
   onPlacedRef.current = onPlaced;
@@ -75,13 +79,18 @@ export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, onPlaced, 
   const sendingRef = useRef(false);
   const canSend = status === "open" && !sessionEnded;
   const check = checkCart(lines, menuById);
+  // A string, so an unchanged name does not run the effect below on every render.
+  const guestName = pickup && (pickup.guestName ?? "");
 
   const submit = useCallback(
-    async (items: OrderCreateItemInput[], forTableId?: string): Promise<Order> => {
+    async (items: OrderCreateItemInput[], { tableId: forTableId, pickup: forPickup }: OrderFor): Promise<Order> => {
       if (sendingRef.current) {
         throw new ProtocolError("INTERNAL", "Order is already being sent");
       }
-      const pending: PendingOrder = resolveClientOrderId(loadPending(storageKey), items, forTableId);
+      const pending: PendingOrder = resolveClientOrderId(loadPending(storageKey), items, {
+        tableId: forTableId,
+        pickup: forPickup,
+      });
       savePending(storageKey, pending);
       sendingRef.current = true;
       setPhase("sending");
@@ -89,9 +98,12 @@ export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, onPlaced, 
       setFieldErrors({});
       setOutOfStockIds([]);
       try {
-        const payload = forTableId
-          ? { clientOrderId: pending.clientOrderId, items: pending.items, tableId: forTableId }
-          : { clientOrderId: pending.clientOrderId, items: pending.items };
+        const payload = {
+          clientOrderId: pending.clientOrderId,
+          items: pending.items,
+          ...(forTableId ? { tableId: forTableId } : {}),
+          ...(forPickup ? { pickup: forPickup } : {}),
+        };
         const data = await request<"order.create", AckOrderData>("order.create", payload);
         clearPending(storageKey);
         setPhase("success");
@@ -135,7 +147,7 @@ export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, onPlaced, 
       return;
     }
     autoRetryRef.current = true;
-    void submit(pending.items, pending.tableId)
+    void submit(pending.items, pending)
       .catch(() => undefined)
       .finally(() => {
         autoRetryRef.current = false;
@@ -144,20 +156,20 @@ export const usePlaceOrder = ({ storageKey, lines, menuById, tableId, onPlaced, 
 
   useEffect(() => {
     // Changed lines are a different order: it must not reuse the remembered id.
-    invalidatePendingIfCartChanged(storageKey, toOrderItems(lines));
+    invalidatePendingIfCartChanged(storageKey, toOrderItems(lines), guestName === undefined ? undefined : { guestName });
     // onPlaced emptied the lines, so the next order starts clean.
     if (lines.length === 0 && phase === "success") {
       setPhase("idle");
       setError(null);
     }
-  }, [lines, phase, storageKey]);
+  }, [guestName, lines, phase, storageKey]);
 
   const place = async () => {
     if (phase === "sending" || check.blocking || lines.length === 0) {
       return;
     }
     try {
-      await submit(toOrderItems(lines), tableId);
+      await submit(toOrderItems(lines), { tableId, pickup });
     } catch (err) {
       onFailedRef.current?.(err as ProtocolError);
     }

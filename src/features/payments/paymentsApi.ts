@@ -2,7 +2,7 @@ import api from "../../services/api";
 import type {
   CardReaderPayment,
   PayBillBody,
-  Payment,
+  RecordedPayment,
   StartCardReaderPaymentBody,
   TestCard,
 } from "../../shared/api/payments";
@@ -15,7 +15,7 @@ export { fetchBill } from "../../shared/api/bill";
  */
 export const payBill = async (sessionId: string, body: PayBillBody) =>
   (
-    await api.post<Payment>(`/sessions/${encodeURIComponent(sessionId)}/payments`, body, {
+    await api.post<RecordedPayment>(`/sessions/${encodeURIComponent(sessionId)}/payments`, body, {
       skipErrorToast: true,
     })
   ).data;
