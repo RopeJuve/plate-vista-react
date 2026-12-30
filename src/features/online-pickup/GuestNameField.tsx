@@ -1,7 +1,7 @@
 import type { Ref } from "react";
+import { LIMITS } from "../../shared/realtime/protocol";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MAX_GUEST_NAME } from "./types";
 
 /** The name the order is for, which staff call out at the counter. */
 const GuestNameField = ({
@@ -24,7 +24,7 @@ const GuestNameField = ({
       id="pickup-guest-name"
       className="mt-2 text-base"
       value={value}
-      maxLength={MAX_GUEST_NAME}
+      maxLength={LIMITS.MAX_GUEST_NAME_LENGTH}
       autoComplete="given-name"
       enterKeyHint="done"
       aria-invalid={Boolean(error)}

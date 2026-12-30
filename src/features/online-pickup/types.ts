@@ -8,6 +8,8 @@ import type { OrderCreateItemInput, OrderStatus, Station } from "../../shared/re
 /** Why a guest cannot start an online Pickup now. The API may add reasons, so treat an unknown one as "not now". */
 export type PickupUnavailableReason =
   | "PICKUP_DISABLED"
+  /** The server is not set up for Pickups yet. */
+  | "PICKUP_UNAVAILABLE"
   | "ONLINE_PAYMENT_UNAVAILABLE"
   | "ONLINE_PICKUP_PAUSED"
   | "RESTAURANT_CLOSED";
@@ -46,6 +48,8 @@ export type StartPickupErrorCode =
   | "VALIDATION"
   | "NOT_FOUND"
   | "PICKUP_DISABLED"
+  /** The server is not set up for Pickups yet. */
+  | "PICKUP_UNAVAILABLE"
   | "ONLINE_PICKUP_PAUSED"
   | "RESTAURANT_CLOSED"
   | "OUT_OF_STOCK"
@@ -81,9 +85,6 @@ export interface PickupCancellation {
   paid: boolean;
   latePaymentRefund: LatePaymentRefund | null;
 }
-
-/** What the API accepts as a guest's name, after trimming. */
-export const MAX_GUEST_NAME = 60;
 
 export interface PickupStatusItem {
   title: string;

@@ -9,6 +9,13 @@ const PaymentReadinessNote = ({ readiness }: { readiness: PaymentReadiness }) =>
   if (readiness.status === "unknown") {
     return <p className="text-sm text-ink-soft">We couldn&apos;t check whether guests can pay online right now.</p>;
   }
+  if (readiness.status === "serverNotReady") {
+    return (
+      <p role="status" className="rounded-md bg-amber/20 px-3 py-3 text-sm font-bold text-ink">
+        Guests can&apos;t order here yet. The server still has to be set up for pickup orders.
+      </p>
+    );
+  }
   if (readiness.status !== "missing") {
     return null;
   }

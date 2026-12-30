@@ -29,7 +29,7 @@ const WaitingPickupCard = ({ pickup }: { pickup: ListedPickup }) => {
           <span className="rounded bg-amber px-1.5 py-0.5 font-sans text-xs font-bold text-ink">Being paid</span>
         )}
       </p>
-      <ul className="mt-3 space-y-0.5 text-sm text-steel-300">
+      <ul className="mt-3 space-y-0.5 font-mono text-sm tabular text-steel-300">
         {order.items.map((item, index) => (
           <li key={`${item.productId}:${index}`}>
             {item.quantity}× {item.title}

@@ -39,7 +39,7 @@ const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: P
   if (cart.length === 0) {
     return (
       <div className="px-4 pb-14 pt-8 text-center">
-        <p className="text-lg font-bold">Your cart is empty</p>
+        <p className="text-lg font-bold">Cart is empty</p>
         <p className="mt-1 text-sm text-ink-soft">Add dishes from the menu, then pay for them here.</p>
       </div>
     );

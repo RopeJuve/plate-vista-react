@@ -1,11 +1,10 @@
 import { http, HttpResponse } from "msw";
-import {
-  MAX_GUEST_NAME,
-  type PickupAvailability,
-  type PickupCancellation,
-  type PickupCheckout,
-  type PickupStatus,
-  type StartPickupBody,
+import type {
+  PickupAvailability,
+  PickupCancellation,
+  PickupCheckout,
+  PickupStatus,
+  StartPickupBody,
 } from "../../features/online-pickup/types";
 import {
   cancelPickupErrors,
@@ -14,7 +13,7 @@ import {
   startPickupErrors,
   type PublicMenuItem,
 } from "../fixtures/onlinePickup";
-import type { OrderStatus, Station } from "../../shared/realtime/protocol";
+import { LIMITS, type OrderStatus, type Station } from "../../shared/realtime/protocol";
 import { apiPaths } from "./paths";
 import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatus";
 
@@ -24,7 +23,8 @@ const CHECKOUT_MINUTES = 30;
 type MockPickup = {
   pickupToken: string;
   totalCents: number;
-  state: "UNPAID" | "PROCESSING" | "PAID" | "CLOSED";
+  /** FINISHED: the guest has paid, and Stripe has not reported it yet. */
+  state: "UNPAID" | "FINISHED" | "PROCESSING" | "PAID" | "CLOSED";
   /** What the guest's page is told. */
   status: PickupStatus;
 };
@@ -45,7 +45,7 @@ const wrongFields = ({ clientOrderId, guestName, items }: Partial<StartPickupBod
   if (!/^[0-9a-f-]{36}$/.test(clientOrderId ?? "")) fields.clientOrderId = "clientOrderId must be a UUID";
   if (!items?.length) fields.items = "must contain at least 1 item";
   if (!name) fields.guestName = "guestName is required";
-  if (name.length > MAX_GUEST_NAME) fields.guestName = `must be at most ${MAX_GUEST_NAME} characters`;
+  if (name.length > LIMITS.MAX_GUEST_NAME_LENGTH) fields.guestName = `must be at most ${LIMITS.MAX_GUEST_NAME_LENGTH} characters`;
   return fields;
 };
 
@@ -82,6 +82,10 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     if (pickup) Object.assign(pickup, next(pickup));
   };
 
+  /** Stripe reported the payment, or was asked about it: only now the Pickup has a number. */
+  const recordPayment = (pickupToken: string) =>
+    change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) }));
+
   const create = (body: StartPickupBody): MockPickup => {
     const status = awaitingPayment(body, items);
     const pickup: MockPickup = {
@@ -116,6 +120,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       }
       const started = pickups.get(body.clientOrderId);
       if (started) {
+        if (started.state === "FINISHED") {
+          recordPayment(started.pickupToken);
+        }
         if (started.state === "CLOSED") {
           return refuse(startPickupErrors.sessionClosed);
         }
@@ -139,11 +146,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (productIds.length) {
         return refuse({ status: 409, body: { code: "OUT_OF_STOCK", message: "Out of stock", details: { productIds } } });
       }
-      const totalCents = body.items.reduce(
-        (sum, line) => sum + (items.find((item) => item._id === line.productId)?.priceCents ?? 0) * line.quantity,
-        0
-      );
-      if (!totalCents) {
+      if (!awaitingPayment(body, items).totalCents) {
         return refuse(startPickupErrors.billEmpty);
       }
       return HttpResponse.json(checkout(create(body), request, slug), { status: 201 });
@@ -168,6 +171,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       }
       if (pickup.state === "PROCESSING") {
         return refuse(cancelPickupErrors.stillPaying);
+      }
+      if (pickup.state === "FINISHED") {
+        recordPayment(pickup.pickupToken);
       }
       if (pickup.state === "UNPAID") {
         Object.assign(pickup, { state: "CLOSED", status: abandoned(pickup.status) });
@@ -203,12 +209,12 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         items: [{ productId: menu[0]._id, quantity: 2 }],
         ...order,
       }).pickupToken,
-    /** Stripe reported the payment: only now it has a number. */
-    markPaid: (pickupToken: string) =>
-      change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) })),
+    markPaid: recordPayment,
+    /** The guest has paid, but Stripe's word for it is still on its way. A repeat or a cancel asks Stripe. */
+    finishCheckout: (pickupToken: string) => change(pickupToken, () => ({ state: "FINISHED" })),
     /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
     keepProcessing: (pickupToken: string) => change(pickupToken, () => ({ state: "PROCESSING" })),
-    /** It was abandoned, or its checkout expired. */
+    /** It was abandoned, its delayed payment failed, or its checkout expired. */
     close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
     /** Money arrived for a Pickup that was already over, and was given back. */
     refundLate: (pickupToken: string, amountCents: number) =>

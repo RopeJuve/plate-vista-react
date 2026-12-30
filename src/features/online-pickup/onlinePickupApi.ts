@@ -16,7 +16,7 @@ const STATUS_TIMEOUT_MS = 15_000;
 
 const restaurantPath = (slug: string) => `/r/${encodeURIComponent(slug)}`;
 
-const pickupPath = (pickupToken: string) => `/pickups/${encodeURIComponent(pickupToken)}`;
+const pickupEndpoint = (pickupToken: string) => `/pickups/${encodeURIComponent(pickupToken)}`;
 
 /** Whether this restaurant takes online Pickups now. Rejects with 404 when there is no such restaurant. */
 export const fetchPickupAvailability = async (slug: string, signal?: AbortSignal) =>
@@ -37,7 +37,7 @@ export const startPickup = async (slug: string, body: StartPickupBody) =>
  */
 export const cancelPickup = async (pickupToken: string) =>
   (
-    await api.post<PickupCancellation>(`${pickupPath(pickupToken)}/cancel`, undefined, {
+    await api.post<PickupCancellation>(`${pickupEndpoint(pickupToken)}/cancel`, undefined, {
       skipErrorToast: true,
       timeout: PAYMENT_TIMEOUT_MS,
     })
@@ -46,7 +46,7 @@ export const cancelPickup = async (pickupToken: string) =>
 /** Where a Pickup stands, also after it is over. Rejects with 404 when there is none behind this link. */
 export const fetchPickupStatus = async (pickupToken: string, signal?: AbortSignal) =>
   (
-    await api.get<PickupStatus>(pickupPath(pickupToken), {
+    await api.get<PickupStatus>(pickupEndpoint(pickupToken), {
       signal,
       skipErrorToast: true,
       timeout: STATUS_TIMEOUT_MS,
@@ -58,7 +58,7 @@ export const fetchPickupStatus = async (pickupToken: string, signal?: AbortSigna
  * never stored, so it can't run out here or take the place of a table's or a staff member's token.
  */
 export const fetchPickupTicket = async (pickupToken: string) => {
-  const { data } = await api.post<{ token: string }>(`${pickupPath(pickupToken)}/guest-token`, undefined, {
+  const { data } = await api.post<{ token: string }>(`${pickupEndpoint(pickupToken)}/guest-token`, undefined, {
     skipErrorToast: true,
   });
   return fetchWsTicket(data.token);

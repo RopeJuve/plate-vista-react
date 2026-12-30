@@ -1,7 +1,7 @@
 import { Printer } from "lucide-react";
 import { Chit } from "../../Components/rail";
 import { Button } from "@/components/ui/button";
-import { useQrCodeSrc } from "../receipt/hooks/useQrCodeSrc";
+import { useQrCodeSrc } from "../../shared/links/hooks/useQrCodeSrc";
 import { usePublicProfile } from "../restaurant-profile/hooks/usePublicProfile";
 import PrintSheet from "./PrintSheet";
 import WindowCard from "./WindowCard";

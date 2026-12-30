@@ -5,7 +5,7 @@ import { useRestaurantSettings } from "../../../shared/restaurant-settings/Resta
 import { notify } from "../../../utils/notify";
 import { settingsProblem } from "../settingsProblem";
 
-/** Saves one setting at a time, as soon as it is changed. `problem` says which one was refused and why. */
+/** Saves one setting at a time, as soon as it is changed. `problemWith` says why a setting was refused. */
 export const useChangeSettings = () => {
   const { setSettings, reload } = useRestaurantSettings();
   const [saving, setSaving] = useState(false);

@@ -5,9 +5,9 @@ import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicPr
 import { useCancelPickup } from "./hooks/useCancelPickup";
 import LatePaymentRefunded from "./LatePaymentRefunded";
 import NothingOrdered from "./NothingOrdered";
-import { forgetPaidCart } from "./pickupDraft";
+import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupMessagePage from "./PickupMessagePage";
-import { pickupOrderPath, pickupStatusPath } from "./pickupPaths";
+import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 type CancelledPaymentProps = { slug: string; pickupToken: string; profile?: PublicProfileState };
@@ -19,12 +19,15 @@ type CancelledPaymentProps = { slug: string; pickupToken: string; profile?: Publ
 const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps) => {
   const { state, askAgain } = useCancelPickup(pickupToken);
   const paid = state.status === "paid";
+  const ended = state.status === "nothingOrdered" || state.status === "refunded";
 
   useEffect(() => {
     if (paid) {
       forgetPaidCart(slug, pickupToken);
+    } else if (ended) {
+      forgetEndedPickup(slug, pickupToken);
     }
-  }, [paid, pickupToken, slug]);
+  }, [ended, paid, pickupToken, slug]);
 
   switch (state.status) {
     case "asking":

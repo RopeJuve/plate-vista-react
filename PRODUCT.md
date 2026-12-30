@@ -44,7 +44,7 @@ A single system with three connected surfaces: scan-to-order for guests, a live 
 
 ## Product Principles
 
-1. **One order, one truth.** Guests, staff, and admins look at the same order and status; each surface names states identically.
+1. **One order, one truth.** Guests, staff, and admins look at the same order and status; each surface names states identically. One exception: a Pickup's guest reads "Received" where staff read "Pending" or "Accepted", and "Handed over" where staff read "Served", as those words are about the restaurant's work and not about their order (`PICKUP_STATUS_LABEL`).
 2. **Service speed first.** On the staff board, what needs action now must be readable at a glance, before anything decorative.
 3. **Zero-friction guests.** No account, no app install; the menu and the cart are the whole experience.
 4. **Works on any screen.** Staff surfaces start on desktop but must stay usable on tablets and phones.

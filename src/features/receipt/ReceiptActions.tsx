@@ -1,7 +1,7 @@
 import { Check, Link2, Printer, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useCopyLink } from "./hooks/useCopyLink";
+import { useCopyLink } from "../../shared/links/hooks/useCopyLink";
 
 /** Puts the link in focus, selected, so the guest only has to copy it. */
 const selectOnMount = (input: HTMLInputElement | null) => {

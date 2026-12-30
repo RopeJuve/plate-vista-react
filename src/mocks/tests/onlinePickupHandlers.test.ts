@@ -41,6 +41,20 @@ describe("online Pickup handlers", () => {
     expect(await start(body)).toMatchObject({ status: 409, body: { code: "SESSION_CLOSED" } });
   });
 
+  it.each(["repeat", "cancel"])("records a payment Stripe has not reported yet on a %s", async (how) => {
+    const pickups = mockOnlinePickups();
+    const body = order();
+    const { pickupToken } = (await start(body)).body;
+    const at = `http://localhost/api/v1/pickups/${pickupToken}`;
+
+    pickups.finishCheckout(pickupToken);
+    expect(await (await fetch(at)).json()).toMatchObject({ status: "awaiting_payment" });
+
+    const answer = how === "repeat" ? (await start(body)).body : await (await fetch(`${at}/cancel`, { method: "POST" })).json();
+    expect(answer).toMatchObject({ paid: true });
+    expect(await (await fetch(at)).json()).toMatchObject({ status: "pending", pickupNumber: 47 });
+  });
+
   it("names every unavailable item, and refuses a missing name", async () => {
     mockOnlinePickups();
 

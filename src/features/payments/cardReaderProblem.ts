@@ -1,10 +1,10 @@
+import { errorAnswer } from "../../shared/api/errorAnswer";
 import type { PaymentErrorBody } from "../../shared/api/payments";
 import { formatCents } from "../../shared/money/formatCents";
 import { billLabelInSentence } from "../../shared/realtime/billLabel";
-import { nothingToPay } from "./billPayment";
+import { closedUnpaid, nothingToPay } from "./billPayment";
 
-const errorAnswer = (error: unknown) =>
-  (error as { response?: { status?: number; data?: Partial<PaymentErrorBody> } } | null)?.response;
+const paymentErrorAnswer = (error: unknown) => errorAnswer<PaymentErrorBody>(error);
 
 /** Why starting a card reader payment failed, and whether the bill on screen is out of date. */
 export type CardReaderProblem = { message: string; reloadsBill: boolean };
@@ -14,7 +14,7 @@ const detail = <T>(data: Partial<PaymentErrorBody> | undefined, key: string): T 
 
 /** A contract error from `POST /sessions/:id/card-reader-payment` (or its test card), in words staff can act on. */
 export const cardReaderProblem = (error: unknown, pickup = false): CardReaderProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { message: "Could not reach the server. Try again.", reloadsBill: false };
   }
@@ -25,7 +25,7 @@ export const cardReaderProblem = (error: unknown, pickup = false): CardReaderPro
     case "BILL_EMPTY":
       return { message: `${nothingToPay(pickup)}.`, reloadsBill: true };
     case "SESSION_CLOSED":
-      return { message: "This bill was closed, so it can't be paid.", reloadsBill: true };
+      return { message: `${closedUnpaid(pickup)}.`, reloadsBill: true };
     case "BILL_CHANGED": {
       const totalCents = detail<number>(data, "totalCents");
       const total = typeof totalCents === "number" ? ` — new total ${formatCents(totalCents)}` : "";
@@ -72,13 +72,13 @@ export const cardReaderProblem = (error: unknown, pickup = false): CardReaderPro
 
 /** Why retrying a failed card reader payment did not start: as starting, or nothing left to retry (404). */
 export const retryProblem = (error: unknown, pickup = false): CardReaderProblem =>
-  errorAnswer(error)?.status === 404
+  paymentErrorAnswer(error)?.status === 404
     ? { message: "There is no failed card reader payment to retry any more.", reloadsBill: true }
     : cardReaderProblem(error, pickup);
 
 /** Why cancelling a card reader payment failed; `reloadsBill` when the bill on screen is out of date. */
 export const cancelCardReaderProblem = (error: unknown): CardReaderProblem => {
-  const answer = errorAnswer(error);
+  const answer = paymentErrorAnswer(error);
   if (!answer?.status) {
     return { message: "Could not reach the server. Try again.", reloadsBill: false };
   }
