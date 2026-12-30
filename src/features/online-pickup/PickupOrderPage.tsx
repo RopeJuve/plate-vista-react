@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import MenuBrowser from "../../Components/Customer/MenuBrowser";
 import NavBarCustomer from "../../Components/Customer/NavBarCustomer";
@@ -6,6 +7,7 @@ import Loading from "../../pages/Loading";
 import { MenuProvider } from "../guest-ordering/MenuProvider";
 import GuestFooter from "../restaurant-profile/GuestFooter";
 import { usePublicProfile } from "../restaurant-profile/hooks/usePublicProfile";
+import { useLastPaidPickup } from "./hooks/useLastPaidPickup";
 import { usePickupAvailability } from "./hooks/usePickupAvailability";
 import PickupBadge from "./PickupBadge";
 import PickupCart from "./PickupCart";
@@ -15,7 +17,7 @@ import NotTakingOrders from "./NotTakingOrders";
 import { Button } from "@/components/ui/button";
 
 /** One restaurant's page to order ahead: its menu while it takes online Pickups, else why it doesn't. */
-const PickupOrdering = ({ slug }: { slug: string }) => {
+const PickupOrdering = ({ slug, lastPaid, justPaid }: { slug: string; lastPaid: string | null; justPaid: boolean }) => {
   const profile = usePublicProfile(slug);
   const { state, retry } = usePickupAvailability(slug);
 
@@ -47,8 +49,21 @@ const PickupOrdering = ({ slug }: { slug: string }) => {
   return (
     <MenuBrowser header={<NavBarCustomer profile={profile} badge={<PickupBadge />} />}>
       <GuestFooter state={profile} />
-      <PickupCart slug={slug} timezone={profile.profile?.timezone} />
+      <PickupCart slug={slug} timezone={profile.profile?.timezone} lastPaid={lastPaid} justPaid={justPaid} />
     </MenuBrowser>
+  );
+};
+
+/** The cart after the last paid Pickup. When that is paid in another tab, this one goes on with a new cart. */
+const PickupOrderingWithCart = ({ slug }: { slug: string }) => {
+  const lastPaid = useLastPaidPickup(slug);
+  const [paidOnArrival] = useState(lastPaid);
+  const cartId = pickupCartId(slug, lastPaid);
+
+  return (
+    <CartProvider key={cartId} cartId={cartId}>
+      <PickupOrdering slug={slug} lastPaid={lastPaid} justPaid={lastPaid !== paidOnArrival} />
+    </CartProvider>
   );
 };
 
@@ -59,9 +74,7 @@ const PickupOrderPage = () => {
   // The menu loads while the page asks whether guests can order at all. Keyed: each restaurant has its own cart.
   return (
     <MenuProvider key={slug} slug={slug}>
-      <CartProvider cartId={pickupCartId(slug)}>
-        <PickupOrdering slug={slug} />
-      </CartProvider>
+      <PickupOrderingWithCart slug={slug} />
     </MenuProvider>
   );
 };

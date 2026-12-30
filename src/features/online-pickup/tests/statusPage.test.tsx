@@ -13,7 +13,7 @@ import { attemptFor, pickupCartId, rememberPickup } from "../pickupDraft";
 import PickupStatusPage from "../PickupStatusPage";
 
 const [margherita, , , , lemonade] = imbissMenu;
-const cartKey = `cart:${pickupCartId("pizza-eck")}`;
+const cartKey = `cart:${pickupCartId("pizza-eck", null)}`;
 
 const openPage = (pickupToken: string, query = "") => {
   const realtime = createMockRealtime();

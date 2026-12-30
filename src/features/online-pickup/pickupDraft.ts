@@ -20,17 +20,23 @@ export type PickupDraft = {
   titles: Record<string, string>;
   /** The one sent last comes last. */
   attempts: PickupAttempt[];
+  /** The Pickup that was paid for last on this device. The cart being filled now came after it. */
+  lastPaid: string | null;
 };
 
-const emptyDraft = (): PickupDraft => ({ guestName: "", titles: {}, attempts: [] });
+const emptyDraft = (): PickupDraft => ({ guestName: "", titles: {}, attempts: [], lastPaid: null });
 
 /** The server finds a slug whatever its case, so both spellings share one cart. */
 const restaurantKey = (slug: string) => slug.toLowerCase();
 
 const draftKey = (slug: string) => `pickup:${restaurantKey(slug)}`;
 
-/** The `CartProvider` id of this restaurant's pickup cart. */
-export const pickupCartId = (slug: string) => `pickup:${restaurantKey(slug)}`;
+/**
+ * The `CartProvider` id of this restaurant's pickup cart, for the order after `lastPaid`. Each paid
+ * Pickup starts another cart, so a tab still showing the paid one can't write it back as a new order.
+ */
+export const pickupCartId = (slug: string, lastPaid: string | null) =>
+  ["pickup", restaurantKey(slug), ...(lastPaid ? [lastPaid] : [])].join(":");
 
 export const loadDraft = (slug: string): PickupDraft => {
   try {
@@ -39,6 +45,7 @@ export const loadDraft = (slug: string): PickupDraft => {
       guestName: typeof stored?.guestName === "string" ? stored.guestName : "",
       titles: stored?.titles && typeof stored.titles === "object" ? stored.titles : {},
       attempts: Array.isArray(stored?.attempts) ? stored.attempts.filter((attempt) => attempt?.clientOrderId) : [],
+      lastPaid: typeof stored?.lastPaid === "string" ? stored.lastPaid : null,
     };
   } catch {
     return emptyDraft();
@@ -54,7 +61,10 @@ export const saveGuestName = (slug: string, guestName: string) => changeDraft(sl
 export const saveTitles = (slug: string, titles: Record<string, string>) => changeDraft(slug, { titles });
 
 /** Once the cart is empty, whatever is ordered next is a new order. */
-export const forgetDraft = (slug: string) => localStorage.removeItem(draftKey(slug));
+export const forgetDraft = (slug: string) =>
+  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: lastPaidToken(slug) }));
+
+export const lastPaidToken = (slug: string) => loadDraft(slug).lastPaid;
 
 const orderFingerprint = (items: OrderCreateItemInput[], guestName: string) =>
   // The order the dishes were tapped in does not make it another order.
@@ -99,6 +109,6 @@ export const forgetPaidCart = (slug: string, pickupToken: string) => {
   if (latestPickupToken(slug) !== pickupToken) {
     return;
   }
-  localStorage.removeItem(`cart:${pickupCartId(slug)}`);
-  forgetDraft(slug);
+  localStorage.removeItem(`cart:${pickupCartId(slug, lastPaidToken(slug))}`);
+  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: pickupToken }));
 };

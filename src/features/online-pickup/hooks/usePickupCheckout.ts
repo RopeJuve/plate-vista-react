@@ -5,7 +5,7 @@ import { useMenu } from "../../guest-ordering/MenuProvider";
 import { toOrderItems } from "../../guest-ordering/pendingOrder";
 import type { CartLine } from "../../guest-ordering/types";
 import { startPickup } from "../onlinePickupApi";
-import { attemptFor, forgetPaidCart, latestPickupToken, rememberPickup } from "../pickupDraft";
+import { attemptFor, forgetPaidCart, lastPaidToken, latestPickupToken, rememberPickup } from "../pickupDraft";
 import { pickupStatusPath } from "../pickupPaths";
 import { attemptEnded, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 import type { PickupCheckout } from "../types";
@@ -33,6 +33,8 @@ type PickupCheckoutInput = {
   slug: string;
   /** The restaurant's, to say when it opens again. */
   timezone?: string;
+  /** The Pickup this device had paid for last when this cart was begun. */
+  lastPaid: string | null;
   guestName: string;
   shownTotalCents: number;
 };
@@ -42,7 +44,7 @@ type PickupCheckoutInput = {
  * same Pickup, however often this runs. When the server's total is not the one on screen, the guest
  * sees it first and presses again; when the Pickup turns out to be paid, they go to its page.
  */
-export const usePickupCheckout = ({ slug, timezone, guestName, shownTotalCents }: PickupCheckoutInput) => {
+export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PickupCheckoutInput) => {
   const { cart } = useCart();
   const { reload: reloadMenu } = useMenu();
   const navigate = useNavigate();
@@ -86,6 +88,12 @@ export const usePickupCheckout = ({ slug, timezone, guestName, shownTotalCents }
 
   const pay = async () => {
     if (starting.current) {
+      return;
+    }
+    // The cart on screen was paid for in another tab, and this one has not heard of it yet.
+    const paidElsewhere = lastPaidToken(slug);
+    if (paidElsewhere && paidElsewhere !== lastPaid) {
+      navigate(pickupStatusPath(slug, paidElsewhere));
       return;
     }
     starting.current = true;
