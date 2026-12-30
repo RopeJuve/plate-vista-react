@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { cancelAnswer, refusedCancelAnswer, type CancelAnswer } from "../cancelAnswer";
-import { cancelPickup } from "../onlinePickupApi";
+import type { CancelAnswer } from "../cancelAnswer";
+import { endPickup } from "../endPickup";
 
 /**
  * Tells the server that the guest gave up paying, and says where that leaves their Pickup. It asks
@@ -13,13 +13,11 @@ export const useCancelPickup = (pickupToken: string) => {
   useEffect(() => {
     let current = true;
     setState({ status: "asking" });
-    cancelPickup(pickupToken)
-      .then(cancelAnswer, refusedCancelAnswer)
-      .then((answer) => {
-        if (current) {
-          setState(answer);
-        }
-      });
+    void endPickup(pickupToken).then((answer) => {
+      if (current) {
+        setState(answer);
+      }
+    });
     return () => {
       current = false;
     };

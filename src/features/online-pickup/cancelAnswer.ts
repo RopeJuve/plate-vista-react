@@ -14,6 +14,9 @@ export type CancelAnswer =
   /** Nothing is known and nothing changed: the payment page may still be open. Ask again. */
   | { status: "failed" };
 
+/** The answers for an earlier Pickup of this device that keep a new one from starting. */
+export type EarlierAttempt = Extract<CancelAnswer, { status: "refunded" | "processing" | "failed" }>;
+
 export const cancelAnswer = ({ paid, latePaymentRefund }: PickupCancellation): CancelAnswer => {
   if (paid) {
     return { status: "paid" };

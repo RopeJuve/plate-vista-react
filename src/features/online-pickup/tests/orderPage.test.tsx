@@ -226,7 +226,7 @@ describe("one cart, one order", () => {
     expect(pickups()).toHaveLength(1);
   });
 
-  it("starts another Pickup for a changed cart, and finds the first one when it is changed back", async () => {
+  it("starts another Pickup for a changed cart, and one more when it is changed back, with only the last payable", async () => {
     const { pickups } = mockOnlinePickups();
     await readyToPay();
     await userEvent.click(payButton());
@@ -243,8 +243,12 @@ describe("one cart, one order", () => {
     await last.click((await openCart(last)).getByRole("button", { name: `Decrease ${margherita.title}` }));
     await last.click(payButton());
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(3));
-    expect(assign.mock.calls[2]).toEqual(assign.mock.calls[0]);
-    expect(pickups()).toHaveLength(2);
+    expect(assign.mock.calls[2][0]).toContain(pickups()[2].pickupToken);
+    expect(pickups().map((pickup) => [pickup.totalCents, pickup.state])).toEqual([
+      [350, "CLOSED"],
+      [700, "CLOSED"],
+      [350, "UNPAID"],
+    ]);
   });
 
   it("starts anew when the earlier Pickup ended unpaid", async () => {

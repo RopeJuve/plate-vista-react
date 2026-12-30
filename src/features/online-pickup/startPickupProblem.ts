@@ -1,3 +1,5 @@
+import { formatCents } from "../../shared/money/formatCents";
+import type { EarlierAttempt } from "./cancelAnswer";
 import { pickupNotice, type NextOpening } from "./pickupUnavailable";
 import type { StartPickupErrorBody } from "./types";
 
@@ -10,7 +12,7 @@ export type StartPickupProblem = {
   fieldErrors: Record<string, string>;
   /** Dishes that cannot be ordered any more. */
   unavailableIds: string[];
-  /** This order was paid for already, and the bank has yet to confirm it. */
+  /** This order, or the one before it, was paid for already, and the bank has yet to confirm it. */
   stillPaying: boolean;
 };
 
@@ -22,6 +24,8 @@ export const attemptEnded = (error: unknown) => answerOf(error)?.data?.code === 
 
 const NO_ANSWER = "We couldn't reach the restaurant. Check your connection and try again: you won't be charged twice.";
 const STILL_PAYING = "Your payment for this order is still being processed, so please don't pay again.";
+const EARLIER_PAYING = "Your last payment is still being processed, so please don't pay again.";
+const EARLIER_UNKNOWN = "We couldn't check your last payment. Nothing new was started, so please try again.";
 const NOT_STARTED = "The payment page couldn't be opened. Nothing was charged, so please try again.";
 
 const problem = (message: string, about: Partial<StartPickupProblem> = {}): StartPickupProblem => ({
@@ -77,6 +81,20 @@ export const startPickupProblem = (error: unknown, timezone?: string): StartPick
       // Any other conflict is a reason not to take orders now, also one this app doesn't know yet.
       return problem(
         answer.status === 409 ? notTakingOrders(code, { nextOpensAt: details?.nextOpensAt, timezone }) : NOT_STARTED
+      );
+  }
+};
+
+/** Why nothing was started: what this device sent before is not over, or the guest has yet to hear how it ended. */
+export const earlierAttemptProblem = (earlier: EarlierAttempt): StartPickupProblem => {
+  switch (earlier.status) {
+    case "processing":
+      return problem(EARLIER_PAYING, { stillPaying: true });
+    case "failed":
+      return problem(EARLIER_UNKNOWN);
+    case "refunded":
+      return problem(
+        `Your last payment of ${formatCents(earlier.refund.amountCents)} arrived too late, so nothing was ordered and we gave all of it back. You can pay for this order now.`
       );
   }
 };

@@ -4,7 +4,8 @@ import { cartFingerprint } from "../guest-ordering/pendingOrder";
 /**
  * What a guest's device remembers next to their cart for one restaurant: their name, what the
  * dishes were called, and every attempt to pay. An attempt's `clientOrderId` is what keeps a second
- * press, a reload or a way back from ordering the same thing twice, so it lives as long as the cart.
+ * press, a reload or a way back from ordering the same thing twice. It is kept, also when the cart is
+ * emptied, until the attempt is paid or can't be paid any more.
  */
 export type PickupAttempt = {
   clientOrderId: string;
@@ -60,9 +61,8 @@ export const saveGuestName = (slug: string, guestName: string) => changeDraft(sl
 
 export const saveTitles = (slug: string, titles: Record<string, string>) => changeDraft(slug, { titles });
 
-/** Once the cart is empty, whatever is ordered next is a new order. */
-export const forgetDraft = (slug: string) =>
-  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: lastPaidToken(slug) }));
+/** Starting over: an emptied cart takes the name with it. What was sent stays known, as it may still be paid. */
+export const forgetDraft = (slug: string) => changeDraft(slug, { guestName: "", titles: {} });
 
 export const lastPaidToken = (slug: string) => loadDraft(slug).lastPaid;
 
@@ -78,37 +78,47 @@ const keepAsLatest = (slug: string, attempt: PickupAttempt) => {
 };
 
 /**
- * The attempt to send for this cart: the one made for it before, else a new one. `ended` is an id the
- * server called over; it is replaced once, also when another tab replaced it first.
+ * The attempt to send for this cart: the one made for it before, else a new one. An attempt that is over
+ * has to be forgotten first, as its id can't be used again.
  */
-export const attemptFor = (
-  slug: string,
-  items: OrderCreateItemInput[],
-  guestName: string,
-  ended?: string
-): PickupAttempt => {
+export const attemptFor = (slug: string, items: OrderCreateItemInput[], guestName: string): PickupAttempt => {
   const fingerprint = orderFingerprint(items, guestName);
   const before = loadDraft(slug).attempts.find((attempt) => attempt.fingerprint === fingerprint);
-  return keepAsLatest(
-    slug,
-    before && before.clientOrderId !== ended ? before : { clientOrderId: crypto.randomUUID(), fingerprint }
-  );
+  return keepAsLatest(slug, before ?? { clientOrderId: crypto.randomUUID(), fingerprint });
+};
+
+/** What was sent from this device for anything but this cart, the latest first. */
+export const otherAttempts = (slug: string, items: OrderCreateItemInput[], guestName: string): PickupAttempt[] => {
+  const fingerprint = orderFingerprint(items, guestName);
+  return loadDraft(slug)
+    .attempts.filter((attempt) => attempt.fingerprint !== fingerprint)
+    .reverse();
 };
 
 export const rememberPickup = (slug: string, attempt: PickupAttempt, pickupToken: string) =>
   keepAsLatest(slug, { ...attempt, pickupToken });
 
+/** It is over, and can't be paid any more. */
+export const forgetAttempt = (slug: string, clientOrderId: string) =>
+  changeDraft(slug, {
+    attempts: loadDraft(slug).attempts.filter((attempt) => attempt.clientOrderId !== clientOrderId),
+  });
+
 /** The Pickup the cart was sent as last, when the server has said so. */
 export const latestPickupToken = (slug: string) => loadDraft(slug).attempts.slice(-1)[0]?.pickupToken;
+
+/** Empties the cart that was paid for as this Pickup. */
+export const settlePaidCart = (slug: string, pickupToken: string) => {
+  localStorage.removeItem(`cart:${pickupCartId(slug, lastPaidToken(slug))}`);
+  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: pickupToken }));
+};
 
 /**
  * Empties the cart once its payment is confirmed. Only when this Pickup is the last thing the cart was
  * sent as: opening an old Pickup's page must not touch the cart being filled now.
  */
 export const forgetPaidCart = (slug: string, pickupToken: string) => {
-  if (latestPickupToken(slug) !== pickupToken) {
-    return;
+  if (latestPickupToken(slug) === pickupToken) {
+    settlePaidCart(slug, pickupToken);
   }
-  localStorage.removeItem(`cart:${pickupCartId(slug, lastPaidToken(slug))}`);
-  localStorage.setItem(draftKey(slug), JSON.stringify({ ...emptyDraft(), lastPaid: pickupToken }));
 };

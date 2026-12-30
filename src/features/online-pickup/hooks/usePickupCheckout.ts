@@ -3,31 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "../../../contexts/CartContext";
 import { useMenu } from "../../guest-ordering/MenuProvider";
 import { toOrderItems } from "../../guest-ordering/pendingOrder";
-import type { CartLine } from "../../guest-ordering/types";
-import { startPickup } from "../onlinePickupApi";
-import { attemptFor, forgetPaidCart, lastPaidToken, latestPickupToken, rememberPickup } from "../pickupDraft";
+import { latestPickupToken } from "../pickupDraft";
 import { pickupStatusPath } from "../pickupPaths";
-import { attemptEnded, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
-import type { PickupCheckout } from "../types";
-
-/** Sends the cart under the id it was sent with before, or under one new id when that attempt is over. */
-const sendCart = async (slug: string, cart: CartLine[], guestName: string): Promise<PickupCheckout> => {
-  const items = toOrderItems(cart);
-  const send = async (ended?: string) => {
-    const attempt = attemptFor(slug, items, guestName, ended);
-    try {
-      const checkout = await startPickup(slug, { clientOrderId: attempt.clientOrderId, guestName, items });
-      rememberPickup(slug, attempt, checkout.pickupToken);
-      return checkout;
-    } catch (error) {
-      if (ended || !attemptEnded(error)) {
-        throw error;
-      }
-      return send(attempt.clientOrderId);
-    }
-  };
-  return send();
-};
+import { sendPickup } from "../sendPickup";
+import { earlierAttemptProblem, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 
 type PickupCheckoutInput = {
   slug: string;
@@ -41,7 +20,7 @@ type PickupCheckoutInput = {
 
 /**
  * Takes the guest from their cart to Stripe's payment page. The same cart and name are always the
- * same Pickup, however often this runs. When the server's total is not the one on screen, the guest
+ * same Pickup, however often this runs, and an earlier one is ended first. When the server's total is not the one on screen, the guest
  * sees it first and presses again; when the Pickup turns out to be paid, they go to its page.
  */
 export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PickupCheckoutInput) => {
@@ -90,30 +69,26 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
     if (starting.current) {
       return;
     }
-    // The cart on screen was paid for in another tab, and this one has not heard of it yet.
-    const paidElsewhere = lastPaidToken(slug);
-    if (paidElsewhere && paidElsewhere !== lastPaid) {
-      navigate(pickupStatusPath(slug, paidElsewhere));
-      return;
-    }
     starting.current = true;
     setPending(true);
     setProblem(null);
     try {
-      const checkout = await sendCart(slug, cart, guestName.trim());
+      const sent = await sendPickup({ slug, items: toOrderItems(cart), guestName: guestName.trim(), lastPaid });
       if (!mounted.current) {
         return;
       }
-      if (checkout.paid) {
-        forgetPaidCart(slug, checkout.pickupToken);
-        navigate(pickupStatusPath(slug, checkout.pickupToken));
-      } else if (checkout.totalCents !== totalCents) {
-        setNewTotalCents(checkout.totalCents);
+      if (sent.status === "paid") {
+        navigate(pickupStatusPath(slug, sent.pickupToken));
+      } else if (sent.status !== "checkout") {
+        setProblem(earlierAttemptProblem(sent));
+        unlock();
+      } else if (sent.checkout.totalCents !== totalCents) {
+        setNewTotalCents(sent.checkout.totalCents);
         reloadMenu();
         unlock();
       } else {
         // Stays pending: the browser is leaving for the payment page.
-        window.location.assign(checkout.url);
+        window.location.assign(sent.checkout.url);
       }
     } catch (error) {
       const next = startPickupProblem(error, timezone);
@@ -133,7 +108,7 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
     problem,
     totalCents,
     newTotalCents,
-    /** Where to follow this very order, when its payment is on its way already. */
+    /** Where to follow what was paid for already, while its payment is on its way. */
     payingPath: payingToken ? pickupStatusPath(slug, payingToken) : null,
   };
 };

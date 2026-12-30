@@ -1,16 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useParams } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import { ContextProvider } from "../../../contexts/ContextProvider";
 import { imbissMenu } from "../../../mocks/fixtures/onlinePickup";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 import PickupOrderPage from "../PickupOrderPage";
+import StatusProbe from "./StatusProbe";
 
 const [margherita] = imbissMenu;
-
-const StatusProbe = () => <p>Status of {useParams().pickupToken}</p>;
 
 const realLocation = window.location;
 /** Records where the page sent the browser: the payment page. */
