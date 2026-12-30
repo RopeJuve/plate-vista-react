@@ -9,12 +9,25 @@ export const tookEffect = ({ refundedAt }: Pick<Refund, "refundedAt">) => refund
 /** One that failed before it took effect gave its items up again; every other keeps them, also while pending. */
 const holdsItems = (refund: Refund) => refund.status !== "failed" || tookEffect(refund);
 
-const linesLeft = (bill: SessionBill, refunds: Refund[]): RefundLine[] => {
-  const taken = new Map<string, number>();
+const byProduct = (refunds: Refund[]) => {
+  const quantities = new Map<string, number>();
   refunds
-    .filter(holdsItems)
     .flatMap(({ lines }) => lines)
-    .forEach(({ productId, quantity }) => taken.set(productId, (taken.get(productId) ?? 0) + quantity));
+    .forEach(({ productId, quantity }) => quantities.set(productId, (quantities.get(productId) ?? 0) + quantity));
+  return quantities;
+};
+
+/** How many of each item Refunds have: `refunded` ones are off the order, `pending` ones are only reserved. */
+export const takenQuantities = (refunds: Refund[]) => {
+  const holding = refunds.filter(holdsItems);
+  return {
+    refunded: byProduct(holding.filter(tookEffect)),
+    pending: byProduct(holding.filter((refund) => !tookEffect(refund))),
+  };
+};
+
+const linesLeft = (bill: SessionBill, refunds: Refund[]): RefundLine[] => {
+  const taken = byProduct(refunds.filter(holdsItems));
   return bill.orders
     .flatMap(({ items }) => items)
     .map(({ productId, title, quantity, unitPriceCents, vatRate }) => {

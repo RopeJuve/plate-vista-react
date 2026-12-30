@@ -33,6 +33,7 @@ describe("refunding from the order history", () => {
     expect(await details.findByText(/Paid · Cash/)).toBeInTheDocument();
     await user.click(await details.findByRole("button", { name: "Refund" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Refund Pickup 47?" }));
+    await user.click(dialog.getByRole("button", { name: "Choose all" }));
     await user.type(dialog.getByLabelText("Reason"), "Wrong order");
     await user.click(dialog.getByRole("button", { name: /^I gave back 12,00\s€$/ }));
 

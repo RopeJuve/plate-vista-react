@@ -19,6 +19,9 @@ import { apiPaths } from "./paths";
 
 /** Refunds of one paid Pickup as the API keeps them: `docs/payments-contract.md` → "Refunds" in plate-vista-api. */
 
+/** The API also takes a request without `lines`, for everything that is left; this app always names them. */
+type Contract = Omit<RefundBody, "lines"> & Partial<Pick<RefundBody, "lines">>;
+
 const refuse = ({ status, body }: { status: number; body: RefundErrorBody }) => HttpResponse.json(body, { status });
 
 const invalid = (message: string) => refuse({ status: 400, body: { code: "VALIDATION", message } });
@@ -60,10 +63,11 @@ const withoutRefunded = (order: Order, refunds: Refund[]): Order => {
 export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
   const refunds: Refund[] = [];
   const byClientId = new Map<string, Refund>();
-  const requests: RefundBody[] = [];
+  const requests: Contract[] = [];
   const retries: string[] = [];
   let next: RefundOutcome = "done";
   let answerIsLost = false;
+  let requestIsLost = false;
 
   const change = (refund: Refund, outcome: RefundOutcome): Refund => {
     Object.assign(refund, refundOutcomes[outcome]);
@@ -124,8 +128,12 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
 
   const refundHandlers = [
     http.post(apiPaths.refunds, async ({ params, request }) => {
-      const body = (await request.json()) as RefundBody;
+      const body = (await request.json()) as Contract;
       requests.push(body);
+      if (requestIsLost) {
+        requestIsLost = false;
+        return HttpResponse.error();
+      }
       if (!body.reason?.trim() || body.reason.length > 500 || !body.clientRefundId) {
         return invalid("reason and clientRefundId are required");
       }
@@ -227,6 +235,10 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
     /** The next one is carried out, but its answer never arrives. */
     loseNextAnswer: () => {
       answerIsLost = true;
+    },
+    /** The next one never reaches the server. */
+    loseNextRequest: () => {
+      requestIsLost = true;
     },
     /** Someone else refunds everything that is left, or only `quantities` by product id. */
     refundElsewhere: (outcome: RefundOutcome = "done", quantities?: Record<string, number>): Refund => {

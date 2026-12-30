@@ -10,16 +10,26 @@ import { renderBar } from "../../pickup/tests/renderBar";
 
 const PATH = `/bar/pickup/${PICKUP_ID}`;
 
-afterEach(() => clearTokens());
+afterEach(() => {
+  clearTokens();
+  localStorage.clear();
+});
 
 const openPickup = (role = "owner") => renderBar({ path: PATH, board: pickupBoards.placed, role });
 
 type User = ReturnType<typeof openPickup>["user"];
 
-/** Opens the refund dialog and says why. */
+/** Everything on Pickup 47, as a request names it. */
+const ALL = [
+  { productId: "dish-margherita", quantity: 2 },
+  { productId: "drink-spezi", quantity: 1 },
+];
+
+/** Opens the refund dialog, chooses everything and says why. */
 const fillRefund = async (user: User) => {
   await user.click(await screen.findByRole("button", { name: "Refund" }));
   const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Choose all" }));
   await user.type(within(dialog).getByLabelText("Reason"), "Oven broke");
   return dialog;
 };
@@ -34,6 +44,7 @@ describe("refunding a paid Pickup", () => {
     await user.click(await screen.findByRole("button", { name: "Refund" }));
     const dialog = await screen.findByRole("dialog", { name: "Refund Pickup 47?" });
     expect(within(dialog).getByText("Margherita slice")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Choose all" }));
     expect(within(dialog).getByText("12,00 €")).toBeInTheDocument();
     expect(within(dialog).getByText("Give the guest 12,00 € in cash, then confirm it here.")).toBeInTheDocument();
     const confirm = within(dialog).getByRole("button", { name: /^I gave back 12,00\s€$/ });
@@ -51,7 +62,7 @@ describe("refunding a paid Pickup", () => {
       "href",
       "/refund-receipts/refund-receipt-token-1"
     );
-    expect(pickup.requests()).toEqual([{ reason: "Oven broke", clientRefundId: expect.any(String) }]);
+    expect(pickup.requests()).toEqual([{ reason: "Oven broke", clientRefundId: expect.any(String), lines: ALL }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
   });
@@ -201,7 +212,7 @@ describe("a refund that did not simply go through", () => {
 describe("a refund that got no answer", () => {
   it("says so, and repeats the same refund", async () => {
     const pickup = mockRefunds(pickupBillPaidBy("ONLINE"));
-    pickup.loseNextAnswer();
+    pickup.loseNextRequest();
     const { user } = openPickup();
     const dialog = await fillRefund(user);
     await user.click(within(dialog).getByRole("button", { name: /^Refund 12,00\s€$/ }));
