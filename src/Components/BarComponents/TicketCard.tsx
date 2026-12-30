@@ -1,7 +1,8 @@
 import { memo, useState } from "react";
 import { ChefHat, Wine } from "lucide-react";
 import { formatCents, sumCents } from "../../shared/money/formatCents";
-import { NEXT_STAFF_ACTION, type Ticket } from "../../shared/realtime/protocol";
+import { HAND_OVER, NEXT_STAFF_ACTION, type Ticket } from "../../shared/realtime/protocol";
+import type { BillLabel } from "../../shared/realtime/billLabel";
 import { TICKET_LABEL, ticketLines } from "../../shared/realtime/tickets";
 import type { TrackedOrder } from "../../features/staff-board/boardState";
 import { useOrderActions } from "../../features/staff-board/hooks/useOrderActions";
@@ -41,7 +42,9 @@ const TicketCard = memo(({
   order,
   ticket,
   split,
-  tableNumber,
+  word,
+  number,
+  since,
   canSend,
   compact = false,
   delay = 0,
@@ -50,7 +53,10 @@ const TicketCard = memo(({
   ticket: Ticket;
   /** The order has a ticket at the other station too. */
   split: boolean;
-  tableNumber: number;
+  /** Whose ticket it is: "Table" 4 or "Pickup" 47. */
+  word: BillLabel["word"];
+  number: BillLabel["number"];
+  since: string;
   canSend: boolean;
   compact?: boolean;
   delay?: number;
@@ -59,8 +65,11 @@ const TicketCard = memo(({
   const [reasonOpen, setReasonOpen] = useState(false);
   const { station } = ticket;
   const lines = ticketLines(order, station);
+  const pickup = word === "Pickup";
   const nextAction = NEXT_STAFF_ACTION[ticket.status];
-  const canCancel = ticket.status === "pending" || ticket.status === "accepted";
+  const nextLabel = pickup && ticket.status === "ready" ? HAND_OVER : nextAction?.label;
+  // A Pickup is paid before anyone cooks it, and a paid bill takes no cancels.
+  const canCancel = !pickup && (ticket.status === "pending" || ticket.status === "accepted");
   const itemCount = countItems(lines);
   const overdueAfter = OVERDUE_AFTER_MINUTES[ticket.status];
   const totalCents = sumCents(lines.map((item) => item.lineTotalCents));
@@ -76,8 +85,8 @@ const TicketCard = memo(({
       <Chit clipped printed className="opacity-80" style={{ animationDelay: `${delay}ms` }}>
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
           <h3 className="text-base font-extrabold leading-none">
-            <span>Table </span>
-            <span>{tableNumber}</span>
+            <span>{word} </span>
+            <span>{number}</span>
           </h3>
           <span className="font-mono text-sm tabular text-ink-soft">
             {stationLabel} · {itemCount} items · {formatCents(totalCents)}
@@ -90,16 +99,16 @@ const TicketCard = memo(({
 
   return (
     <Chit clipped printed style={{ animationDelay: `${delay}ms` }}>
-      <article aria-label={`${stationLabel} ticket for table ${tableNumber}`}>
+      <article aria-label={`${stationLabel} ticket for ${word.toLowerCase()} ${number}`}>
         <div className="flex items-end justify-between gap-3 px-4 pt-4">
           <h3 className="flex items-baseline gap-1.5 leading-none">
-            <span className="text-lg font-extrabold uppercase">Table </span>
+            <span className="text-lg font-extrabold uppercase">{word} </span>
             <span className="text-numeral font-black" style={{ fontVariationSettings: '"wdth" 78' }}>
-              {tableNumber}
+              {number}
             </span>
           </h3>
           <div className="flex flex-col items-end gap-1.5 pb-0.5">
-            <Timer since={order.createdAt} overdueAfter={overdueAfter} />
+            <Timer since={since} overdueAfter={overdueAfter} />
             <span className="flex items-center gap-1 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ink-soft">
               <StationIcon className="h-3.5 w-3.5" aria-hidden="true" />
               {stationLabel} · #{shortId} · {itemCount} items
@@ -107,7 +116,7 @@ const TicketCard = memo(({
           </div>
         </div>
 
-        <OverdueHatch since={order.createdAt} after={overdueAfter} />
+        <OverdueHatch since={since} after={overdueAfter} />
         <StepRow status={ticket.status} className="px-4 pt-3" />
 
         <div className="perf mx-4 mt-3" />
@@ -143,10 +152,10 @@ const TicketCard = memo(({
                 size="lg"
                 className="w-full text-base"
                 disabled={!canSend}
-                title={canSend ? nextAction.label : "Connecting…"}
+                title={canSend ? nextLabel : "Connecting…"}
                 onClick={() => changeStatus(order._id, nextAction.next, station)}
               >
-                {nextAction.label}
+                {nextLabel}
               </Button>
             )}
             {canCancel && (
@@ -166,7 +175,7 @@ const TicketCard = memo(({
       <CancelTicketDialog
         id={`${order._id}-${station}`}
         title={cancelLabel}
-        tableNumber={tableNumber}
+        billName={`${word} ${number}`}
         open={reasonOpen}
         onOpenChange={setReasonOpen}
         onConfirm={(reason) => cancelTicket(order._id, reason, station)}
