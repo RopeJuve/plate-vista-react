@@ -79,6 +79,13 @@ test("a counter order goes from the pad over the payment to the handover", async
   await expect(counter.getByText("No Pickups right now")).toBeVisible();
   await expect(food).toHaveCount(0);
 
+  // It can still be looked up under its number: on the list, and in the owner's order history.
+  const closed = counter.getByRole("region", { name: "Recently closed" });
+  await closed.getByRole("button", { name: /^Show bill for Pickup 1, closed/ }).click();
+  await expect(counter.getByRole("dialog", { name: "Pickup 1 bill" })).toContainText("Margherita");
+  await page.goto("/admin/orders");
+  await expect(page.getByRole("cell", { name: "Pickup 1", exact: true })).toBeVisible();
+
   await counter.context().close();
   await kitchen.context().close();
 });

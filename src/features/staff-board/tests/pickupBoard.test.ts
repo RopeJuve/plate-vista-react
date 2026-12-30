@@ -37,6 +37,11 @@ describe("Pickups on the staff board", () => {
     expect(shownTickets(after(applySnapshot(pickupBoards.waiting), ...paid))).toEqual(["Pickup 47 kitchen", "Pickup 47 bar"]);
   });
 
+  it("never calls an order without a table by a table number, even when its Pickup is not known yet", () => {
+    const state = after(applySnapshot(pickupBoards.none), { event: "order.created", data: { order: releasedOrder() } });
+    expect(shownTickets(state)).toEqual(["Pickup null kitchen", "Pickup null bar"]);
+  });
+
   it("queues a Pickup's tickets by when it was paid, not by when it was entered", () => {
     const tableOrder = { ...staffBoard.orders[0], createdAt: "2026-11-07T18:38:00.000Z" };
     const state = after(applySnapshot({ ...staffBoard, orders: [tableOrder], sessions: [...staffBoard.sessions, waitingPickup] }), ...paid);

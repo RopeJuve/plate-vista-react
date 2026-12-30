@@ -20,6 +20,7 @@ const PUBLIC_REQUESTS = [
   { method: "post", match: (url: string) => /\/r\/[^/]+\/pickups$/.test(url) },
   { method: "get", match: (url: string) => /\/pickups\/[^/]+$/.test(url) },
   { method: "post", match: (url: string) => /\/pickups\/[^/]+\/guest-token$/.test(url) },
+  { method: "post", match: (url: string) => /\/pickups\/[^/]+\/cancel$/.test(url) },
   { method: "get", match: (url: string) => /\/receipts\/[^/]+$/.test(url) },
   { method: "post", match: (url: string) => /\/users\/?$/.test(url) },
   { method: "post", match: (url: string) => /\/auth\/(employee\/)?login/.test(url) },

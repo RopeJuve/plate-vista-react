@@ -4,10 +4,12 @@ import type {
   CardReaderErrorCode,
   CardReaderList,
   CardReaderPayment,
+  NamedBillOwner,
   PaymentErrorBody,
 } from "../../shared/api/payments";
 import type { SessionBill } from "../../shared/realtime/protocol";
 import { SESSION_ID, unpaidBill } from "./bill";
+import { PICKUP_ID, waitingPickupBill } from "./pickups";
 
 /** The contract's example readers: an S700 online, a WisePOS E offline, a busy Simulated Reader. */
 export const cardReaders = {
@@ -38,7 +40,7 @@ export const cardReaders = {
     serialNumber: "SIMULATED-1",
     status: "online",
     simulated: true,
-    busyWith: { sessionId: "6650c0ffee0000000000b001", tableNumber: 4 },
+    busyWith: { sessionId: "6650c0ffee0000000000b001", tableNumber: 4, kind: "table", pickupNumber: null, guestName: null },
     addedAt: "2026-11-21T14:00:00.000Z",
   },
 } satisfies Record<string, CardReader>;
@@ -72,13 +74,29 @@ export const cardReaderErrors = {
   restaurantDetailsMissing: error(422, "RESTAURANT_DETAILS_MISSING"),
   codeInvalid: error(422, "CARD_READER_CODE_INVALID", "The registration code is invalid, expired or already used."),
   simulatedLiveMode: error(409, "SIMULATED_READER_LIVE_MODE", "Simulated readers exist only in test mode."),
-  busy: error(409, "CARD_READER_BUSY", "The card reader is taking a payment.", { tableNumber: 4 }),
+  busy: error(409, "CARD_READER_BUSY", "The card reader is taking a payment.", { tableNumber: 4, kind: "table", pickupNumber: null, guestName: null }),
   providerError: error(502, "PAYMENT_PROVIDER_ERROR"),
   notFound: error(404, "NOT_FOUND"),
 } satisfies Record<string, { status: number; body: CardReaderErrorBody }>;
 
 /** The Simulated Reader when it is free to take a payment (the catalogue's one is busy with table 4). */
 export const idleSimulatedReader: CardReader = { ...cardReaders.simulated, busyWith: null };
+
+const unpaidPickup: NamedBillOwner = { tableNumber: null, kind: "pickup", pickupNumber: null, guestName: "Ada" };
+
+/** The Bar reader while it takes the payment of a Pickup, which has no number before it is paid. */
+export const readerBusyWithPickup: CardReader = { ...cardReaders.bar, busyWith: { sessionId: PICKUP_ID, ...unpaidPickup } };
+
+/** `CARD_READER_BUSY` when the other bill is not a table's; outside Plate Vista the server names no bill at all. */
+export const cardReaderBusyWith = {
+  pickup: error(409, "CARD_READER_BUSY", "The card reader is taking another bill's payment.", unpaidPickup),
+  somethingElse: error(409, "CARD_READER_BUSY", "The card reader is taking a payment.", {
+    tableNumber: null,
+    kind: null,
+    pickupNumber: null,
+    guestName: null,
+  }),
+};
 
 /** The unpaid bill as staff see it when the restaurant has `reader` and may take a card reader payment. */
 export const cardReaderBill = (reader: CardReader = cardReaders.bar): SessionBill => ({
@@ -143,6 +161,37 @@ export const cardReaderFailedBill = (
   cardReaderPayment: { ...cardReaderPaymentInProgress(reader), status: "FAILED", failure },
 });
 
+/** The unpaid Pickup's bill with a card reader on offer, being used, and after the card was declined. */
+export const pickupReaderBills = {
+  offered: {
+    ...waitingPickupBill,
+    freeze: null,
+    cardReader: cardReaderBill().cardReader,
+    cardReaderPayment: null,
+  },
+  paying: {
+    ...waitingPickupBill,
+    session: { ...waitingPickupBill.session, status: "paying" },
+    freeze: { ...cardReaderPayingBill().freeze!, totalCents: waitingPickupBill.totalCents },
+    cardReader: cardReaderPayingBill().cardReader,
+    cardReaderPayment: {
+      ...cardReaderPaymentInProgress(),
+      sessionId: PICKUP_ID,
+      amountCents: waitingPickupBill.totalCents,
+    },
+  },
+  declined: {
+    ...waitingPickupBill,
+    freeze: null,
+    cardReader: cardReaderBill().cardReader,
+    cardReaderPayment: {
+      ...cardReaderFailedBill().cardReaderPayment!,
+      sessionId: PICKUP_ID,
+      amountCents: waitingPickupBill.totalCents,
+    },
+  },
+} satisfies Record<string, SessionBill>;
+
 const paymentError = (status: number, code: PaymentErrorBody["code"], details?: Record<string, unknown>) => ({
   status,
   body: details ? { code, details } : { code },
@@ -155,7 +204,7 @@ export const cardReaderPaymentErrors = {
   billChanged: paymentError(409, "BILL_CHANGED", { totalCents: 2750 }),
   onlineInProgress: paymentError(409, "PAYMENT_IN_PROGRESS", { kind: "ONLINE", readerName: null }),
   readerInProgress: paymentError(409, "PAYMENT_IN_PROGRESS", { kind: "CARD_READER", readerName: "Terrasse" }),
-  busy: paymentError(409, "CARD_READER_BUSY", { tableNumber: 7 }),
+  busy: paymentError(409, "CARD_READER_BUSY", { tableNumber: 7, kind: "table", pickupNumber: null, guestName: null }),
   offline: paymentError(409, "CARD_READER_OFFLINE"),
   payoutNotReady: paymentError(409, "CARD_READER_PAYMENT_UNAVAILABLE", { reason: "PAYOUT_ACCOUNT_NOT_READY" }),
   tseNotActive: paymentError(409, "CARD_READER_PAYMENT_UNAVAILABLE", { reason: "TSE_NOT_ACTIVE" }),

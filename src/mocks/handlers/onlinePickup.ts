@@ -2,11 +2,18 @@ import { http, HttpResponse } from "msw";
 import {
   MAX_GUEST_NAME,
   type PickupAvailability,
+  type PickupCancellation,
   type PickupCheckout,
   type PickupStatus,
   type StartPickupBody,
 } from "../../features/online-pickup/types";
-import { imbissMenu, pickupErrors, startPickupErrors, type PublicMenuItem } from "../fixtures/onlinePickup";
+import {
+  cancelPickupErrors,
+  imbissMenu,
+  pickupErrors,
+  startPickupErrors,
+  type PublicMenuItem,
+} from "../fixtures/onlinePickup";
 import type { OrderStatus, Station } from "../../shared/realtime/protocol";
 import { apiPaths } from "./paths";
 import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatus";
@@ -17,7 +24,7 @@ const CHECKOUT_MINUTES = 30;
 type MockPickup = {
   pickupToken: string;
   totalCents: number;
-  state: "UNPAID" | "PAID" | "CLOSED";
+  state: "UNPAID" | "PROCESSING" | "PAID" | "CLOSED";
   /** What the guest's page is told. */
   status: PickupStatus;
 };
@@ -26,6 +33,8 @@ type MockRestaurant = {
   menu?: PublicMenuItem[];
   /** Why it takes no online Pickups; null when it does. */
   reason?: string | null;
+  /** With RESTAURANT_CLOSED. */
+  nextOpensAt?: string | null;
 };
 
 const refuse = ({ status, body }: { status: number; body: object }) => HttpResponse.json(body, { status });
@@ -45,9 +54,10 @@ const wrongFields = ({ clientOrderId, guestName, items }: Partial<StartPickupBod
  * `clientOrderId` is one Pickup however often it is sent. The returned controls play the parts the
  * guest does not see: a price change, an item selling out, Stripe reporting the payment.
  */
-export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockRestaurant = {}) => {
+export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpensAt = null }: MockRestaurant = {}) => {
   let items = menu.map((item) => ({ ...item }));
   let unavailable = reason;
+  let opensAt = nextOpensAt;
   const pickups = new Map<string, MockPickup>();
   const starts: StartPickupBody[] = [];
 
@@ -87,7 +97,11 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
   const handlers = [
     http.get(apiPaths.publicMenu, () => HttpResponse.json(items)),
     http.get(apiPaths.pickupAvailability, () =>
-      HttpResponse.json<PickupAvailability>({ available: !unavailable, reason: unavailable })
+      HttpResponse.json<PickupAvailability>({
+        available: !unavailable,
+        reason: unavailable,
+        nextOpensAt: unavailable === "RESTAURANT_CLOSED" ? opensAt : null,
+      })
     ),
     http.post(apiPaths.startPickup, async ({ params, request }) => {
       const body = (await request.json()) as StartPickupBody;
@@ -102,12 +116,22 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
       }
       const started = pickups.get(body.clientOrderId);
       if (started) {
-        return started.state === "CLOSED"
-          ? refuse(startPickupErrors.sessionClosed)
+        if (started.state === "CLOSED") {
+          return refuse(startPickupErrors.sessionClosed);
+        }
+        return started.state === "PROCESSING"
+          ? refuse(startPickupErrors.stillPaying)
           : HttpResponse.json(checkout(started, request, slug));
       }
       if (unavailable) {
-        return refuse({ status: 409, body: { code: unavailable, message: "Not available" } });
+        return refuse({
+          status: 409,
+          body: {
+            code: unavailable,
+            message: "Not available",
+            ...(unavailable === "RESTAURANT_CLOSED" && { details: { nextOpensAt: opensAt } }),
+          },
+        });
       }
       const productIds = body.items
         .map((line) => line.productId)
@@ -137,6 +161,22 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
         ? refuse(pickupErrors.over)
         : HttpResponse.json({ token: `guest-of-${pickup.pickupToken}` });
     }),
+    http.post(apiPaths.cancelPickup, ({ params }) => {
+      const pickup = byToken(params.pickupToken);
+      if (!pickup) {
+        return refuse(cancelPickupErrors.notFound);
+      }
+      if (pickup.state === "PROCESSING") {
+        return refuse(cancelPickupErrors.stillPaying);
+      }
+      if (pickup.state === "UNPAID") {
+        Object.assign(pickup, { state: "CLOSED", status: abandoned(pickup.status) });
+      }
+      return HttpResponse.json<PickupCancellation>({
+        paid: pickup.state === "PAID",
+        latePaymentRefund: pickup.status.latePaymentRefund,
+      });
+    }),
   ];
 
   return {
@@ -151,8 +191,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
     removeItem: (id: string) => {
       items = items.filter((item) => item._id !== id);
     },
-    stopTaking: (why: string) => {
+    stopTaking: (why: string, nextOpening: string | null = null) => {
       unavailable = why;
+      opensAt = nextOpening;
     },
     /** A Pickup sent from another device or an earlier visit. Answers its token. */
     place: (order: Partial<Pick<StartPickupBody, "guestName" | "items">> = {}) =>
@@ -165,8 +206,16 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null }: MockR
     /** Stripe reported the payment: only now it has a number. */
     markPaid: (pickupToken: string) =>
       change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) })),
+    /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
+    keepProcessing: (pickupToken: string) => change(pickupToken, () => ({ state: "PROCESSING" })),
     /** It was abandoned, or its checkout expired. */
     close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
+    /** Money arrived for a Pickup that was already over, and was given back. */
+    refundLate: (pickupToken: string, amountCents: number) =>
+      change(pickupToken, ({ status }) => ({
+        state: "CLOSED",
+        status: { ...abandoned(status), latePaymentRefund: { amountCents, refundedAt: new Date().toISOString() } },
+      })),
     /** Staff moved one station's ticket, or the whole order. */
     move: (pickupToken: string, to: OrderStatus, station?: Station) =>
       change(pickupToken, ({ status }) => ({ status: moved(status, to, station) })),

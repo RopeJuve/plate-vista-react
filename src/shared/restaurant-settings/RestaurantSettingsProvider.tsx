@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Loading from "../../pages/Loading";
 import { DEFAULT_SETTINGS, type RestaurantSettings } from "./restaurantSettings";
 import { fetchSettings } from "./settingsApi";
@@ -29,12 +29,23 @@ export const useRestaurantSettings = () => {
  * answer, so no screen shows tables first and takes them away again.
  */
 export const RestaurantSettingsProvider = ({ children }: { children: ReactNode }) => {
-  const [settings, setSettings] = useState<RestaurantSettings | null>(null);
+  const [settings, storeSettings] = useState<RestaurantSettings | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  /** Counts what was put in place, so an answer that was asked for before a change doesn't undo it. */
+  const changes = useRef(0);
+
+  const setSettings = useCallback((next: RestaurantSettings) => {
+    changes.current += 1;
+    storeSettings(next);
+  }, []);
 
   const reload = useCallback(async () => {
+    const before = changes.current;
     try {
-      setSettings(await fetchSettings());
+      const loaded = await fetchSettings();
+      if (changes.current === before) {
+        storeSettings(loaded);
+      }
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -47,7 +58,7 @@ export const RestaurantSettingsProvider = ({ children }: { children: ReactNode }
 
   const value = useMemo(
     () => ({ settings: settings ?? DEFAULT_SETTINGS, loadFailed: loadFailed && !settings, reload, setSettings }),
-    [settings, loadFailed, reload]
+    [settings, loadFailed, reload, setSettings]
   );
 
   if (!settings && !loadFailed) {

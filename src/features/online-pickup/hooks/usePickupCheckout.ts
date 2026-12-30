@@ -5,7 +5,7 @@ import { useMenu } from "../../guest-ordering/MenuProvider";
 import { toOrderItems } from "../../guest-ordering/pendingOrder";
 import type { CartLine } from "../../guest-ordering/types";
 import { startPickup } from "../onlinePickupApi";
-import { attemptFor, forgetPaidCart, rememberPickup } from "../pickupDraft";
+import { attemptFor, forgetPaidCart, latestPickupToken, rememberPickup } from "../pickupDraft";
 import { pickupStatusPath } from "../pickupPaths";
 import { attemptEnded, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 import type { PickupCheckout } from "../types";
@@ -29,12 +29,20 @@ const sendCart = async (slug: string, cart: CartLine[], guestName: string): Prom
   return send();
 };
 
+type PickupCheckoutInput = {
+  slug: string;
+  /** The restaurant's, to say when it opens again. */
+  timezone?: string;
+  guestName: string;
+  shownTotalCents: number;
+};
+
 /**
  * Takes the guest from their cart to Stripe's payment page. The same cart and name are always the
  * same Pickup, however often this runs. When the server's total is not the one on screen, the guest
  * sees it first and presses again; when the Pickup turns out to be paid, they go to its page.
  */
-export const usePickupCheckout = (slug: string, guestName: string, shownTotalCents: number) => {
+export const usePickupCheckout = ({ slug, timezone, guestName, shownTotalCents }: PickupCheckoutInput) => {
   const { cart } = useCart();
   const { reload: reloadMenu } = useMenu();
   const navigate = useNavigate();
@@ -100,7 +108,7 @@ export const usePickupCheckout = (slug: string, guestName: string, shownTotalCen
         window.location.assign(checkout.url);
       }
     } catch (error) {
-      const next = startPickupProblem(error);
+      const next = startPickupProblem(error, timezone);
       setProblem(next);
       if (next.unavailableIds.length) {
         reloadMenu();
@@ -109,7 +117,17 @@ export const usePickupCheckout = (slug: string, guestName: string, shownTotalCen
     }
   };
 
-  return { pay, pending, problem, totalCents, newTotalCents };
+  const payingToken = problem?.stillPaying ? latestPickupToken(slug) : undefined;
+
+  return {
+    pay,
+    pending,
+    problem,
+    totalCents,
+    newTotalCents,
+    /** Where to follow this very order, when its payment is on its way already. */
+    payingPath: payingToken ? pickupStatusPath(slug, payingToken) : null,
+  };
 };
 
 export type PickupCheckoutState = ReturnType<typeof usePickupCheckout>;

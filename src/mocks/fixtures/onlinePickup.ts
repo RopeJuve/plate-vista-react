@@ -43,6 +43,16 @@ export const startPickupErrors = {
     code: "ONLINE_PAYMENT_UNAVAILABLE",
     message: "This restaurant cannot take online payments right now",
   }),
+  paused: error(409, {
+    code: "ONLINE_PICKUP_PAUSED",
+    message: "This restaurant has paused online orders for now",
+  }),
+  /** Next open on Monday 11 January 2027 at 11:00 in Berlin. */
+  closed: error(409, {
+    code: "RESTAURANT_CLOSED",
+    message: "This restaurant is closed right now",
+    details: { nextOpensAt: "2027-01-11T10:00:00.000Z" },
+  }),
   sessionClosed: error(409, {
     code: "SESSION_CLOSED",
     message: "This pickup was not paid in time; start a new one",
@@ -52,7 +62,26 @@ export const startPickupErrors = {
     code: "PAYMENT_PROVIDER_ERROR",
     message: "The payment provider could not start the online payment",
   }),
+  rateLimited: error(429, {
+    code: "RATE_LIMITED",
+    message: "Too many orders were started from here, please try again later",
+    details: { retryAfterMs: 280_000 },
+  }),
+  stillPaying: error(409, {
+    code: "BILL_PAYING_ONLINE",
+    message: "The payment for this pickup is still being processed",
+  }),
+};
+
+/** The refusals of `POST /pickups/:pickupToken/cancel`, for `mockCancelPickupResponse(status, body)`. */
+export const cancelPickupErrors = {
+  notFound: error(404, { code: "NOT_FOUND", message: "Pickup not found" }),
+  stillPaying: startPickupErrors.stillPaying,
   rateLimited: error(429, { code: "RATE_LIMITED", message: "Too many requests" }),
+  providerError: error(502, {
+    code: "PAYMENT_PROVIDER_ERROR",
+    message: "The payment provider could not be asked about this pickup",
+  }),
 };
 
 /** The refusals of `/pickups/:pickupToken`. */

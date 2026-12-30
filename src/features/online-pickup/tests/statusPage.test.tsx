@@ -288,6 +288,20 @@ describe("a Pickup that is not paid", () => {
   });
 });
 
+describe("a Pickup whose payment came too late", () => {
+  it.each(["", "?payment=return"])("tells a guest who opens the link later that it was refunded (%s)", async (query) => {
+    const pickups = mockOnlinePickups();
+    const token = placeFromCart(pickups);
+    pickups.refundLate(token, 700);
+    openPage(token, query);
+
+    expect(await screen.findByRole("heading", { name: "Your payment was refunded" })).toBeInTheDocument();
+    expect(screen.getByText(/arrived too late, so nothing was ordered/)).toHaveTextContent(/7,00\s€/);
+    expect(screen.queryByText("Nothing was ordered")).not.toBeInTheDocument();
+    expect(localStorage.getItem(cartKey)).not.toBeNull();
+  });
+});
+
 describe("a link or connection that doesn't work", () => {
   it("says when there is no such Pickup", async () => {
     mockOnlinePickups();

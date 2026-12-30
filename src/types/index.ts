@@ -64,6 +64,9 @@ export type Order = {
   createdAt?: string;
   tableNumber?: string | number;
   table?: { tableNumber?: string | number };
+  /** What its bill is for; a Pickup has a number instead of a table. */
+  kind?: "table" | "pickup";
+  pickupNumber?: number | null;
 };
 
 export type OrderRow = {

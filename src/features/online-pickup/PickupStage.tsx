@@ -1,6 +1,7 @@
 import Loading from "../../pages/Loading";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import type { PickupStatusState } from "./hooks/usePickupStatus";
+import LatePaymentRefunded from "./LatePaymentRefunded";
 import PaidPickup from "./PaidPickup";
 import PickupAbandoned from "./PickupAbandoned";
 import PickupConfirming from "./PickupConfirming";
@@ -48,7 +49,11 @@ const PickupStage = ({
     case "awaiting_payment":
       return <PickupConfirming slug={slug} profile={profile} takesLong={takesLong} />;
     case "abandoned":
-      return <PickupAbandoned slug={slug} profile={profile} />;
+      return pickup.latePaymentRefund ? (
+        <LatePaymentRefunded slug={slug} profile={profile} refund={pickup.latePaymentRefund} />
+      ) : (
+        <PickupAbandoned slug={slug} profile={profile} />
+      );
     default:
       return <PaidPickup slug={slug} profile={profile} pickup={pickup} state={state} />;
   }

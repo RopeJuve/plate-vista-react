@@ -10,6 +10,7 @@ import {
   ONLINE_RECEIPT_TOKEN,
   PAYPAL_RECEIPT_TOKEN,
   PENDING_RECEIPT_TOKEN,
+  PICKUP_RECEIPT_TOKEN,
   SIGNED_RECEIPT_TOKEN,
   signedReceipt,
 } from "../../../mocks/fixtures/receipts";
@@ -66,6 +67,15 @@ describe("ReceiptPage", () => {
     expect(value("Datum")).toHaveTextContent("07.11.2026, 20:30:00");
     expect(value("Tisch")).toHaveTextContent("12");
     expect(value("Leistungszeitraum")).toHaveTextContent("07.11.2026, 19:05:12 – 07.11.2026, 20:30:00");
+  });
+
+  it("shows a Pickup's number next to the Receipt Number, and no table", async () => {
+    renderReceipt(PICKUP_RECEIPT_TOKEN);
+
+    const meta = within(await screen.findByLabelText("Belegdaten"));
+    expect(meta.getByText("Abholnummer").nextElementSibling).toHaveTextContent(/^47$/);
+    expect(meta.getByText("Beleg-Nr").nextElementSibling).toHaveTextContent("1042");
+    expect(meta.queryByText("Tisch")).not.toBeInTheDocument();
   });
 
   it("says the Receipt Number follows while the payment is not signed", async () => {

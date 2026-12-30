@@ -12,6 +12,7 @@ import type {
   CardReaderPayment,
   OnlinePaymentRefund,
   Payment,
+  NamedBillOwner,
   PaymentFailureReason,
   PaymentMethod,
   VatRate,
@@ -489,14 +490,13 @@ export interface BillPaymentFailedEvent {
   event: "bill.paymentFailed";
   data: {
     sessionId: string;
-    tableNumber: number;
     readerName: string;
     amountCents: number;
     reason: PaymentFailureReason;
     /** One English sentence staff can read as is. */
     message: string;
     failedAt: string;
-  };
+  } & NamedBillOwner;
 }
 
 /** Staff and session rooms (2.8): money of a paid Pickup was given back. Sent once for each refund. */

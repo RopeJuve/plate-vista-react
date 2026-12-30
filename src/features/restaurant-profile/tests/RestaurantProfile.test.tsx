@@ -71,6 +71,12 @@ describe("Restaurant profile page", () => {
     });
   });
 
+  it("says that only online pickup follows the opening hours", async () => {
+    renderPage();
+    expect(await screen.findByText(/can order pickup online only while you are/)).toBeInTheDocument();
+    expect(screen.getByText(/Tables and the counter don't depend on it/)).toBeInTheDocument();
+  });
+
   it("refuses overlapping times before sending anything", async () => {
     const bodies = recordPuts();
     const user = renderPage();

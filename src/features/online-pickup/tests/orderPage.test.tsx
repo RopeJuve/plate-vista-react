@@ -9,6 +9,7 @@ import { apiPaths } from "../../../mocks/handlers/paths";
 import {
   mockOnlinePickups,
   mockPickupAvailabilityResponse,
+  mockPublicProfileResponse,
   mockStartPickupResponse,
 } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
@@ -96,6 +97,7 @@ afterEach(() => {
   cleanup();
   Object.defineProperty(window, "location", { configurable: true, value: realLocation });
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -152,6 +154,45 @@ describe("the order page before a cart is filled", () => {
 
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /to cart$/ })).not.toBeInTheDocument();
+  });
+
+  it("says when a closed restaurant next opens, by its own clock", async () => {
+    vi.setSystemTime("2027-01-10T20:00:00Z");
+    mockOnlinePickups({ reason: "RESTAURANT_CLOSED", nextOpensAt: "2027-01-11T10:00:00.000Z" });
+    openPage();
+
+    expect(await screen.findByRole("heading", { name: "Closed right now" })).toBeInTheDocument();
+    expect(await screen.findByText(/order online again tomorrow at 11:00/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /to cart$/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the next opening is not known", () => mockOnlinePickups({ reason: "RESTAURANT_CLOSED" })],
+    [
+      "the restaurant's timezone is not known",
+      () => {
+        mockOnlinePickups({ reason: "RESTAURANT_CLOSED", nextOpensAt: "2027-01-11T10:00:00.000Z" });
+        mockPublicProfileResponse(500);
+      },
+    ],
+  ])("gives no time when %s", async (_, setup) => {
+    setup();
+    openPage();
+
+    expect(await screen.findByRole("heading", { name: "Closed right now" })).toBeInTheDocument();
+    expect(await screen.findByText(/order online again once it opens/)).toBeInTheDocument();
+  });
+
+  it("says when online ordering is paused, and shows the menu once it goes on", async () => {
+    mockOnlinePickups({ reason: "ONLINE_PICKUP_PAUSED" });
+    const user = openPage();
+
+    expect(await screen.findByRole("heading", { name: "Online ordering is paused" })).toBeInTheDocument();
+    expect(screen.getByText(/Try again later, or order at the counter/)).toBeInTheDocument();
+    mockOnlinePickups();
+    await user.click(screen.getByRole("button", { name: "Check again" }));
+
+    expect(await screen.findByRole("heading", { name: /^Margherita slice/ })).toBeInTheDocument();
   });
 
   it("says when there is no such restaurant", async () => {
@@ -402,8 +443,55 @@ describe("an order that can't go through as it is", () => {
   });
 
   it.each([
+    ["ONLINE_PICKUP_PAUSED", /paused online orders.*Try again later, or order at the counter/],
+    ["RESTAURANT_CLOSED", /closed right now.*order online again tomorrow at 11:00/],
+  ])("keeps the cart and says why when the answer is %s meanwhile", async (reason, message) => {
+    vi.setSystemTime("2027-01-10T20:00:00Z");
+    const { stopTaking, starts } = mockOnlinePickups();
+    const { user, cart } = await readyToPay();
+    stopTaking(reason, "2027-01-11T10:00:00.000Z");
+
+    await user.click(payButton());
+
+    expect(await cart.findByRole("alert")).toHaveTextContent(message);
+    expect(cart.getByRole("alert")).toHaveTextContent(/Your cart stays here/);
+    expect(cart.getByText(margherita.title)).toBeInTheDocument();
+
+    // Once it takes orders again, the same press goes through.
+    stopTaking("");
+    await user.click(payButton());
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(starts[1].clientOrderId).toBe(starts[0].clientOrderId);
+  });
+
+  it("doesn't order again while the payment for this order is still processed", async () => {
+    const { pickups, keepProcessing, starts } = mockOnlinePickups();
+    await readyToPay();
+    await userEvent.click(payButton());
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    const [{ pickupToken }] = pickups();
+    keepProcessing(pickupToken);
+
+    const earlier = reload();
+    await openCart(earlier);
+    await earlier.click(payButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/still being processed.*don't pay again/);
+    expect(screen.queryByRole("button", { name: /^Pay / })).not.toBeInTheDocument();
+
+    const user = reload();
+    const cart = await openCart(user);
+    await user.click(payButton());
+    await waitFor(() => expect(starts).toHaveLength(3));
+
+    expect(new Set(starts.map((start) => start.clientOrderId)).size).toBe(1);
+    expect(pickups()).toHaveLength(1);
+    await user.click(await cart.findByRole("link", { name: "See your order" }));
+    expect(await screen.findByText(`Status of ${pickupToken}`)).toBeInTheDocument();
+  });
+
+  it.each([
     ["providerError", /Nothing was charged, so please try again/],
-    ["rateLimited", /wait a moment/],
+    ["rateLimited", /try again in 5 minutes/],
     ["billEmpty", /nothing to pay for/],
   ] as const)("can be sent again after %s", async (name, message) => {
     mockOnlinePickups();

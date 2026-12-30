@@ -14,7 +14,7 @@ const restaurant = {
   name: "",
 };
 /** GET and PATCH /restaurant/settings; registration sets them from the type. */
-const settings = { type: "restaurant", tablesEnabled: true, pickupEnabled: false };
+const settings = { type: "restaurant", tablesEnabled: true, pickupEnabled: false, onlinePickupPaused: false };
 const employees = new Map();
 const owners = new Map();
 const tables = [];
@@ -447,6 +447,7 @@ const server = http.createServer(async (req, res) => {
     settings.type = body.type === "imbiss" ? "imbiss" : "restaurant";
     settings.tablesEnabled = settings.type === "restaurant";
     settings.pickupEnabled = settings.type === "imbiss";
+    settings.onlinePickupPaused = false;
     const tokens = issueTokens({
       position: "admin",
       role: "admin",
@@ -783,15 +784,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Online Pickups (docs/payments-contract.md). The guest pays on /stripe/:token below.
-  const pickupReason = settings.pickupEnabled ? null : "PICKUP_DISABLED";
+  const pausedReason = settings.onlinePickupPaused ? "ONLINE_PICKUP_PAUSED" : null;
+  const pickupReason = settings.pickupEnabled ? pausedReason : "PICKUP_DISABLED";
   if (req.method === "GET" && /^\/r\/[^/]+\/pickup$/.test(route)) {
-    sendJson(res, 200, { available: !pickupReason, reason: pickupReason });
+    sendJson(res, 200, { available: !pickupReason, reason: pickupReason, nextOpensAt: null });
     return;
   }
 
   const startPickup = req.method === "POST" && route.match(/^\/r\/([^/]+)\/pickups$/);
   if (startPickup) {
     const started = onlinePickups.get(body.clientOrderId);
+    if (started?.abandoned) {
+      sendJson(res, 409, { code: "SESSION_CLOSED", message: "This pickup was not paid in time; start a new one" });
+      return;
+    }
     if (started) {
       sendJson(res, 200, checkoutAnswer(started));
       return;
@@ -849,6 +855,18 @@ const server = http.createServer(async (req, res) => {
       rev: 1,
     };
     sendJson(res, 200, pickupStatus({ checkout, session, order }));
+    return;
+  }
+
+  const cancelPickup = req.method === "POST" && route.match(/^\/pickups\/([^/]+)\/cancel$/);
+  if (cancelPickup) {
+    const pickup = [...onlinePickups.values()].find(({ pickupToken }) => pickupToken === cancelPickup[1]);
+    if (!pickup) {
+      sendJson(res, 404, { code: "NOT_FOUND", message: "Pickup not found" });
+      return;
+    }
+    pickup.abandoned = !pickup.paid;
+    sendJson(res, 200, { paid: pickup.paid, latePaymentRefund: null });
     return;
   }
 
@@ -1188,9 +1206,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && route === "/orders") {
     const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
     const limit = Math.max(1, Number(url.searchParams.get("limit")) || 20);
-    const all = [...orders.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const all = [...orders.values()].filter((order) => !order.held).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const start = (page - 1) * limit;
-    sendJson(res, 200, { orders: all.slice(start, start + limit), total: all.length });
+    const labelled = all.slice(start, start + limit).map((order) => {
+      const session = sessions.get(order.sessionId);
+      return { ...order, kind: session?.kind ?? "table", pickupNumber: session?.pickupNumber ?? null };
+    });
+    sendJson(res, 200, { orders: labelled, total: all.length });
     return;
   }
 

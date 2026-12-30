@@ -3,9 +3,12 @@ import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listPickups, type ListedPickup } from "../../features/pickup/pickupList";
 import { COUNTER_PATH } from "../../features/pickup/pickupPaths";
+import OnlinePickupPause from "../../features/restaurant-settings/OnlinePickupPause";
 import { useStaffBoard } from "../../features/staff-board/StaffBoardProvider";
+import { isPickup } from "../../shared/realtime/billLabel";
 import BoardLoadFailed from "./BoardLoadFailed";
 import PickupCard from "./PickupCard";
+import RecentlyClosed from "./RecentlyClosed";
 import WaitingPickupCard from "./WaitingPickupCard";
 import { Button } from "@/components/ui/button";
 
@@ -33,7 +36,7 @@ const PickupGroup = ({
     </section>
   );
 
-/** The counter's Pickups: what to hand over, who still has to pay, and what the stations are busy with. */
+/** The counter's Pickups: what to hand over, who still has to pay, what the stations are busy with, and what was handed over. */
 const PickupList = ({ canOrder }: { canOrder: boolean }) => {
   const { state } = useStaffBoard();
   const { ready, waiting, inProgress } = listPickups(state);
@@ -54,6 +57,7 @@ const PickupList = ({ canOrder }: { canOrder: boolean }) => {
             </Button>
           )}
         </div>
+        <OnlinePickupPause />
         {!state.ready && <p className="sr-only">Connecting…</p>}
         {state.ready && empty && (
           <div className="grid place-items-center rounded-xl border border-dashed border-steel-700 px-6 py-16 text-center">
@@ -72,6 +76,7 @@ const PickupList = ({ canOrder }: { canOrder: boolean }) => {
         <PickupGroup id="pickups-in-progress" title="In progress" pickups={inProgress}>
           {(pickup) => <PickupCard pickup={pickup} />}
         </PickupGroup>
+        {state.ready && <RecentlyClosed entries={state.recentlyClosed.filter(isPickup)} />}
       </div>
     </>
   );

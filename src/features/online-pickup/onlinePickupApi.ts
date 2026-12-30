@@ -1,14 +1,22 @@
 import api from "../../shared/api/client";
 import { fetchWsTicket } from "../../shared/api/wsTicket";
-import type { PickupAvailability, PickupCheckout, PickupStatus, StartPickupBody } from "./types";
+import type {
+  PickupAvailability,
+  PickupCancellation,
+  PickupCheckout,
+  PickupStatus,
+  StartPickupBody,
+} from "./types";
 
 /** A guest on a bad connection hears that it failed, and can press again, instead of waiting for ever. */
-const START_TIMEOUT_MS = 30_000;
+const PAYMENT_TIMEOUT_MS = 30_000;
 
 /** While it waits for the payment the server asks Stripe first, so this can take a moment. */
 const STATUS_TIMEOUT_MS = 15_000;
 
 const restaurantPath = (slug: string) => `/r/${encodeURIComponent(slug)}`;
+
+const pickupPath = (pickupToken: string) => `/pickups/${encodeURIComponent(pickupToken)}`;
 
 /** Whether this restaurant takes online Pickups now. Rejects with 404 when there is no such restaurant. */
 export const fetchPickupAvailability = async (slug: string, signal?: AbortSignal) =>
@@ -19,11 +27,21 @@ export const startPickup = async (slug: string, body: StartPickupBody) =>
   (
     await api.post<PickupCheckout>(`${restaurantPath(slug)}/pickups`, body, {
       skipErrorToast: true,
-      timeout: START_TIMEOUT_MS,
+      timeout: PAYMENT_TIMEOUT_MS,
     })
   ).data;
 
-const pickupPath = (pickupToken: string) => `/pickups/${encodeURIComponent(pickupToken)}`;
+/**
+ * The guest gives up paying. Safe to repeat: it ends a Pickup that is still waiting for its payment, and
+ * answers where one that is paid or over stands. To only read the status, don't use this.
+ */
+export const cancelPickup = async (pickupToken: string) =>
+  (
+    await api.post<PickupCancellation>(`${pickupPath(pickupToken)}/cancel`, undefined, {
+      skipErrorToast: true,
+      timeout: PAYMENT_TIMEOUT_MS,
+    })
+  ).data;
 
 /** Where a Pickup stands, also after it is over. Rejects with 404 when there is none behind this link. */
 export const fetchPickupStatus = async (pickupToken: string, signal?: AbortSignal) =>

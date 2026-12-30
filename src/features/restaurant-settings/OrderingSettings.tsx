@@ -1,5 +1,6 @@
 import { useRestaurantSettings } from "../../shared/restaurant-settings/RestaurantSettingsProvider";
 import { useChangeSettings } from "./hooks/useChangeSettings";
+import OnlinePickupPause from "./OnlinePickupPause";
 import RestaurantTypeChoice from "./RestaurantTypeChoice";
 import SettingSwitch from "./SettingSwitch";
 
@@ -39,6 +40,11 @@ const OrderingSettings = () => {
           />
         </div>
       </div>
+      {settings.pickupEnabled && (
+        <div className="border-t border-paper-line pt-5">
+          <OnlinePickupPause explained />
+        </div>
+      )}
     </div>
   );
 };

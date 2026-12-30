@@ -125,7 +125,7 @@ const ProfileForm = ({ profile, onSave }: ProfileFormProps) => {
 
         <Section
           title="Opening hours"
-          hint="In the restaurant's own time. Guests see whether you are open now; it never stops them ordering."
+          hint="In the restaurant's own time. Guests see whether you are open now, and can order pickup online only while you are, or at any time if every day is empty. Tables and the counter don't depend on it."
         >
           <div className="divide-y divide-paper-line">
             {WEEKDAYS.map((day) => (
