@@ -187,6 +187,19 @@ const checkoutAnswer = ({ pickupToken, paid, url, expiresAt, totalCents }) => ({
 
 const checkoutOf = (token) => [...onlinePickups.values()].find(({ pickupToken }) => pickupToken === token);
 
+/**
+ * Like the API: a repeated start and a cancel ask Stripe how the checkout stands. One the guest has paid
+ * is recorded, also before Stripe tells of it. Answers whether the payment is still processed.
+ */
+const askStripe = (checkout) => {
+  if (checkout.finished && !checkout.paid) {
+    recordOnlinePayment(checkout);
+  }
+  return Boolean(checkout.processing && !checkout.paid);
+};
+
+const STILL_PROCESSING = { code: "BILL_PAYING_ONLINE", message: "The payment for this pickup is still being processed" };
+
 /** Stripe's word for an online Pickup arrives: staff see it from here on. */
 const recordOnlinePayment = (checkout) => {
   const session = openPickup(checkout.placed, checkout.sessionId);
@@ -339,6 +352,8 @@ const orderItems = (lines) =>
     };
   });
 
+const costsNothing = (items) => orderItems(items).every((item) => item.lineTotalCents === 0);
+
 const newOrder = (payload, sessionId, tableId, held) => {
   const items = orderItems(payload.items);
   const now = new Date().toISOString();
@@ -412,14 +427,15 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {});
       return;
     }
-    if (checkout && url.searchParams.has("pay")) {
+    if (checkout && (url.searchParams.has("pay") || url.searchParams.has("debit"))) {
+      checkout[url.searchParams.has("pay") ? "finished" : "processing"] = true;
       res.writeHead(302, { Location: `${page}?payment=return` });
       res.end();
       return;
     }
     res.writeHead(checkout ? 200 : 404, { "Content-Type": "text/html" });
     res.end(
-      `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;pay">Pay</a>`
+      `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;pay">Pay</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;debit">Bank debit</a>`
     );
     return;
   }
@@ -813,7 +829,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (started) {
-      sendJson(res, 200, checkoutAnswer(started));
+      const processing = askStripe(started);
+      sendJson(res, processing ? 409 : 200, processing ? STILL_PROCESSING : checkoutAnswer(started));
       return;
     }
     if (pickupReason) {
@@ -877,6 +894,10 @@ const server = http.createServer(async (req, res) => {
     const pickup = checkoutOf(cancelPickup[1]);
     if (!pickup) {
       sendJson(res, 404, { code: "NOT_FOUND", message: "Pickup not found" });
+      return;
+    }
+    if (askStripe(pickup)) {
+      sendJson(res, 409, STILL_PROCESSING);
       return;
     }
     pickup.abandoned = !pickup.paid;
@@ -1199,6 +1220,14 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 409, { code: "BILL_UNPAID" });
       return;
     }
+    // A paid Pickup closes by itself, once it is handed over or refunded in full.
+    if (session.kind === "pickup" && session.payment && session.status !== "closed") {
+      sendJson(res, 409, {
+        code: "PICKUP_IN_PROGRESS",
+        message: "This pickup is paid but not handed over yet; hand it over or refund it",
+      });
+      return;
+    }
     session.status = "closed";
     session.closedAt = new Date().toISOString();
     const table = tables.find((item) => item._id === session.tableId);
@@ -1332,7 +1361,7 @@ server.on("upgrade", (req, socket, head) => {
           return;
         }
         const refusal = message.payload?.pickup
-          ? !settings.pickupEnabled && "PICKUP_DISABLED"
+          ? (!settings.pickupEnabled && "PICKUP_DISABLED") || (costsNothing(message.payload.items) && "BILL_EMPTY")
           : message.payload?.tableId && !settings.tablesEnabled && "TABLES_DISABLED";
         if (refusal) {
           ws.send(
@@ -1434,6 +1463,11 @@ server.on("upgrade", (req, socket, head) => {
         const session = sessions.get(order.sessionId);
         if (session?.kind === "pickup" && !order.held) {
           const error = { code: "BILL_PAID", message: "This bill is paid" };
+          ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error }));
+          return;
+        }
+        if (order.held && message.type === "order.update" && costsNothing(message.payload.items)) {
+          const error = { code: "BILL_EMPTY", message: "This pickup costs nothing" };
           ws.send(JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error }));
           return;
         }

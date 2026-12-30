@@ -131,3 +131,36 @@ test("a second tab hears that the order is paid", async ({ page, browser }) => {
   await expect(other.getByRole("heading", { name: "Pickup 1" })).toBeVisible();
   await guest.close();
 });
+
+test("an order that is paid already leads to its page, also before the payment is confirmed", async ({ page, browser }) => {
+  const guest = await guestOf(page, () => browser.newContext(phone));
+  const order = await fillCart(guest);
+  await pay(order);
+  const checkout = await atCheckout(order);
+  // Paid on Stripe's page, whose word for it is still on its way, and then back with the browser.
+  await page.request.get(`${checkout}&pay`, { maxRedirects: 0 });
+
+  await backToOrder(order);
+  await pay(order);
+
+  await expect(order.getByRole("heading", { name: "Pickup 1" })).toBeVisible();
+  await guest.close();
+});
+
+test("a bank debit that is still processed keeps the guest from paying again", async ({ page, browser }) => {
+  const guest = await guestOf(page, () => browser.newContext(phone));
+  const order = await fillCart(guest);
+  await pay(order);
+  const checkout = await atCheckout(order);
+  await page.request.get(`${checkout}&debit`, { maxRedirects: 0 });
+
+  await backToOrder(order);
+  await pay(order);
+
+  await expect(orderOf(order).getByRole("alert")).toContainText("please don't pay again");
+  await expect(orderOf(order).getByRole("button", { name: /^Pay / })).toHaveCount(0);
+  await page.request.post(checkout);
+  await orderOf(order).getByRole("link", { name: "See your order" }).click();
+  await expect(order.getByRole("heading", { name: "Pickup 1" })).toBeVisible();
+  await guest.close();
+});
