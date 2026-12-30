@@ -1,11 +1,12 @@
 import { Header } from "../Components/AdminComponents";
+import OrderPageSection from "../features/order-page-link/OrderPageSection";
 import OrderingSettings from "../features/restaurant-settings/OrderingSettings";
 import { useRestaurantSettings } from "../shared/restaurant-settings/RestaurantSettingsProvider";
 import { Button } from "@/components/ui/button";
 
 /** The restaurant's settings: what kind of business it is and how guests can order. */
 const Settings = () => {
-  const { loadFailed, reload } = useRestaurantSettings();
+  const { settings, loadFailed, reload } = useRestaurantSettings();
 
   return (
     <div>
@@ -24,6 +25,7 @@ const Settings = () => {
           <OrderingSettings />
         )}
       </div>
+      {settings.pickupEnabled && <OrderPageSection />}
     </div>
   );
 };
