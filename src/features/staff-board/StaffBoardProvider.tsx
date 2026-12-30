@@ -14,6 +14,7 @@ import type { ServerEvent, StaffBoard } from "../../shared/realtime/protocol";
 import { notify } from "../../utils/notify";
 import { boardReducer, emptyBoard, type BoardState } from "./boardState";
 import { useRefundFailedAlert } from "./hooks/useRefundFailedAlert";
+import { useRefundedItemsAlert } from "./hooks/useRefundedItemsAlert";
 import { useSignFailedAlert } from "./hooks/useSignFailedAlert";
 
 type StaffBoardValue = {
@@ -51,14 +52,15 @@ const asBoard = (data: unknown): StaffBoard => {
 export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
   const { status, subscribe, request } = useRealtime();
   const [state, setState] = useState<BoardState>(emptyBoard);
-  const waiterCallsRef = useRef(state.waiterCallsBySession);
-  waiterCallsRef.current = state.waiterCallsBySession;
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [failedAttempts, setFailedAttempts] = useState(0);
   const hydratingRef = useRef(false);
   const queueRef = useRef<ServerEvent[]>([]);
   const generationRef = useRef(0);
   useSignFailedAlert();
   useRefundFailedAlert();
+  useRefundedItemsAlert(stateRef);
 
   const dispatchEvent = useCallback((event: ServerEvent) => {
     setState((current) => boardReducer(current, { type: "event", event }));
@@ -98,7 +100,7 @@ export const StaffBoardProvider = ({ children }: { children?: ReactNode }) => {
       subscribe("bill.unfrozen", (data) => enqueue({ event: "bill.unfrozen", data })),
       subscribe("waiter.called", (data) => {
         // The server repeats open calls on every reconnect; only a new one is news.
-        if (!waiterCallsRef.current[data.sessionId]) {
+        if (!stateRef.current.waiterCallsBySession[data.sessionId]) {
           notify(data.tableNumber ? `Table ${data.tableNumber} is calling a waiter` : "A table is calling a waiter", "info");
         }
         enqueue({ event: "waiter.called", data });

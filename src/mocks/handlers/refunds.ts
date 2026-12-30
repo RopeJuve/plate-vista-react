@@ -228,9 +228,17 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
     loseNextAnswer: () => {
       answerIsLost = true;
     },
-    /** Someone else refunds everything that is left. */
-    refundElsewhere: (outcome: RefundOutcome = "done"): Refund => {
-      const lines = linesLeft();
+    /** Someone else refunds everything that is left, or only `quantities` by product id. */
+    refundElsewhere: (outcome: RefundOutcome = "done", quantities?: Record<string, number>): Refund => {
+      const lines = quantities
+        ? linesLeft()
+            .filter(({ productId }) => quantities[productId])
+            .map((line) => ({
+              ...line,
+              quantity: quantities[line.productId],
+              lineTotalCents: quantities[line.productId] * line.unitPriceCents,
+            }))
+        : linesLeft();
       const refund: Refund = {
         ...refundOutcomes.unconfirmed,
         id: `refund-${refunds.length + 1}`,

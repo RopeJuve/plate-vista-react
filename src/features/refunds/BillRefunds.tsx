@@ -42,6 +42,7 @@ const BillRefunds = ({
                 key={refund.id}
                 refund={refund}
                 canRetry={canRefund && canRetryRefund(bill, refund)}
+                withMoney={canRefund}
                 onRefunded={handleRefunded}
                 onOutdated={onOutdated}
               />

@@ -11,6 +11,7 @@ import { ORDER_STATUS_LABEL } from "../../shared/realtime/protocol";
 import { billedLines } from "../../shared/realtime/tickets";
 import { clockTime } from "../../services/time";
 import { TotalLine } from "../rail";
+import ItemLines from "./ItemLines";
 import {
   Dialog,
   DialogContent,
@@ -77,15 +78,8 @@ const BillDialog = ({ entry, onClose }: { entry: ClosedSession | null; onClose: 
                 <p className="mb-1 font-mono text-xs uppercase tracking-[0.1em] text-ink-soft">
                   {clockTime(order.createdAt)} · {ORDER_STATUS_LABEL[order.status]}
                 </p>
-                <ul className="space-y-1 text-sm">
-                  {billedLines(order).map((item, index) => (
-                    <li key={`${item.productId}:${index}`} className="flex items-baseline gap-2">
-                      <span className="font-mono tabular text-ink-soft">{item.quantity}×</span>
-                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      <span className="font-mono tabular">{formatCents(item.lineTotalCents)}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Only a refund takes a Pickup's ticket away, and that is said per item. */}
+                <ItemLines items={isPickup(bill.session) ? order.items : billedLines(order)} amounts className="text-sm" />
               </section>
             ))}
             <TotalLine label="Total" cents={bill.totalCents} strong className="border-t border-ink/10 pt-3" />

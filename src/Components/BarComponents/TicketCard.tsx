@@ -3,7 +3,7 @@ import { ChefHat, Wine } from "lucide-react";
 import { formatCents, sumCents } from "../../shared/money/formatCents";
 import { HAND_OVER, NEXT_STAFF_ACTION, type Ticket } from "../../shared/realtime/protocol";
 import type { BillLabel } from "../../shared/realtime/billLabel";
-import { TICKET_LABEL, ticketLines } from "../../shared/realtime/tickets";
+import { remainingLines, TICKET_LABEL, ticketLines } from "../../shared/realtime/tickets";
 import type { TrackedOrder } from "../../features/staff-board/boardState";
 import { useOrderActions } from "../../features/staff-board/hooks/useOrderActions";
 import { isOverdue, OVERDUE_AFTER_MINUTES } from "../../features/staff-board/ticketTiming";
@@ -71,9 +71,10 @@ const TicketCard = memo(({
   const nextLabel = pickup && ticket.status === "ready" ? HAND_OVER : nextAction?.label;
   // A Pickup is paid before anyone cooks it, and a paid bill takes no cancels.
   const canCancel = !pickup && (ticket.status === "pending" || ticket.status === "accepted");
-  const itemCount = countItems(lines);
+  const toMake = remainingLines(lines);
+  const itemCount = countItems(toMake);
   const overdueAfter = OVERDUE_AFTER_MINUTES[ticket.status];
-  const totalCents = sumCents(lines.map((item) => item.lineTotalCents));
+  const totalCents = sumCents(toMake.map((item) => item.lineTotalCents));
   const shortId = order._id.slice(-4).toUpperCase();
   const atBar = station === "bar";
   const stationLabel = TICKET_LABEL.staff[station];
