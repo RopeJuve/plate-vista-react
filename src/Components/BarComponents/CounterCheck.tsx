@@ -52,6 +52,8 @@ const CounterCheck = ({ title, name, onNameChange, issue, action, canSend, disab
             value={name}
             maxLength={LIMITS.MAX_GUEST_NAME_LENGTH}
             autoComplete="off"
+            // The page around the check is steel; the field sits on paper.
+            className="border-ink/25 bg-white text-ink"
             onChange={(event) => onNameChange(event.target.value)}
           />
         </div>

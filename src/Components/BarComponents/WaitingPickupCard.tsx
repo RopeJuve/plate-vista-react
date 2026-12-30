@@ -18,7 +18,7 @@ const WaitingPickupCard = ({ pickup }: { pickup: ListedPickup }) => {
   return (
     <article aria-label={name} className="rounded-xl border border-dashed border-steel-500 p-4 text-paper">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="min-w-0 truncate text-lg font-bold leading-tight">{name}</h3>
+        <h3 className="min-w-0 break-words text-lg font-bold leading-tight">{name}</h3>
         <span className="shrink-0 font-mono text-lg font-bold tabular">{formatCents(order.totalCents)}</span>
       </div>
       <p className="mt-0.5 flex items-center gap-2 font-mono text-sm text-steel-300 tabular">

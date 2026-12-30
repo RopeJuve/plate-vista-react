@@ -109,9 +109,13 @@ const TicketCard = memo(({
           </h3>
           <div className="flex flex-col items-end gap-1.5 pb-0.5">
             <Timer since={since} overdueAfter={overdueAfter} />
-            <span className="flex items-center gap-1 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ink-soft">
-              <StationIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              {stationLabel} · #{shortId} · {itemCount} items
+            {/* A Pickup is known by its number; a table can have several orders, told apart by their id. */}
+            <span className="flex flex-wrap items-center justify-end gap-x-1 whitespace-nowrap font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ink-soft">
+              <span className="flex items-center gap-1">
+                <StationIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {pickup ? stationLabel : `${stationLabel} · #${shortId}`}
+              </span>
+              <span>· {itemCount} items</span>
             </span>
           </div>
         </div>

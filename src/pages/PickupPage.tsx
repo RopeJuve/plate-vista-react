@@ -40,7 +40,7 @@ const PickupPage = () => {
         <div className="space-y-5 rounded-xl bg-paper p-5 text-ink shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] sm:p-6">
           {stage === "paid" && number !== null && <PickupNumber number={number} />}
           <div className={stage === "paid" ? "text-center" : undefined}>
-            <h1 className="truncate text-2xl font-black tracking-[-0.02em]">{guestName ?? "Counter order"}</h1>
+            <h1 className="break-words text-2xl font-black tracking-[-0.02em]">{guestName ?? "Counter order"}</h1>
             {stage === "waiting" && <p className="mt-0.5 text-sm font-semibold text-signal-ink">Waiting for payment</p>}
           </div>
           {stage === "discarded" ? (

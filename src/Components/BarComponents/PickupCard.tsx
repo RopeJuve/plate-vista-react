@@ -29,14 +29,14 @@ const PickupCard = ({ pickup }: { pickup: ListedPickup }) => {
             Ready
           </p>
         )}
-        <div className="flex items-end justify-between gap-3 px-4 pt-4">
+        <div className="px-4 pt-4">
           <h3 className="flex items-baseline gap-1.5 leading-none">
             <span className="text-lg font-extrabold uppercase">Pickup </span>
             <span className="text-numeral font-black" style={{ fontVariationSettings: '"wdth" 78' }}>
               {number}
             </span>
           </h3>
-          <span className="min-w-0 truncate pb-0.5 text-lg font-bold">{guestName}</span>
+          {guestName && <p className="mt-1.5 break-words text-lg font-bold leading-tight">{guestName}</p>}
         </div>
         <TicketSteps order={order} audience="staff" className="px-4 pt-3" />
         <div className="perf mx-4 mt-3" />
