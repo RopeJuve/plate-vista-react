@@ -76,8 +76,8 @@ function App() {
                     <Route path="bestemployees" element={<BestEmployees />} />
                   </Route>
                 </Route>
-                <Route path="/bar" element={<PrivateRoute allowedRoles={["bar", "kitchen"]} />}>
-                  <Route path="*" element={<BarRoutes />} />
+                <Route element={<PrivateRoute allowedRoles={["bar", "kitchen"]} />}>
+                  <Route path="/bar/*" element={<BarRoutes />} />
                 </Route>
                 <Route path="/r/:slug/t/:qrCode" element={<Customer />} />
                 <Route path="/receipt/:receiptToken" element={<ReceiptPage />} />
