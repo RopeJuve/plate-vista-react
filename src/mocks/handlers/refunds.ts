@@ -19,6 +19,9 @@ import { apiPaths } from "./paths";
 
 /** Refunds of one paid Pickup as the API keeps them: `docs/payments-contract.md` → "Refunds" in plate-vista-api. */
 
+/** The API also takes a request without `lines`, for everything that is left; this app always names them. */
+type Contract = Omit<RefundBody, "lines"> & Partial<Pick<RefundBody, "lines">>;
+
 const refuse = ({ status, body }: { status: number; body: RefundErrorBody }) => HttpResponse.json(body, { status });
 
 const invalid = (message: string) => refuse({ status: 400, body: { code: "VALIDATION", message } });
@@ -60,16 +63,18 @@ const withoutRefunded = (order: Order, refunds: Refund[]): Order => {
 export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
   const refunds: Refund[] = [];
   const byClientId = new Map<string, Refund>();
-  const requests: RefundBody[] = [];
+  const requests: Contract[] = [];
   const retries: string[] = [];
   let next: RefundOutcome = "done";
   let answerIsLost = false;
+  let requestIsLost = false;
+  let paymentUnsigned = false;
 
   const change = (refund: Refund, outcome: RefundOutcome): Refund => {
     Object.assign(refund, refundOutcomes[outcome]);
     if (refund.status === "done" && !refund.refundedAt) {
       refund.refundedAt = "2026-11-07T19:00:00.000Z";
-      refund.signature = { status: "PENDING" };
+      refund.signature = paymentUnsigned ? { status: "PENDING", waitsFor: "PAYMENT" } : { status: "PENDING" };
     }
     return { ...refund };
   };
@@ -124,8 +129,12 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
 
   const refundHandlers = [
     http.post(apiPaths.refunds, async ({ params, request }) => {
-      const body = (await request.json()) as RefundBody;
+      const body = (await request.json()) as Contract;
       requests.push(body);
+      if (requestIsLost) {
+        requestIsLost = false;
+        return HttpResponse.error();
+      }
       if (!body.reason?.trim() || body.reason.length > 500 || !body.clientRefundId) {
         return invalid("reason and clientRefundId are required");
       }
@@ -228,9 +237,21 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
     loseNextAnswer: () => {
       answerIsLost = true;
     },
-    /** Someone else refunds everything that is left. */
-    refundElsewhere: (outcome: RefundOutcome = "done"): Refund => {
-      const lines = linesLeft();
+    /** The next one never reaches the server. */
+    loseNextRequest: () => {
+      requestIsLost = true;
+    },
+    /** Someone else refunds everything that is left, or only `quantities` by product id. */
+    refundElsewhere: (outcome: RefundOutcome = "done", quantities?: Record<string, number>): Refund => {
+      const lines = quantities
+        ? linesLeft()
+            .filter(({ productId }) => quantities[productId])
+            .map((line) => ({
+              ...line,
+              quantity: quantities[line.productId],
+              lineTotalCents: quantities[line.productId] * line.unitPriceCents,
+            }))
+        : linesLeft();
       const refund: Refund = {
         ...refundOutcomes.unconfirmed,
         id: `refund-${refunds.length + 1}`,
@@ -256,6 +277,15 @@ export const mockRefundablePickup = (paid: SessionBill = paidPickupBill) => {
         throw new Error(`No refund ${refundId}`);
       }
       return change(refund, outcome);
+    },
+    /** The Payment has no signature yet, so those of the next Refunds wait for it. */
+    signaturesWait: () => {
+      paymentUnsigned = true;
+    },
+    /** The TSE signed the Payment, and then every Refund in effect. */
+    sign: () => {
+      paymentUnsigned = false;
+      refunds.filter(({ signature }) => signature).forEach((refund) => Object.assign(refund, { signature: { status: "SIGNED" } }));
     },
     bill,
     refunds: () => refunds.map((refund) => ({ ...refund })),

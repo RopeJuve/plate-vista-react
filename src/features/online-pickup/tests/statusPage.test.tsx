@@ -217,7 +217,7 @@ describe("a refunded Pickup", () => {
     await numberShown();
 
     const [first, second] = within(screen.getByRole("list", { name: "Your order" })).getAllByRole("listitem");
-    expect(first).toHaveTextContent("1 of 2 refunded");
+    expect(first).toHaveTextContent("1 of 2 refunded, 1 left for you");
     expect(second).not.toHaveTextContent("refunded");
     expect(screen.getByText("Paid").parentElement).toHaveTextContent(/10,20/);
     expect(screen.getByText("Refunded").parentElement).toHaveTextContent(/-3,50/);

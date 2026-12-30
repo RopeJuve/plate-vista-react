@@ -257,8 +257,8 @@ export interface Refund {
   refundedAt: string | null;
   /** Opens `GET /refund-receipts/:receiptToken` once it took effect. */
   receiptToken: string;
-  /** `null` until it took effect. */
-  signature: { status: SignatureStatus } | null;
+  /** `null` until it took effect. `waitsFor`: only while the TSE can't sign it because its Payment is not signed yet. It then follows by itself. */
+  signature: { status: SignatureStatus; waitsFor?: "PAYMENT" } | null;
   /** `null` unless `pending`. UNCONFIRMED: Stripe never answered, so nobody knows yet whether the money left. */
   pendingReason: "PROCESSING" | "INSUFFICIENT_BALANCE" | "UNCONFIRMED" | null;
   /** `null` unless `failed`. `message` is one English sentence for staff. */
@@ -267,13 +267,14 @@ export interface Refund {
 
 /**
  * Body of `POST /sessions/:id/refunds` (owner, admin) → 201 Refund, also a `pending` or `failed` one, or
- * 200 for the Refund an earlier request with this `clientRefundId` made. Without `lines` the API refunds all that is left.
+ * 200 for the Refund an earlier request with this `clientRefundId` made.
+ * Without `lines` the API would refund all that is left, which can be less than what was confirmed: always name them.
  */
 export interface RefundBody {
   /** 1–500 characters. */
   reason: string;
   clientRefundId: string;
-  lines?: { productId: string; quantity: number }[];
+  lines: { productId: string; quantity: number }[];
 }
 
 /** One row of `GET /restaurant/refunds/attention` (owner, admin): `pending`, or `failed` and can be retried. */

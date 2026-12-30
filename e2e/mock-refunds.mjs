@@ -113,8 +113,9 @@ export const mockRefunds = ({ sessions, orders, faults, restaurant, emitToStaff,
     const asked = body.lines ?? left;
     const quantityLeft = (productId) => left.find((line) => line.productId === productId)?.quantity ?? 0;
     const short = asked.filter(({ productId, quantity }) => quantity > quantityLeft(productId));
-    if (short.length || !sum(left, ({ lineTotalCents }) => lineTotalCents)) {
-      const details = body.lines && {
+    const nothingLeft = !sum(left, ({ lineTotalCents }) => lineTotalCents);
+    if (nothingLeft || short.length) {
+      const details = !nothingLeft && {
         lines: short.map(({ productId }) => ({ productId, quantityLeft: quantityLeft(productId) })),
       };
       return [409, { code: "NOTHING_TO_REFUND", message: "Nothing is left to refund", ...(details && { details }) }];
@@ -132,7 +133,7 @@ export const mockRefunds = ({ sessions, orders, faults, restaurant, emitToStaff,
       lines,
       amountCents: sum(lines, ({ lineTotalCents }) => lineTotalCents),
       reason: body.reason.trim(),
-      refundedBy: user.employee ?? null,
+      refundedBy: user.id ?? null,
       createdAt: new Date().toISOString(),
       refundedAt: null,
       receiptToken: randomUUID(),

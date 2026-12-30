@@ -19,7 +19,10 @@ const PickupItems = ({ pickup }: { pickup: PickupStatus }) => {
               <p className={cn("break-words font-semibold", struck)}>{title}</p>
               {notes && <p className="mt-0.5 break-words text-sm text-ink-soft">{notes}</p>}
               {refundedQuantity > 0 && (
-                <p className="mt-0.5 text-sm font-bold text-alert-ink">{`${refundedQuantity} of ${quantity} refunded`}</p>
+                <p className="mt-0.5 text-sm font-bold text-alert-ink">
+                  {`${refundedQuantity} of ${quantity} refunded`}
+                  {refundedQuantity < quantity && `, ${quantity - refundedQuantity} left for you`}
+                </p>
               )}
             </div>
             <span className={cn("font-semibold tabular", struck)}>{formatCents(lineTotalCents)}</span>

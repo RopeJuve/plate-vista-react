@@ -7,6 +7,7 @@ import { useOrderActions } from "../../features/staff-board/hooks/useOrderAction
 import { HAND_OVER } from "../../shared/realtime/protocol";
 import { clockTime } from "../../services/time";
 import { Chit, TicketSteps } from "../rail";
+import ItemLines from "./ItemLines";
 import { Button } from "@/components/ui/button";
 
 /** A paid Pickup on the counter's list. Once every station is done it says so, and can be handed over. */
@@ -42,19 +43,7 @@ const PickupCard = ({ pickup }: { pickup: ListedPickup }) => {
         </div>
         <TicketSteps order={order} audience="staff" className="px-4 pt-3" />
         <div className="perf mx-4 mt-3" />
-        <ul className="space-y-1.5 px-4 py-3 font-mono text-[0.95rem]">
-          {order.items.map((item, index) => (
-            <li key={`${item.productId}:${index}`}>
-              <div className="flex items-start gap-2">
-                <span className="w-8 shrink-0 font-bold tabular">{item.quantity}×</span>
-                <span className="min-w-0 flex-1 font-medium leading-snug">{item.title}</span>
-              </div>
-              {item.notes && (
-                <p className="ml-10 mt-0.5 rounded bg-amber/20 px-1.5 py-0.5 text-sm italic text-ink">{item.notes}</p>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ItemLines items={order.items} className="px-4 py-3" />
         <div className="perf mx-4" />
         <div className="flex items-center justify-between gap-3 px-4 pt-1 text-sm">
           <span className="font-mono text-ink-soft tabular">

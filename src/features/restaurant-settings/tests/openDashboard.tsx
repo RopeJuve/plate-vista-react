@@ -12,7 +12,7 @@ import { clearTokens, saveTokens } from "../../../shared/api/tokens";
 /** Signs in with this role (and position, for the staff screens) and opens the dashboard at `path`, as a reload or a direct link would. */
 export const openDashboard = (path: string, role = "owner", position?: string) => {
   server.use(
-    http.get("*/auth/user", () => HttpResponse.json({ user: { _id: "u1", role, position } })),
+    http.get("*/auth/user", () => HttpResponse.json({ user: { _id: "employee-1", role, position } })),
     http.get("*/statistics/*", () => HttpResponse.json([])),
     http.get("*/table", () => HttpResponse.json([]))
   );

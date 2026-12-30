@@ -472,6 +472,7 @@ const server = http.createServer(async (req, res) => {
     const tokens = issueTokens({
       position: "admin",
       role: "admin",
+      id: "owner",
       employee: body.ownerName,
       slug: restaurant.slug,
       restaurantId: restaurant.id,
@@ -570,6 +571,7 @@ const server = http.createServer(async (req, res) => {
     const tokens = issueTokens({
       position: person.position,
       role: person.position,
+      id: person.employee ?? "owner",
       employee: person.employee,
       slug: restaurant.slug,
       restaurantId: restaurant.id,
@@ -617,7 +619,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     sendJson(res, 200, {
-      user: { position: payload.position, role: payload.role, employee: payload.employee },
+      user: { id: payload.id, position: payload.position, role: payload.role, employee: payload.employee },
       restaurant: { slug: payload.slug || restaurant.slug },
       slug: payload.slug || restaurant.slug,
     });

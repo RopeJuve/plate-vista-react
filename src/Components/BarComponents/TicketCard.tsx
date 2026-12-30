@@ -3,13 +3,14 @@ import { ChefHat, Wine } from "lucide-react";
 import { formatCents, sumCents } from "../../shared/money/formatCents";
 import { HAND_OVER, NEXT_STAFF_ACTION, type Ticket } from "../../shared/realtime/protocol";
 import type { BillLabel } from "../../shared/realtime/billLabel";
-import { TICKET_LABEL, ticketLines } from "../../shared/realtime/tickets";
+import { remainingLines, TICKET_LABEL, ticketLines } from "../../shared/realtime/tickets";
 import type { TrackedOrder } from "../../features/staff-board/boardState";
 import { useOrderActions } from "../../features/staff-board/hooks/useOrderActions";
 import { isOverdue, OVERDUE_AFTER_MINUTES } from "../../features/staff-board/ticketTiming";
 import { countItems } from "../../features/guest-ordering/cartLines";
 import { Chit, StepRow, formatElapsed, minutesSince, useNow } from "../rail";
 import CancelTicketDialog from "./CancelTicketDialog";
+import ItemLines from "./ItemLines";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -70,9 +71,10 @@ const TicketCard = memo(({
   const nextLabel = pickup && ticket.status === "ready" ? HAND_OVER : nextAction?.label;
   // A Pickup is paid before anyone cooks it, and a paid bill takes no cancels.
   const canCancel = !pickup && (ticket.status === "pending" || ticket.status === "accepted");
-  const itemCount = countItems(lines);
+  const toMake = remainingLines(lines);
+  const itemCount = countItems(toMake);
   const overdueAfter = OVERDUE_AFTER_MINUTES[ticket.status];
-  const totalCents = sumCents(lines.map((item) => item.lineTotalCents));
+  const totalCents = sumCents(toMake.map((item) => item.lineTotalCents));
   const shortId = order._id.slice(-4).toUpperCase();
   const atBar = station === "bar";
   const stationLabel = TICKET_LABEL.staff[station];
@@ -125,21 +127,7 @@ const TicketCard = memo(({
 
         <div className="perf mx-4 mt-3" />
 
-        <ul className="space-y-2 px-4 py-3 font-mono text-[0.95rem]">
-          {lines.map((item) => (
-            <li key={`${order._id}-${item.productId}`}>
-              <div className="flex items-start gap-2">
-                <span className="w-8 shrink-0 font-bold tabular">{item.quantity}×</span>
-                <span className="min-w-0 flex-1 font-medium leading-snug">{item.title}</span>
-              </div>
-              {item.notes && (
-                <p className="ml-10 mt-0.5 rounded bg-amber/20 px-1.5 py-0.5 text-sm italic text-ink">
-                  {item.notes}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ItemLines items={lines} className="px-4 py-3" />
 
         <div className="perf mx-4" />
         <div className="flex items-baseline gap-2 px-4 py-2.5 font-mono text-sm">
