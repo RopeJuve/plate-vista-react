@@ -8,7 +8,7 @@ import { usePickupAvailability } from "./hooks/usePickupAvailability";
 import NotTakingOrders from "./NotTakingOrders";
 import PickupBadge from "./PickupBadge";
 import PickupCart from "./PickupCart";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import PickupNotNowBanner from "./PickupNotNowBanner";
 import { saysOpen } from "./pickupUnavailable";
 import { Button } from "@/components/ui/button";
@@ -32,12 +32,12 @@ const PickupOrdering = ({ slug, lastPaid, justPaid }: PickupOrderingProps) => {
   }
   if (state.status === "notFound") {
     return (
-      <PickupMessagePage title="Restaurant not found" text="Check the link, or ask the restaurant for the right one." />
+      <GuestMessagePage title="Restaurant not found" text="Check the link, or ask the restaurant for the right one." />
     );
   }
   if (state.status === "failed") {
     return (
-      <PickupMessagePage
+      <GuestMessagePage
         profile={profile}
         title="We couldn't load this page"
         text="Check your connection and try again."

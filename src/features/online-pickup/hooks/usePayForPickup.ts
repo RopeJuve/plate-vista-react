@@ -3,12 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { useCart } from "../../../contexts/CartContext";
 import { useMenu } from "../../guest-ordering/MenuProvider";
 import { toOrderItems } from "../../guest-ordering/pendingOrder";
-import { pickupStatusPath } from "../guestPickupPaths";
+import { pickupCheckoutPath, pickupStatusPath } from "../guestPickupPaths";
 import { latestPickupToken } from "../pickupDraft";
 import { sendPickup } from "../sendPickup";
 import { earlierAttemptProblem, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 
-type PickupCheckoutInput = {
+type PayForPickupInput = {
   slug: string;
   /** The restaurant's, to say when it opens again. */
   timezone?: string;
@@ -19,12 +19,12 @@ type PickupCheckoutInput = {
 };
 
 /**
- * Takes the guest from their cart to Stripe's payment page. The same cart and name are always the
+ * Takes the guest from their cart to the Checkout: our own, or Stripe's page. The same cart and name are always the
  * same Pickup, however often this runs, and an earlier one is ended first. When the server's total is
  * not the one on screen, the guest sees it first and presses again; when the Pickup turns out to be
  * paid, they go to its page.
  */
-export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PickupCheckoutInput) => {
+export const usePayForPickup = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PayForPickupInput) => {
   const { cart } = useCart();
   const { reload: reloadMenu } = useMenu();
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
     setPending(false);
   }, []);
 
-  // Back from the payment page, a browser may show this page as it was left: still on its way there.
+  // Back from the Checkout, a browser may show this page as it was left: still on its way there.
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -87,8 +87,10 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
         setNewTotalCents(sent.checkout.totalCents);
         reloadMenu();
         unlock();
+      } else if (sent.checkout.stripeFields) {
+        navigate(pickupCheckoutPath(slug, sent.checkout.pickupToken));
       } else {
-        // Stays pending: the browser is leaving for the payment page.
+        // Stays pending: the browser is leaving for the Checkout.
         window.location.assign(sent.checkout.url);
       }
     } catch (error) {
@@ -114,4 +116,4 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
   };
 };
 
-export type PickupCheckoutState = ReturnType<typeof usePickupCheckout>;
+export type PayForPickup = ReturnType<typeof usePayForPickup>;

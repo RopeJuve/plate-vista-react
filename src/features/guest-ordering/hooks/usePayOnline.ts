@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { checkoutKind } from "../../checkout/checkoutSetting";
 import { startOnlinePayment } from "../../payments/onlinePaymentApi";
 import { useGuestAuth } from "../GuestAuthContext";
 import { useGuestBill } from "../GuestBillProvider";
+import { tableCheckoutPath } from "../guestTablePaths";
 import { onlinePaymentStartProblem } from "../onlinePaymentStart";
 
 /**
- * Sends the guest's browser to the page where they pay the whole bill online.
+ * Takes the guest to where they pay the whole bill online: the Checkout in the app, or
+ * the hosted page when the app is set to it or the payment that runs was started there.
  * On a frozen bill the server answers with the same page again, so "Continue
  * to payment" uses this too. A second tap while one start is running does
  * nothing. A refusal is put into words in `message`; when the bill is no
@@ -14,6 +18,7 @@ import { onlinePaymentStartProblem } from "../onlinePaymentStart";
 export const usePayOnline = () => {
   const { session } = useGuestAuth();
   const { recheckBill } = useGuestBill();
+  const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const starting = useRef(false);
@@ -26,20 +31,21 @@ export const usePayOnline = () => {
     };
   }, []);
 
-  const sessionId = session?.sessionId;
-  const token = session?.token;
-
   const start = useCallback(async () => {
-    if (starting.current || !sessionId || !token) {
+    if (starting.current || !session) {
       return;
     }
     starting.current = true;
     setPending(true);
     setMessage("");
     try {
-      const { url } = await startOnlinePayment(sessionId, token);
-      // Stays pending: the browser is leaving for the payment page.
-      window.location.assign(url);
+      const { url, stripeFields } = await startOnlinePayment(session.sessionId, session.token, checkoutKind());
+      // Stays pending: the guest is leaving for the Checkout.
+      if (stripeFields) {
+        navigate(tableCheckoutPath(session));
+      } else {
+        window.location.assign(url);
+      }
     } catch (error) {
       starting.current = false;
       const problem = onlinePaymentStartProblem(error);
@@ -51,7 +57,7 @@ export const usePayOnline = () => {
         setPending(false);
       }
     }
-  }, [recheckBill, sessionId, token]);
+  }, [navigate, recheckBill, session]);
 
   return { start, pending, message };
 };

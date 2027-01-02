@@ -5,15 +5,16 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { ContextProvider } from "../../../contexts/ContextProvider";
 import { imbissMenu } from "../../../mocks/fixtures/onlinePickup";
 import { createMockRealtime } from "../../../test/mockRealtime";
+import { recordLocationAssign, restoreLocation } from "../../../test/recordLocationAssign";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 import PickupOrderPage from "../PickupOrderPage";
+import CheckoutProbe from "./CheckoutProbe";
 import StatusProbe from "./StatusProbe";
 
 const [margherita] = imbissMenu;
 
-const realLocation = window.location;
-/** Records where the page sent the browser: the payment page. */
-export let assign: ReturnType<typeof vi.fn>;
+/** Records where the page sent the browser: the Checkout. */
+export let assign: ReturnType<typeof recordLocationAssign>;
 
 export const openPage = (slug = "pizza-eck") => {
   const user = userEvent.setup();
@@ -23,6 +24,7 @@ export const openPage = (slug = "pizza-eck") => {
         <Routes>
           <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
           <Route path="/r/:slug/pickup/:pickupToken" element={<StatusProbe />} />
+          <Route path="/r/:slug/pickup/:pickupToken/checkout" element={<CheckoutProbe />} />
         </Routes>
       </RealtimeTestProviders>
     </ContextProvider>
@@ -67,26 +69,14 @@ beforeEach(() => {
       disconnect() {}
     }
   );
-  // `location.assign` cannot be spied on in jsdom, so the test swaps in a location that records it.
-  assign = vi.fn();
-  Object.defineProperty(window, "location", {
-    configurable: true,
-    value: new Proxy({} as Location, {
-      get: (_, key) => {
-        if (key === "assign") {
-          return assign;
-        }
-        const value = Reflect.get(realLocation, key, realLocation);
-        return typeof value === "function" ? value.bind(realLocation) : value;
-      },
-    }),
-  });
+  assign = recordLocationAssign();
 });
 
 afterEach(() => {
   cleanup();
-  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  restoreLocation();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   localStorage.clear();
 });

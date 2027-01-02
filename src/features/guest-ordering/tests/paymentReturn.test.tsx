@@ -69,7 +69,7 @@ const recordCalls = () => {
   return calls;
 };
 
-/** A guest of table 4 coming back from the payment page with `?payment=<arrival>`. */
+/** A guest of table 4 coming back from the Checkout with `?payment=<arrival>`. */
 const renderGuest = (arrival: string) => {
   server.use(
     http.post("*/auth/table/:qrCode", () =>
@@ -206,6 +206,18 @@ describe("guest back from paying online (?payment=return)", () => {
     expect(await screen.findByText("Receipt receipt-token-3")).toBeInTheDocument();
   });
 
+  it("hears that a delayed payment failed after all, long after it stopped asking", async () => {
+    const { realtime } = renderGuest("return");
+    await screen.findByText(CONFIRMING);
+    await advance(60_000);
+    await screen.findByText(ASK_STAFF);
+    mockReceiptTokenResponse(404, { code: "NOT_FOUND" });
+
+    realtime.emit("bill.unfrozen", { sessionId: SESSION_ID, reason: "FAILED" });
+
+    expect(await screen.findByText(NOT_COMPLETED)).toBeInTheDocument();
+  });
+
   it("removes the parameter once handled, and stops checking when the page goes away", async () => {
     const calls = recordCalls();
     const { user } = renderGuest("return");
@@ -220,7 +232,7 @@ describe("guest back from paying online (?payment=return)", () => {
   });
 });
 
-describe("guest who went back from the payment page (?payment=cancelled)", () => {
+describe("guest who went back from the Checkout (?payment=cancelled)", () => {
   it("cancels once with the guest token and shows the page unfrozen", async () => {
     let cancelled = false;
     server.use(

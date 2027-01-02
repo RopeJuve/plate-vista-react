@@ -1,9 +1,10 @@
 import api from "../../shared/api/client";
 import { fetchWsTicket } from "../../shared/api/wsTicket";
+import type { RunningCheckout } from "../../shared/api/checkout";
 import type {
   PickupAvailability,
   PickupCancellation,
-  PickupCheckout,
+  StartedPickup,
   PickupStatus,
   StartPickupBody,
 } from "./types";
@@ -25,7 +26,7 @@ export const fetchPickupAvailability = async (slug: string, signal?: AbortSignal
 /** Starts a Pickup, or finds the one this `clientOrderId` started before. Callers show their own errors. */
 export const startPickup = async (slug: string, body: StartPickupBody) =>
   (
-    await api.post<PickupCheckout>(`${restaurantPath(slug)}/pickups`, body, {
+    await api.post<StartedPickup>(`${restaurantPath(slug)}/pickups`, body, {
       skipErrorToast: true,
       timeout: PAYMENT_TIMEOUT_MS,
     })
@@ -47,6 +48,16 @@ export const cancelPickup = async (pickupToken: string) =>
 export const fetchPickupStatus = async (pickupToken: string, signal?: AbortSignal) =>
   (
     await api.get<PickupStatus>(pickupEndpoint(pickupToken), {
+      signal,
+      skipErrorToast: true,
+      timeout: STATUS_TIMEOUT_MS,
+    })
+  ).data;
+
+/** The Checkout that is running for a Pickup, if any. Only reads: it never starts or ends one. */
+export const fetchPickupCheckout = async (pickupToken: string, signal?: AbortSignal) =>
+  (
+    await api.get<RunningCheckout>(`${pickupEndpoint(pickupToken)}/checkout`, {
       signal,
       skipErrorToast: true,
       timeout: STATUS_TIMEOUT_MS,

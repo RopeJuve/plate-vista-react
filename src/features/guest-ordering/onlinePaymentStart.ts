@@ -1,7 +1,7 @@
 import type { PaymentErrorBody } from "../../shared/api/payments";
 import { errorMessage } from "../../shared/realtime/errorMessages";
 
-/** Why a guest's "Pay online" did not leave for the payment page. */
+/** Why a guest's "Pay online" did not leave for the Checkout. */
 export type OnlinePaymentStartProblem = {
   message: string;
   /** The bill on screen is out of date (no longer payable online): read it again. */

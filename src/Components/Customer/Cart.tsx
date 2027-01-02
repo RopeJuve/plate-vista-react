@@ -8,6 +8,7 @@ import { useMenu } from "../../features/guest-ordering/MenuProvider";
 import { useGuestBill } from "../../features/guest-ordering/GuestBillProvider";
 import { payableOrders } from "../../features/guest-ordering/billState";
 import { countItems, linesTotalCents } from "../../features/guest-ordering/cartLines";
+import { useSentToBill } from "../../features/guest-ordering/hooks/useSentToBill";
 import { formatCents } from "../../shared/money/formatCents";
 
 /** The bar along the bottom of the menu that opens the guest's order and bill. */
@@ -15,10 +16,17 @@ const Cart = ({ closed }: { /** Outside Opening Hours: the order can't be sent, 
   const { cart } = useCart();
   const { itemsById } = useMenu();
   const { orders } = useGuestBill();
-  const [showCart, setShowCart] = useState(false);
+  /** Back from paying, the guest finds the bill as they left it. */
+  const [atBill, setAtBill] = useState(useSentToBill());
+  const [showCart, setShowCart] = useState(atBill);
   const count = countItems(cart);
   const totalCents = linesTotalCents(cart, itemsById);
   const hasBill = payableOrders(orders).length > 0;
+
+  const closeModal = (open: boolean) => {
+    setShowCart(open);
+    setAtBill(false);
+  };
 
   return (
     <>
@@ -37,7 +45,7 @@ const Cart = ({ closed }: { /** Outside Opening Hours: the order can't be sent, 
           </button>
         )}
       </CartDock>
-      {showCart && <CartModal closeModal={setShowCart} closed={closed} />}
+      {showCart && <CartModal closeModal={closeModal} closed={closed} startAtBill={atBill} />}
     </>
   );
 };

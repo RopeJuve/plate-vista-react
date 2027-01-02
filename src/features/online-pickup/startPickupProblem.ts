@@ -5,7 +5,7 @@ import type { NextOpening } from "../restaurant-profile/nextOpening";
 import { pickupNotice } from "./pickupUnavailable";
 import type { StartPickupErrorBody } from "./types";
 
-/** Why a guest's order did not get to the payment page, and what on their order it is about. */
+/** Why a guest's order did not get to the Checkout, and what on their order it is about. */
 export type StartPickupProblem = {
   message: string;
   /** What is wrong with the name. */
@@ -27,7 +27,7 @@ const NO_ANSWER = "We couldn't reach the restaurant. Check your connection and t
 const STILL_PAYING = "Your payment for this order is still being processed, so please don't pay again.";
 const EARLIER_PAYING = "Your last payment is still being processed, so please don't pay again.";
 const EARLIER_UNKNOWN = "We couldn't check your last payment. Nothing new was started, so please try again.";
-const NOT_STARTED = "The payment page couldn't be opened. Nothing was charged, so please try again.";
+const NOT_STARTED = "Your payment couldn't be opened. Please try again: you won't be charged twice.";
 
 const problem = (message: string, about: Partial<StartPickupProblem> = {}): StartPickupProblem => ({
   message,

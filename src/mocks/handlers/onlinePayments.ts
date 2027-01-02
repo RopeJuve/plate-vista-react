@@ -7,6 +7,7 @@ import type {
   PayoutOnboardingLink,
   ReceiptTokenPaying,
 } from "../../shared/api/payments";
+import type { RunningCheckout } from "../../shared/api/checkout";
 import { lateRefunds, payoutAccounts } from "../fixtures/onlinePayments";
 import { apiPaths } from "./paths";
 
@@ -53,6 +54,9 @@ export const onlinePaymentHandlers = [
       url: `${ownOrigin(request)}/mock-online-payment/${encodeURIComponent(String(params.sessionId))}`,
       expiresAt: new Date(Date.now() + ONLINE_PAYMENT_MINUTES * 60_000).toISOString(),
     })
+  ),
+  http.get(apiPaths.onlinePayment, () =>
+    HttpResponse.json<RunningCheckout>({ state: "none", checkout: null }, { headers: { "Cache-Control": "no-store" } })
   ),
   http.post(apiPaths.cancelOnlinePayment, () => new HttpResponse(null, { status: 200 })),
   // The webhook has not arrived yet: tests pick the answer they need.

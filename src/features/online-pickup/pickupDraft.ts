@@ -65,7 +65,7 @@ export const saveGuestName = (slug: string, guestName: string) => changeDraft(sl
 
 export const saveTitles = (slug: string, titles: Record<string, string>) => changeDraft(slug, { titles });
 
-/** Far beyond the 30 minutes a payment page works: what became of an attempt this old no longer matters to a new cart. */
+/** Far beyond the 30 minutes a Checkout works: what became of an attempt this old no longer matters to a new cart. */
 const ATTEMPT_LIFE_MS = 4 * 60 * 60_000;
 
 /** Starting over: an emptied cart takes the name with it. What was sent lately stays known, as it may still be paid. */

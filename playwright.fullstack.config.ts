@@ -55,6 +55,10 @@ export default defineConfig({
         VITE_DEVELOPMENT_URL: `${apiUrl}/api/v1`,
         VITE_DEVELOPMENT_WS_URL: `ws://127.0.0.1:${apiPort}/ws`,
         VITE_PLATE_VISTA_URL: appUrl,
+        // Stripe's fields can't run in a test browser; their stand-in pays on the API's test server.
+        VITE_FAKE_PAYMENT_FIELDS: "true",
+        // Guests pay in the app, as they do with our own Checkout switched on.
+        VITE_CHECKOUT: "in_app",
       },
     },
   ],

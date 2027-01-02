@@ -69,6 +69,38 @@ describe("online Pickup handlers", () => {
   });
 });
 
+describe("the in-app Checkout of an online Pickup", () => {
+  const running = async (pickupToken: string) =>
+    (await fetch(`http://localhost/api/v1/pickups/${pickupToken}/checkout`)).json();
+
+  it("is only told of to a client that asks for it, and keeps the kind it was started as", async () => {
+    mockOnlinePickups();
+    const hosted = await start(order());
+    const inApp = { ...order(), checkout: "in_app" };
+    const started = await start(inApp);
+
+    expect(hosted.body).not.toHaveProperty("stripeFields");
+    expect(started.body).toMatchObject({
+      url: expect.stringMatching(new RegExp(`/r/pizza-eck/pickup/${started.body.pickupToken}/checkout$`)),
+      stripeFields: { clientSecret: expect.any(String), stripeAccountId: "acct_mock", publishableKey: "pk_test_mock" },
+    });
+    expect((await start({ ...inApp, checkout: undefined })).body).not.toHaveProperty("stripeFields");
+    expect((await running(hosted.body.pickupToken)).checkout.stripeFields).toBeNull();
+  });
+
+  it("is read from open to paid, and refuses a kind it doesn't know", async () => {
+    const pickups = mockOnlinePickups();
+    const { pickupToken } = (await start({ ...order(), checkout: "in_app" })).body;
+
+    expect(await running(pickupToken)).toMatchObject({ state: "open", checkout: { totalCents: 700 } });
+    pickups.finishCheckout(pickupToken);
+    expect(await running(pickupToken)).toEqual({ state: "confirming", checkout: null });
+    pickups.markPaid(pickupToken);
+    expect(await running(pickupToken)).toEqual({ state: "paid", checkout: null });
+    expect(await start({ ...order(), checkout: "embedded" })).toMatchObject({ status: 400 });
+  });
+});
+
 describe("giving up an online Pickup", () => {
   const cancel = async (pickupToken: string) => {
     const response = await fetch(`http://localhost/api/v1/pickups/${pickupToken}/cancel`, { method: "POST" });

@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 /**
  * A guest orders ahead from an Imbiss without scanning or signing in. Going back
- * from the payment page or reloading keeps the cart. Pressing pay again leads to the
+ * from the Checkout or reloading keeps the cart. Pressing pay again leads to the
  * same payment, or to a new one once the guest has cancelled the first.
  */
-test("a guest orders ahead and gets to the payment page, once", async ({ page, browser }) => {
+test("a guest orders ahead and gets to the Checkout, once", async ({ page, browser }) => {
   await page.goto("/register");
   await page.getByRole("radio", { name: "Imbiss" }).check();
   await page.getByLabel("Restaurant name").fill("Pizza Eck");

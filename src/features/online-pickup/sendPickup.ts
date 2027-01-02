@@ -1,4 +1,5 @@
 import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import { checkoutKind } from "../checkout/checkoutSetting";
 import type { EarlierAttempt } from "./cancelAnswer";
 import { endPickup } from "./endPickup";
 import { oneTabAtATime } from "./oneTabAtATime";
@@ -13,10 +14,10 @@ import {
   type PickupAttempt,
 } from "./pickupDraft";
 import { attemptEnded } from "./startPickupProblem";
-import type { PickupCheckout } from "./types";
+import type { StartedPickup } from "./types";
 
 export type SentPickup =
-  | { status: "checkout"; checkout: Extract<PickupCheckout, { paid: false }> }
+  | { status: "checkout"; checkout: Extract<StartedPickup, { paid: false }> }
   /** This order, or the one before it, is paid. Nothing else was started. */
   | { status: "paid"; pickupToken: string }
   | EarlierAttempt;
@@ -38,7 +39,7 @@ const paid = (slug: string, pickupToken: string): SentPickup => {
 const endAttempt = async (slug: string, attempt: PickupAttempt): Promise<SentPickup | null> => {
   const { clientOrderId, pickupToken } = attempt;
   if (!pickupToken) {
-    // Its answer never arrived, so nobody has a payment page for it.
+    // Its answer never arrived, so nobody has a Checkout for it.
     forgetAttempt(slug, clientOrderId);
     return null;
   }
@@ -70,7 +71,13 @@ const settleAndStart = async ({ slug, items, guestName, lastPaid }: PickupToSend
 
   const start = async (): Promise<SentPickup> => {
     const attempt = attemptFor(slug, items, guestName);
-    const checkout = await startPickup(slug, { clientOrderId: attempt.clientOrderId, guestName, items });
+    const checkout = await startPickup(slug, {
+      clientOrderId: attempt.clientOrderId,
+      guestName,
+      items,
+      // Left out for the hosted one, as before there was a choice.
+      ...(checkoutKind() === "in_app" && { checkout: "in_app" }),
+    });
     if (checkout.paid) {
       return paid(slug, checkout.pickupToken);
     }

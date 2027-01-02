@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { pickupOrderPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +15,7 @@ const PickupConfirming = ({
   takesLong: boolean;
 }) =>
   takesLong ? (
-    <PickupMessagePage
+    <GuestMessagePage
       profile={profile}
       title="Your payment isn't confirmed yet"
       text="Some payments take longer. The restaurant starts once yours is confirmed, and your pickup number shows up here. If you haven't paid yet, go back to your order."
@@ -26,7 +26,7 @@ const PickupConfirming = ({
       }
     />
   ) : (
-    <PickupMessagePage
+    <GuestMessagePage
       busy
       profile={profile}
       title="Confirming your payment…"

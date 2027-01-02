@@ -62,6 +62,10 @@ test("guest order is accepted and the table close ends on thank you", async ({ p
   await page.getByRole("button", { name: "Paid in cash" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirm payment" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+  // The payment takes the guest to their receipt; they go back to the table's page.
+  await expect(guestPage).toHaveURL(/\/receipt\//);
+  await guestPage.goBack();
+  await expect(guestPage).not.toHaveURL(/\/receipt\//);
   // After a reload the board snapshot still says the table is paid.
   await page.reload();
   await page.getByRole("link", { name: "Floor" }).click();

@@ -6,14 +6,15 @@ import { useCancelPickup } from "./hooks/useCancelPickup";
 import LatePaymentRefunded from "./LatePaymentRefunded";
 import NothingOrdered from "./NothingOrdered";
 import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
+import PickupNotFound from "./PickupNotFound";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 type CancelledPaymentProps = { slug: string; pickupToken: string; profile?: PublicProfileState };
 
 /**
- * Where the guest lands after going back from the payment page. It ends their Pickup on the server
+ * Where the guest lands after going back from the Checkout. It ends their Pickup on the server
  * and tells them what became of it, or takes them to its page when they did pay.
  */
 const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps) => {
@@ -31,7 +32,7 @@ const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps)
 
   switch (state.status) {
     case "asking":
-      return <PickupMessagePage profile={profile} title="Checking your payment…" text="This only takes a moment." />;
+      return <GuestMessagePage profile={profile} title="Checking your payment…" text="This only takes a moment." />;
     case "nothingOrdered":
       return <NothingOrdered slug={slug} profile={profile} />;
     case "refunded":
@@ -42,21 +43,10 @@ const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps)
     case "processing":
       return <Navigate to={`${pickupStatusPath(slug, pickupToken)}?${PAYMENT_PARAM}=return`} replace />;
     case "notFound":
-      return (
-        <PickupMessagePage
-          profile={profile}
-          title="Order not found"
-          text="This link doesn't lead to an order. If you were ordering here, your cart is still on this device."
-          action={
-            <Button asChild variant="outline" className="h-11 px-6">
-              <Link to={pickupOrderPath(slug)}>Back to the menu</Link>
-            </Button>
-          }
-        />
-      );
+      return <PickupNotFound slug={slug} profile={profile} />;
     case "failed":
       return (
-        <PickupMessagePage
+        <GuestMessagePage
           profile={profile}
           title="We couldn't check your payment"
           text="Please try again, so you know for sure whether your order was placed. Your cart is still here."

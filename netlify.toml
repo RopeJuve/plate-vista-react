@@ -10,7 +10,9 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; connect-src 'self' https: wss: ws:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; font-src 'self' data: https://fonts.gstatic.com; frame-src https://www.google.com; frame-ancestors 'none'"
+    # Stripe's fields on our own Checkout need its script and frames; link.com is Stripe's Link. It can't be
+    # limited to that page: the guest gets there without loading another one.
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https: wss: ws:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' https://js.stripe.com https://*.js.stripe.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://www.google.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com; frame-ancestors 'none'"
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"

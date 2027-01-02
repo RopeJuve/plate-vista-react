@@ -14,10 +14,12 @@ import { cn } from "@/lib/utils";
 const CartModal = ({
   closeModal,
   closed,
+  startAtBill = false,
 }: {
   closeModal: (open: boolean) => void;
   /** Outside Opening Hours guests can't order. */
   closed: boolean;
+  startAtBill?: boolean;
 }) => {
   const { session } = useGuestAuth();
   const { cart, clearCart } = useCart();
@@ -42,7 +44,7 @@ const CartModal = ({
       }
     },
   });
-  const [selectedTab, setSelectedTab] = useState<"cart" | "bill">("cart");
+  const [selectedTab, setSelectedTab] = useState<"cart" | "bill">(startAtBill ? "bill" : "cart");
   const cartCount = countItems(cart);
   const billCount = payableOrders(orders).length;
 

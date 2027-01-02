@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import { latestPickupToken } from "./pickupDraft";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { pickupStatusPath } from "./guestPickupPaths";
 import { pickupNotice } from "./pickupUnavailable";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ const NotTakingOrders = ({ slug, profile }: { slug: string; profile: PublicProfi
   const { title, text } = pickupNotice("PICKUP_DISABLED");
 
   return (
-    <PickupMessagePage
+    <GuestMessagePage
       profile={profile}
       title={title}
       text={text}

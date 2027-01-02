@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
+import type { CheckoutKind, RunningCheckout, StripeFields } from "../../shared/api/checkout";
 import type {
   PickupAvailability,
   PickupCancellation,
-  PickupCheckout,
+  StartedPickup,
   PickupStatus,
   StartPickupBody,
 } from "../../features/online-pickup/types";
@@ -20,11 +21,18 @@ import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatu
 /** How long the API keeps a checkout open. */
 const CHECKOUT_MINUTES = 30;
 
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
 type MockPickup = {
   pickupToken: string;
   totalCents: number;
+  expiresAt: string;
+  /** Stays what the Pickup was started with. */
+  checkout: CheckoutKind;
   /** FINISHED: the guest has paid, and Stripe has not reported it yet. */
-  state: "UNPAID" | "FINISHED" | "PROCESSING" | "PAID" | "CLOSED";
+  state: keyof typeof STRIPE_STATE;
+  /** The time to pay has run out, and nobody has asked Stripe yet how it ended. */
+  timeUp: boolean;
   /** What the guest's page is told. */
   status: PickupStatus;
 };
@@ -39,13 +47,28 @@ type MockRestaurant = {
 
 const refuse = ({ status, body }: { status: number; body: object }) => HttpResponse.json(body, { status });
 
-const wrongFields = ({ clientOrderId, guestName, items }: Partial<StartPickupBody>) => {
+const STRIPE_STATE = {
+  UNPAID: "open",
+  FINISHED: "confirming",
+  PROCESSING: "confirming",
+  PAID: "paid",
+  CLOSED: "over",
+} as const;
+
+const stripeFieldsOf = (pickupToken: string): StripeFields => ({
+  clientSecret: `cs_test_${pickupToken}_secret_mock`,
+  stripeAccountId: "acct_mock",
+  publishableKey: "pk_test_mock",
+});
+
+const wrongFields = ({ clientOrderId, guestName, items, checkout }: Partial<StartPickupBody>) => {
   const fields: Record<string, string> = {};
   const name = guestName?.trim() ?? "";
   if (!/^[0-9a-f-]{36}$/.test(clientOrderId ?? "")) fields.clientOrderId = "clientOrderId must be a UUID";
   if (!items?.length) fields.items = "must contain at least 1 item";
   if (!name) fields.guestName = "guestName is required";
   if (name.length > LIMITS.MAX_GUEST_NAME_LENGTH) fields.guestName = `must be at most ${LIMITS.MAX_GUEST_NAME_LENGTH} characters`;
+  if (checkout && !["hosted", "in_app"].includes(checkout)) fields.checkout = "must be hosted or in_app";
   return fields;
 };
 
@@ -61,17 +84,28 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
   const pickups = new Map<string, MockPickup>();
   const starts: StartPickupBody[] = [];
 
-  const checkout = ({ pickupToken, totalCents, state }: MockPickup, request: Request, slug: string): PickupCheckout =>
-    state === "PAID"
-      ? { pickupToken, totalCents, paid: true, url: null, expiresAt: null }
-      : {
-          pickupToken,
-          totalCents,
-          paid: false,
-          // A `VITE_USE_MOCKS` dev run never leaves for Stripe: it comes straight back as if paid.
-          url: `${globalThis.location?.origin ?? new URL(request.url).origin}/r/${slug}/pickup/${pickupToken}?payment=return`,
-          expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000).toISOString(),
-        };
+  const payableOn = ({ pickupToken, checkout, expiresAt }: MockPickup, request: Request, slug: string) => ({
+    // A `VITE_USE_MOCKS` dev run never leaves for Stripe's page: it comes straight back as if paid.
+    url: `${globalThis.location?.origin ?? new URL(request.url).origin}/r/${slug}/pickup/${pickupToken}${
+      checkout === "in_app" ? "/checkout" : "?payment=return"
+    }`,
+    expiresAt,
+  });
+
+  const checkout = (pickup: MockPickup, request: Request, slug: string, wanted?: CheckoutKind): StartedPickup => {
+    const { pickupToken, totalCents } = pickup;
+    const paidAlready = pickup.state === "PAID";
+    const stripeFields = !paidAlready && pickup.checkout === "in_app" ? stripeFieldsOf(pickupToken) : null;
+    return {
+      pickupToken,
+      totalCents,
+      ...(paidAlready
+        ? { paid: true, url: null, expiresAt: null }
+        : { paid: false, ...payableOn(pickup, request, slug) }),
+      // Only for a client that knows of the choice.
+      ...(wanted === "in_app" && { stripeFields }),
+    } as StartedPickup;
+  };
 
   let lastNumber = 46;
 
@@ -86,12 +120,18 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
   const recordPayment = (pickupToken: string) =>
     change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) }));
 
+  const abandon = (pickupToken: string) =>
+    change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) }));
+
   const create = (body: StartPickupBody): MockPickup => {
     const status = awaitingPayment(body, items);
     const pickup: MockPickup = {
       pickupToken: crypto.randomUUID().replace(/-/g, ""),
       totalCents: status.totalCents,
+      expiresAt: inMinutes(CHECKOUT_MINUTES),
+      checkout: body.checkout ?? "hosted",
       state: "UNPAID",
+      timeUp: false,
       status,
     };
     pickups.set(body.clientOrderId, pickup);
@@ -123,12 +163,15 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         if (started.state === "FINISHED") {
           recordPayment(started.pickupToken);
         }
+        if (started.state === "UNPAID" && started.timeUp) {
+          abandon(started.pickupToken);
+        }
         if (started.state === "CLOSED") {
           return refuse(startPickupErrors.sessionClosed);
         }
         return started.state === "PROCESSING"
           ? refuse(startPickupErrors.stillPaying)
-          : HttpResponse.json(checkout(started, request, slug));
+          : HttpResponse.json(checkout(started, request, slug, body.checkout));
       }
       if (unavailable) {
         return refuse({
@@ -149,7 +192,35 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (!awaitingPayment(body, items).totalCents) {
         return refuse(startPickupErrors.billEmpty);
       }
-      return HttpResponse.json(checkout(create(body), request, slug), { status: 201 });
+      return HttpResponse.json(checkout(create(body), request, slug, body.checkout), { status: 201 });
+    }),
+    http.get(apiPaths.pickupCheckout, ({ params, request }) => {
+      const pickup = byToken(params.pickupToken);
+      if (!pickup) {
+        return refuse(pickupErrors.notFound);
+      }
+      const state = pickup.timeUp && !["PAID", "CLOSED"].includes(pickup.state) ? "expired" : STRIPE_STATE[pickup.state];
+      return HttpResponse.json<RunningCheckout>(
+        state === "open"
+          ? {
+              state,
+              checkout: {
+                ...payableOn(pickup, request, "pizza-eck"),
+                totalCents: pickup.totalCents,
+                stripeFields: pickup.checkout === "in_app" ? stripeFieldsOf(pickup.pickupToken) : null,
+              },
+            }
+          : { state, checkout: null },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }),
+    http.post(apiPaths.fakeStripePay, ({ params }) => {
+      const pickup = byToken(String(params.checkoutId).replace("cs_test_", ""));
+      if (pickup?.state !== "UNPAID" || pickup.timeUp) {
+        return HttpResponse.json({ status: pickup ? "expired" : "unknown" }, { status: pickup ? 409 : 404 });
+      }
+      pickup.state = "FINISHED";
+      return HttpResponse.json({ status: "complete" });
     }),
     http.get(apiPaths.pickupStatus, ({ params }) => {
       const pickup = byToken(params.pickupToken);
@@ -176,7 +247,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         recordPayment(pickup.pickupToken);
       }
       if (pickup.state === "UNPAID") {
-        Object.assign(pickup, { state: "CLOSED", status: abandoned(pickup.status) });
+        abandon(pickup.pickupToken);
       }
       return HttpResponse.json<PickupCancellation>({
         paid: pickup.state === "PAID",
@@ -202,7 +273,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       opensAt = nextOpening;
     },
     /** A Pickup sent from another device or an earlier visit. Answers its token. */
-    place: (order: Partial<Pick<StartPickupBody, "guestName" | "items">> = {}) =>
+    place: (order: Partial<Omit<StartPickupBody, "clientOrderId">> = {}) =>
       create({
         clientOrderId: crypto.randomUUID(),
         guestName: "Mira",
@@ -214,8 +285,13 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     finishCheckout: (pickupToken: string) => change(pickupToken, () => ({ state: "FINISHED" })),
     /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
     keepProcessing: (pickupToken: string) => change(pickupToken, () => ({ state: "PROCESSING" })),
+    /** The guest has this much time left to pay, by the server's clock. */
+    leaveMinutes: (pickupToken: string, minutes: number) =>
+      change(pickupToken, () => ({ expiresAt: inMinutes(minutes) })),
+    /** The time to pay has run out. The server calls it expired, whatever Stripe has, until a repeat or a cancel asks Stripe. */
+    expire: (pickupToken: string) => change(pickupToken, () => ({ timeUp: true })),
     /** It was abandoned, its delayed payment failed, or its checkout expired. */
-    close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
+    close: abandon,
     /** Money arrived for a Pickup that was already over, and was given back. */
     refundLate: (pickupToken: string, amountCents: number) =>
       change(pickupToken, ({ status }) => ({

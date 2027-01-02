@@ -98,6 +98,23 @@ export default [
     },
   },
   {
+    // Only the wrapper around Stripe's fields knows Stripe's library. The plain `@stripe/stripe-js` also
+    // loads Stripe's script as soon as it is imported: outside the Checkout that must never happen.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/features/checkout/StripePaymentFields.tsx",
+      "src/features/checkout/StripeElements.tsx",
+      "src/features/checkout/stripeAppearance.ts",
+      "src/features/checkout/hooks/useStripeReports.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["@stripe/*"], message: "Go through features/checkout/StripePaymentFields." }] },
+      ],
+    },
+  },
+  {
     // Unit/component tests and Playwright specs: a blank line between consecutive test and describe blocks.
     files: ["src/**/*.test.{ts,tsx}", "e2e/**/*.spec.ts", "e2e-fullstack/**/*.spec.ts", "eslint-rules/**/*.test.js"],
     plugins: {

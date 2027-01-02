@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useRealtime } from "../../../shared/realtime/RealtimeProvider";
 import { receiptPath } from "../../payments/billPayment";
 import { cancelOnlinePayment, fetchReceiptToken, type ReceiptTokenAnswer } from "../../payments/onlinePaymentApi";
 import { useGuestAuth } from "../GuestAuthContext";
@@ -19,7 +20,7 @@ import {
 export type PaymentReturnStage = "IDLE" | "CONFIRMING" | "TIMED_OUT" | "NOT_COMPLETED";
 
 /**
- * Handles the guest coming back from the payment page. `?payment=return` waits for the
+ * Handles the guest coming back from the Checkout. `?payment=return` waits for the
  * payment: `bill.paid` (in `GuestBillProvider`) or a receipt token moves to the receipt,
  * and the receipt token is asked for every 2 s for up to a minute. `?payment=cancelled`
  * unfreezes the bill once, or waits for the payment if it is already going through.
@@ -29,6 +30,7 @@ export type PaymentReturnStage = "IDLE" | "CONFIRMING" | "TIMED_OUT" | "NOT_COMP
 export const usePaymentReturn = (sessionId: string) => {
   const { session } = useGuestAuth();
   const { recheckBill } = useGuestBill();
+  const { subscribe } = useRealtime();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   /** Read once: the parameter is gone after the first effect. */
@@ -114,6 +116,18 @@ export const usePaymentReturn = (sessionId: string) => {
     setStage("CONFIRMING");
     setRound((current) => current + 1);
   }, []);
+
+  // A delayed payment, such as a bank debit, can fail long after the asking stopped.
+  useEffect(() => {
+    if (stage !== "TIMED_OUT") {
+      return;
+    }
+    return subscribe("bill.unfrozen", (data) => {
+      if (data.sessionId === sessionId) {
+        checkAgain();
+      }
+    });
+  }, [checkAgain, sessionId, stage, subscribe]);
 
   return { stage, checkAgain };
 };

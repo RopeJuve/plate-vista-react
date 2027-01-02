@@ -43,6 +43,22 @@ export const normalizeJoinCode = (value: string) =>
 
 const guestTokenKey = (qrCode: string) => `guestToken:${qrCode}`;
 
+/** The token doesn't carry it, and a guest who comes straight back to their Checkout reads which table they pay for. */
+const tableNumberKey = (qrCode: string) => `tableNumber:${qrCode}`;
+
+/**
+ * The visit this phone remembers for a table, without asking the server: joining a table that is free
+ * would open it. Null when the phone never joined. The server still has to accept it.
+ */
+export const storedGuestSession = (slug: string, qrCode: string): GuestSession | null => {
+  const token = localStorage.getItem(guestTokenKey(qrCode));
+  if (!token) {
+    return null;
+  }
+  const session = parseGuestAuth({ token, tableNumber: localStorage.getItem(tableNumberKey(qrCode)) }, slug, qrCode);
+  return session.sessionId ? session : null;
+};
+
 export type JoinTableResult =
   | { status: "joined"; session: GuestSession }
   | { status: "needsCode" }
@@ -90,6 +106,7 @@ const requestJoin = async (slug: string, qrCode: string, joinCode?: string): Pro
     });
     const session = parseGuestAuth(data, slug, qrCode);
     localStorage.setItem(guestTokenKey(qrCode), session.token);
+    localStorage.setItem(tableNumberKey(qrCode), String(session.tableNumber));
     return { status: "joined", session };
   } catch (error) {
     const response = (error as { response?: { status?: number; data?: { code?: string; message?: string; details?: { nextOpensAt?: string | null } } } })
@@ -125,6 +142,7 @@ export const clearGuestStorage = (sessionId?: string, qrCode?: string) => {
   }
   if (qrCode) {
     localStorage.removeItem(guestTokenKey(qrCode));
+    localStorage.removeItem(tableNumberKey(qrCode));
   }
   localStorage.removeItem("cart");
 };

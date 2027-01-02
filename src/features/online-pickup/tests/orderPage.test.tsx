@@ -21,7 +21,7 @@ const [margherita, salami, , salad] = imbissMenu;
 const addButton = () => screen.findByRole("button", { name: `Add ${margherita.title} to cart` });
 
 describe("ordering ahead", () => {
-  it("sends the cart with its note and the guest's name, and goes to the payment page", async () => {
+  it("sends the cart with its note and the guest's name, and goes to the Checkout", async () => {
     const { starts, pickups } = mockOnlinePickups();
     const user = openPage();
     await add(user, margherita.title);
@@ -234,7 +234,7 @@ describe("one cart, one order", () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(starts).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Opening the payment page…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Opening your payment…" })).toBeDisabled();
   });
 
   it("finds the same Pickup again when the answer was lost", async () => {
@@ -276,7 +276,7 @@ describe("one cart, one order", () => {
     expect(pickups()).toHaveLength(1);
   });
 
-  it("is usable again when the browser brings the page back from the payment page", async () => {
+  it("is usable again when the browser brings the page back from the Checkout", async () => {
     const { pickups } = mockOnlinePickups();
     const { user } = await readyToPay();
     await user.click(payButton());
@@ -399,7 +399,7 @@ describe("an order that can't go through as it is", () => {
     expect(cart.getByRole("button", { name: `Remove ${margherita.title}` })).toBeEnabled();
   });
 
-  it("shows a changed total before going to the payment page", async () => {
+  it("shows a changed total before going to the Checkout", async () => {
     const { changeItem, pickups } = mockOnlinePickups();
     const { user, cart } = await readyToPay();
     changeItem(margherita._id, { priceCents: 380 });
@@ -473,7 +473,7 @@ describe("an order that can't go through as it is", () => {
   });
 
   it.each([
-    ["providerError", /Nothing was charged, so please try again/],
+    ["providerError", /Please try again: you won't be charged twice/],
     ["rateLimited", /try again in 5 minutes/],
     ["billEmpty", /nothing to pay for/],
   ] as const)("can be sent again after %s", async (name, message) => {

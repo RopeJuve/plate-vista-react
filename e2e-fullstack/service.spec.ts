@@ -6,8 +6,8 @@ import { formatCents } from "../src/shared/money/formatCents";
  *
  * Every table has a guest phone; the kitchen and the bar each have a screen. Guests order from
  * the menu at the same time, the kitchen and bar work their tickets at the same time, and each
- * table pays a different way: cash, card terminal, online through the (fake) Stripe page, and the
- * Simulated Reader. Every phone then shows its TSE-signed receipt, and the bar closes every table.
+ * table pays a different way: cash, card terminal, online on the Checkout in the app (with
+ * stand-ins for Stripe's fields), and the Simulated Reader. Every phone then shows its TSE-signed receipt, and the bar closes every table.
  */
 
 type Dish = { title: string; priceCents: number; category: string; station: "kitchen" | "bar" };
@@ -221,14 +221,15 @@ test(`${TABLE_COUNT} tables order, eat and pay at the same time`, async ({ brows
   }
 
   // --- Paying. Online guests pay on their phones while the bar takes the others.
-  const payOnline = async ({ guest, totalCents }: Table) => {
+  const payOnline = async ({ guest, number, totalCents }: Table) => {
     await guest.getByRole("button", { name: /Open cart/ }).click();
     await guest.getByRole("button", { name: "Bill" }).click();
     await guest.getByRole("button", { name: `Pay online ${formatCents(totalCents)}` }).click();
-    // The fake Stripe Checkout page.
-    await expect(guest.getByRole("heading", { name: "Test checkout" })).toBeVisible();
-    await expect(guest.getByTestId("amount")).toHaveAttribute("data-amount-cents", String(totalCents));
-    await guest.getByRole("button", { name: "Pay" }).click();
+    await expect(guest.getByRole("heading", { name: "Pay your bill" })).toBeVisible();
+    await expect(guest.getByText(`Table ${number}`)).toBeVisible();
+    await guest.getByLabel("Email").fill(`table-${number}@guest.test`);
+    await guest.getByLabel("Card number").fill("4242 4242 4242 4242");
+    await guest.getByRole("button", { name: `Pay ${formatCents(totalCents)}` }).click();
   };
 
   const payAtTheBar = async () => {

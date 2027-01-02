@@ -5,6 +5,8 @@
  * under `/api/v1`; the tenant comes from the auth token. Amounts are integer cents.
  */
 
+import type { StripeFields } from "./checkout";
+
 /** `NORMAL` is the standard German VAT rate, `REDUCED_1` the first reduced rate. */
 export type VatRate = "NORMAL" | "REDUCED_1";
 
@@ -303,10 +305,14 @@ export interface RefundErrorBody {
   };
 }
 
-/** `POST /sessions/:id/online-payment`: send the browser to `url`; `expiresAt` is at most 30 min away. */
+/**
+ * `POST /sessions/:id/online-payment`: send the browser to `url`; `expiresAt` is at most 30 min away.
+ * `stripeFields` only comes with `checkout: "in_app"`, and is null when the payment that runs is a hosted one.
+ */
 export interface OnlinePaymentStart {
   url: string;
   expiresAt: string;
+  stripeFields?: StripeFields | null;
 }
 
 /** `GET /sessions/:id/receipt-token` → 200: the bill is paid, here is its receipt. */
