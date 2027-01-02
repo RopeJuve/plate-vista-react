@@ -796,6 +796,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 409, { code: "BILL_CHANGED", totalCents });
       return;
     }
+    tablePayments.end(sessionId);
     session.payment = {
       id: randomUUID(),
       sessionId,
@@ -809,6 +810,8 @@ const server = http.createServer(async (req, res) => {
     const released = heldOrderOf(sessionId);
     if (released) {
       releasePickup(session, released);
+    } else {
+      tablePayments.tellPaid(session);
     }
     sendJson(res, 201, answer());
     return;
@@ -1309,6 +1312,13 @@ const server = http.createServer(async (req, res) => {
       table.status = "vacant";
     }
     emit("session.closed", { sessionId, tableId: session.tableId });
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  const endUnpaid = req.method === "POST" && route.match(/^\/_test\/online-payment\/([^/]+)\/(CANCELLED|EXPIRED|FAILED|STAFF_PAYMENT)$/);
+  if (endUnpaid) {
+    tablePayments.endUnpaid(endUnpaid[1], endUnpaid[2]);
     sendJson(res, 200, { ok: true });
     return;
   }

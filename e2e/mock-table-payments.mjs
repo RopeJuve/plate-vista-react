@@ -60,10 +60,10 @@ export const mockTablePayments = ({ sessions, faults, sessionTotal, emitToStaff,
     tell(session, "bill.paid", { paymentId, receiptToken, method, totalCents });
   };
 
-  const reopen = (session) => {
+  const reopen = (session, reason = "CANCELLED") => {
     attempts.delete(session._id);
     session.status = "open";
-    tell(session, "bill.unfrozen", { reason: "CANCELLED" });
+    tell(session, "bill.unfrozen", { reason });
   };
 
   const stripeFieldsOf = ({ token, inApp }) =>
@@ -118,8 +118,19 @@ export const mockTablePayments = ({ sessions, faults, sessionTotal, emitToStaff,
   return {
     reset: () => attempts.clear(),
     isPayable,
-    /** Staff closed the table: whatever payment ran is over. */
-    end: (sessionId) => attempts.delete(sessionId),
+    /** Staff take the money themselves or close the table: whatever payment ran is over first. */
+    end: (sessionId) => {
+      if (attempts.has(sessionId)) {
+        reopen(sessions.get(sessionId), "STAFF_PAYMENT");
+      }
+    },
+    /** What Stripe says later: the time to pay ran out, or a delayed payment failed. */
+    endUnpaid: (sessionId, reason) => reopen(sessions.get(sessionId), reason),
+    /** Everyone at the table and the staff hear of a payment that staff took. */
+    tellPaid: (session) => {
+      const { id: paymentId, receiptToken, method, amountCents: totalCents } = session.payment;
+      tell(session, "bill.paid", { paymentId, receiptToken, method, totalCents });
+    },
     /** The guest pressed pay in the app; null when it is not a table's payment. */
     payInApp: (token) => {
       const attempt = attemptOf(token);
