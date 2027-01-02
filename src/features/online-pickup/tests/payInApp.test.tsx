@@ -2,7 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { imbissMenu, startPickupErrors } from "../../../mocks/fixtures/onlinePickup";
 import { mockOnlinePickups, mockStartPickupResponse } from "../../../mocks/overrides";
-import { assign, payButton, readyToPay } from "./openOrderPage";
+import { server } from "../../../mocks/server";
+import { assign, openCart, payButton, readyToPay, reload } from "./openOrderPage";
 
 const [margherita] = imbissMenu;
 
@@ -44,11 +45,33 @@ it("goes on with the hosted Checkout that was started before the switch", async 
   expect(pickups()).toHaveLength(1);
 });
 
+it("doesn't say that nothing was charged when Stripe can't be asked how the last payment ended", async () => {
+  const { pickups, expire, finishCheckout, handlers } = mockOnlinePickups();
+  const { user } = await readyToPay();
+  await user.click(payButton());
+  await screen.findByText(/^Checkout of/);
+  const [{ pickupToken }] = pickups();
+  finishCheckout(pickupToken);
+  expire(pickupToken);
+  mockStartPickupResponse(startPickupErrors.providerError.status, startPickupErrors.providerError.body);
+  const again = reload();
+  await openCart(again);
+  await again.click(payButton());
+
+  const problem = await screen.findByRole("alert");
+  expect(problem).toHaveTextContent("you won't be charged twice");
+  expect(problem).not.toHaveTextContent(/nothing was charged/i);
+
+  server.use(...handlers);
+  await again.click(payButton());
+  expect(await screen.findByText(`Status of ${pickupToken}`)).toBeInTheDocument();
+});
+
 it("says so when the server can't show the Checkout", async () => {
   mockOnlinePickups();
   const { user } = await readyToPay();
   mockStartPickupResponse(startPickupErrors.stripeNotConfigured.status, startPickupErrors.stripeNotConfigured.body);
   await user.click(payButton());
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("The payment page couldn't be opened.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your payment couldn't be opened.");
 });

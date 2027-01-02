@@ -27,7 +27,7 @@ const NO_ANSWER = "We couldn't reach the restaurant. Check your connection and t
 const STILL_PAYING = "Your payment for this order is still being processed, so please don't pay again.";
 const EARLIER_PAYING = "Your last payment is still being processed, so please don't pay again.";
 const EARLIER_UNKNOWN = "We couldn't check your last payment. Nothing new was started, so please try again.";
-const NOT_STARTED = "The payment page couldn't be opened. Nothing was charged, so please try again.";
+const NOT_STARTED = "Your payment couldn't be opened. Please try again: you won't be charged twice.";
 
 const problem = (message: string, about: Partial<StartPickupProblem> = {}): StartPickupProblem => ({
   message,

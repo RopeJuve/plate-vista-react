@@ -473,7 +473,7 @@ describe("an order that can't go through as it is", () => {
   });
 
   it.each([
-    ["providerError", /Nothing was charged, so please try again/],
+    ["providerError", /Please try again: you won't be charged twice/],
     ["rateLimited", /try again in 5 minutes/],
     ["billEmpty", /nothing to pay for/],
   ] as const)("can be sent again after %s", async (name, message) => {
