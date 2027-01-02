@@ -8,7 +8,7 @@ import { latestPickupToken } from "../pickupDraft";
 import { sendPickup } from "../sendPickup";
 import { earlierAttemptProblem, startPickupProblem, type StartPickupProblem } from "../startPickupProblem";
 
-type PickupCheckoutInput = {
+type PayForPickupInput = {
   slug: string;
   /** The restaurant's, to say when it opens again. */
   timezone?: string;
@@ -24,7 +24,7 @@ type PickupCheckoutInput = {
  * not the one on screen, the guest sees it first and presses again; when the Pickup turns out to be
  * paid, they go to its page.
  */
-export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PickupCheckoutInput) => {
+export const usePayForPickup = ({ slug, timezone, lastPaid, guestName, shownTotalCents }: PayForPickupInput) => {
   const { cart } = useCart();
   const { reload: reloadMenu } = useMenu();
   const navigate = useNavigate();
@@ -116,4 +116,4 @@ export const usePickupCheckout = ({ slug, timezone, lastPaid, guestName, shownTo
   };
 };
 
-export type PickupCheckoutState = ReturnType<typeof usePickupCheckout>;
+export type PayForPickup = ReturnType<typeof usePayForPickup>;

@@ -5,7 +5,7 @@ import CartSheet from "../../Components/Customer/CartSheet";
 import { useCart } from "../../contexts/CartContext";
 import { countItems, linesTotalCents } from "../guest-ordering/cartLines";
 import { useMenu } from "../guest-ordering/MenuProvider";
-import { usePickupCheckout } from "./hooks/usePickupCheckout";
+import { usePayForPickup } from "./hooks/usePayForPickup";
 import { usePickupDraft } from "./hooks/usePickupDraft";
 import OrderPaidNote from "./OrderPaidNote";
 import PickupOrder from "./PickupOrder";
@@ -27,7 +27,7 @@ const PickupCart = ({ slug, timezone, lastPaid, justPaid, locked }: PickupCartPr
   const { items, loading, error } = useMenu();
   const draft = usePickupDraft(slug);
   // The checkout lives here, not in the sheet, so closing it loses nothing.
-  const checkout = usePickupCheckout({
+  const checkout = usePayForPickup({
     slug,
     timezone,
     lastPaid,

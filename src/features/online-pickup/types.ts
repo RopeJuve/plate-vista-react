@@ -35,8 +35,8 @@ export interface StartPickupBody {
   checkout?: CheckoutKind;
 }
 
-/** `POST /r/:slug/pickups` → 201 (new) or 200 (the same clientOrderId again). */
-export type PickupCheckout = {
+/** `POST /r/:slug/pickups` → 201 (new) or 200 (the same clientOrderId again). `PickupCheckout` in the contract. */
+export type StartedPickup = {
   /** 32 hex characters: the only key to this Pickup. */
   pickupToken: string;
   /** What the guest is charged, from the server's own prices. */

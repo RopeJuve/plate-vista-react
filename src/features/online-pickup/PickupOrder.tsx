@@ -5,13 +5,13 @@ import { useCart } from "../../contexts/CartContext";
 import { formatCents } from "../../shared/money/formatCents";
 import { checkCart } from "../guest-ordering/cartLimits";
 import GuestNameField from "./GuestNameField";
-import type { PickupCheckoutState } from "./hooks/usePickupCheckout";
+import type { PayForPickup } from "./hooks/usePayForPickup";
 import type { PickupDraftState } from "./hooks/usePickupDraft";
 import { pickupOrderMessage } from "./pickupOrderMessage";
 import { Button } from "@/components/ui/button";
 
 /** The guest's order before it is paid: what is in it, whose it is, and the way to the payment page. */
-const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: PickupCheckoutState }) => {
+const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: PayForPickup }) => {
   const { cart } = useCart();
   const { guestName, setGuestName, dishesById } = draft;
   const { pay, pending, problem, totalCents, newTotalCents, payingPath } = checkout;

@@ -4,7 +4,7 @@ import type { RunningCheckout } from "../../shared/api/checkout";
 import type {
   PickupAvailability,
   PickupCancellation,
-  PickupCheckout,
+  StartedPickup,
   PickupStatus,
   StartPickupBody,
 } from "./types";
@@ -26,7 +26,7 @@ export const fetchPickupAvailability = async (slug: string, signal?: AbortSignal
 /** Starts a Pickup, or finds the one this `clientOrderId` started before. Callers show their own errors. */
 export const startPickup = async (slug: string, body: StartPickupBody) =>
   (
-    await api.post<PickupCheckout>(`${restaurantPath(slug)}/pickups`, body, {
+    await api.post<StartedPickup>(`${restaurantPath(slug)}/pickups`, body, {
       skipErrorToast: true,
       timeout: PAYMENT_TIMEOUT_MS,
     })

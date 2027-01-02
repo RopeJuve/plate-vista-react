@@ -3,7 +3,7 @@ import type { CheckoutKind, RunningCheckout, StripeFields } from "../../shared/a
 import type {
   PickupAvailability,
   PickupCancellation,
-  PickupCheckout,
+  StartedPickup,
   PickupStatus,
   StartPickupBody,
 } from "../../features/online-pickup/types";
@@ -92,7 +92,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     expiresAt,
   });
 
-  const checkout = (pickup: MockPickup, request: Request, slug: string, wanted?: CheckoutKind): PickupCheckout => {
+  const checkout = (pickup: MockPickup, request: Request, slug: string, wanted?: CheckoutKind): StartedPickup => {
     const { pickupToken, totalCents } = pickup;
     const paidAlready = pickup.state === "PAID";
     const stripeFields = !paidAlready && pickup.checkout === "in_app" ? stripeFieldsOf(pickupToken) : null;
@@ -104,7 +104,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         : { paid: false, ...payableOn(pickup, request, slug) }),
       // Only for a client that knows of the choice.
       ...(wanted === "in_app" && { stripeFields }),
-    } as PickupCheckout;
+    } as StartedPickup;
   };
 
   let lastNumber = 46;

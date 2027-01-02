@@ -14,10 +14,10 @@ import {
   type PickupAttempt,
 } from "./pickupDraft";
 import { attemptEnded } from "./startPickupProblem";
-import type { PickupCheckout } from "./types";
+import type { StartedPickup } from "./types";
 
 export type SentPickup =
-  | { status: "checkout"; checkout: Extract<PickupCheckout, { paid: false }> }
+  | { status: "checkout"; checkout: Extract<StartedPickup, { paid: false }> }
   /** This order, or the one before it, is paid. Nothing else was started. */
   | { status: "paid"; pickupToken: string }
   | EarlierAttempt;
