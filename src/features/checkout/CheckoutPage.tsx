@@ -52,7 +52,7 @@ const CheckoutPage = ({ title, hint, restaurant, checkout, onReport, backLabel, 
       {hint && <p className="mt-1 text-ink-soft">{hint}</p>}
       {open && <TimeNotice expiresAt={open.expiresAt} />}
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-7 lg:mt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-12">
-        <div className="lg:sticky lg:top-8">
+        <div className="lg:sticky lg:top-16">
           {open ? (
             <CheckoutSlip restaurant={restaurant} slip={open.slip} totalCents={open.totalCents} />
           ) : (

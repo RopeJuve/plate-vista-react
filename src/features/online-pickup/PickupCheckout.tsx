@@ -59,7 +59,7 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
         <PickupMessagePage
           profile={profile}
           title="Going back to your order…"
-          text="We're cancelling the payment. Your cart is still here."
+          text="We're cancelling the payment. This only takes a moment."
           busy
           takesFocus
         />

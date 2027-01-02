@@ -14,9 +14,10 @@ export type TimeNotice = {
   text: string;
   /** What a screen reader is told, which is less often than the text changes. */
   announcement: string;
+  lastMinute: boolean;
 };
 
-export const NO_NOTICE: TimeNotice = { text: "", announcement: "" };
+export const NO_NOTICE: TimeNotice = { text: "", announcement: "", lastMinute: false };
 
 /** The notice for the time that is left now, after the one that was shown before. */
 export const timeNotice = (before: TimeNotice, leftMs: number): TimeNotice => {
@@ -28,7 +29,8 @@ export const timeNotice = (before: TimeNotice, leftMs: number): TimeNotice => {
   if (text === before.text) {
     return before;
   }
-  return { text, announcement: !before.text || minutes === 1 ? text : before.announcement };
+  const lastMinute = minutes === 1;
+  return { text, announcement: !before.text || lastMinute ? text : before.announcement, lastMinute };
 };
 
 /** One look takes two requests, and every guest on the restaurant's Wi-Fi shares one limit of 120 a minute. */

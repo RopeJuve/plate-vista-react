@@ -8,7 +8,7 @@ const after = (...left: number[]) => left.reduce<TimeNotice>(timeNotice, NO_NOTI
 
 describe("the notice for the last 5 minutes", () => {
   it("is not there before", () => {
-    expect(after(30 * MINUTE, 5 * MINUTE + 1)).toEqual({ text: "", announcement: "" });
+    expect(after(30 * MINUTE, 5 * MINUTE + 1)).toEqual(NO_NOTICE);
   });
 
   it.each([
