@@ -34,6 +34,7 @@ const TotalOrders = lazy(() => import("./pages/TotalOrders"));
 const BestEmployees = lazy(() => import("./pages/BestEmployees"));
 const BarRoutes = lazy(() => import("./pages/BarRoutes"));
 const Customer = lazy(() => import("./pages/Customer"));
+const TableCheckoutPage = lazy(() => import("./features/table-checkout/TableCheckoutPage"));
 const PickupOrderPage = lazy(() => import("./features/online-pickup/PickupOrderPage"));
 const PickupCheckoutPage = lazy(() => import("./features/online-pickup/PickupCheckoutPage"));
 const PickupStatusPage = lazy(() => import("./features/online-pickup/PickupStatusPage"));
@@ -86,6 +87,7 @@ function App() {
                   <Route path="/bar/*" element={<BarRoutes />} />
                 </Route>
                 <Route path="/r/:slug/t/:qrCode" element={<Customer />} />
+                <Route path="/r/:slug/t/:qrCode/checkout" element={<TableCheckoutPage />} />
                 <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
                 <Route path="/r/:slug/pickup/:pickupToken" element={<PickupStatusPage />} />
                 <Route path="/r/:slug/pickup/:pickupToken/checkout" element={<PickupCheckoutPage />} />

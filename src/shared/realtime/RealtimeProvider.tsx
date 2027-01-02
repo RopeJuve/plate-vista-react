@@ -48,6 +48,9 @@ const RealtimeContext = createContext<RealtimeContextValue | undefined>(undefine
 
 const isGuestPath = (pathname: string) => /^\/r\/[^/]+\/t\/[^/]+/.test(pathname);
 
+/** The way back is at the top of this page, where the bar would lie on it; the page asks the server by itself. */
+const isCheckoutPath = (pathname: string) => isGuestPath(pathname) && /\/checkout\/?$/.test(pathname);
+
 /** Where staff follow the floor or the money live. Everywhere else in the dashboard there is no socket. */
 const STAFF_SOCKET_PATHS = ["/bar", "/admin/kasse", "/admin/orders"];
 
@@ -253,7 +256,8 @@ export const RealtimeProvider = ({
     [status, sessionEnded, closeAction, fatalMessage, request, subscribe, disconnect, follow]
   );
 
-  const connecting = !followTicket && (status === "connecting" || status === "reconnecting");
+  const showsConnection = !followTicket && !fatalMessage && !isCheckoutPath(location.pathname);
+  const connecting = status === "connecting" || status === "reconnecting" || (status === "closed" && enabled && !sessionEnded);
 
   return (
     <RealtimeContext.Provider value={value}>
@@ -262,12 +266,7 @@ export const RealtimeProvider = ({
           {fatalMessage}
         </div>
       )}
-      {connecting && !fatalMessage && (
-        <div className="fixed top-0 left-0 right-0 z-[1500] bg-amber-100 px-4 py-2 text-center text-sm text-amber-950" role="status">
-          Connecting…
-        </div>
-      )}
-      {status === "closed" && enabled && !followTicket && !sessionEnded && !fatalMessage && (
+      {showsConnection && connecting && (
         <div className="fixed top-0 left-0 right-0 z-[1500] bg-amber-100 px-4 py-2 text-center text-sm text-amber-950" role="status">
           Connecting…
         </div>
