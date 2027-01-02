@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./index.css";
+// Before the router is there: see the file.
+import "./shared/navigation/backGuard";
 import PrivateRoute from "./pages/PrivateRoute";
 import { GuestAuthProvider } from "./features/guest-ordering/GuestAuthContext";
 import { RealtimeProvider } from "./shared/realtime/RealtimeProvider";
