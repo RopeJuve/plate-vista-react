@@ -184,8 +184,19 @@ describe("what happens elsewhere while the page is open", () => {
     expect(after(closed("none", "2027-01-02T12:10:00.000Z"))).toEqual({ stage: "none" });
   });
 
+  it("was stopped when the server doesn't say when a Pickup ended", () => {
+    expect(after(...ready, closed("over"))).toEqual({ stage: "stopped" });
+  });
+
   it("is over without a word about the payment when staff closed the table", () => {
-    expect(after(...ready, closed("over"))).toEqual({ stage: "over" });
+    const tableClosed: CheckoutEvent = {
+      type: "answered",
+      running: { state: "over", checkout: null },
+      slip,
+      endedAt: null,
+      visitOver: true,
+    };
+    expect(after(...ready, tableClosed)).toEqual({ stage: "over" });
   });
 
   it("no longer matters once Stripe's fields are done", () => {

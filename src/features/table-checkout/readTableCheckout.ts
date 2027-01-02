@@ -21,6 +21,7 @@ export const readTableCheckout = async (
     // The server doesn't say when a payment ended that left the bill open again. This phone's time is near
     // enough, as it only picks the words: the way on is the same.
     endedAt: running.state === "none" ? new Date().toISOString() : null,
+    visitOver: running.state === "over",
     receiptToken: bill.payment?.receiptToken,
   };
 };

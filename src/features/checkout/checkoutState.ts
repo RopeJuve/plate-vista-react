@@ -57,9 +57,11 @@ export type CheckoutAnswer = {
   slip: CheckoutSlipContent;
   /**
    * When what this guest was paying ended, for telling a stopped payment from one whose time ran out.
-   * Null when it is not over, or when that makes no difference to where the guest goes.
+   * Null when it is not over, or when the server doesn't say.
    */
   endedAt: string | null;
+  /** Staff closed the table: there is no bill to go back to, so how the payment ended no longer matters. */
+  visitOver?: boolean;
   /** The receipt of a paid bill. A Pickup has its own page instead. */
   receiptToken?: string;
 };
@@ -92,16 +94,17 @@ const seenOf = (state: CheckoutState): Seen => {
   return "seen" in state ? state.seen : null;
 };
 
-const timeRanOut = (expiresAt: string, endedAt: string) =>
-  Date.parse(endedAt) >= Date.parse(expiresAt) - ROUNDING_MS;
+const timeRanOut = (expiresAt: string, endedAt: string | null) =>
+  endedAt !== null && Date.parse(endedAt) >= Date.parse(expiresAt) - ROUNDING_MS;
 
-const answered = (state: CheckoutState, { running, slip, endedAt, receiptToken }: CheckoutAnswer): CheckoutState => {
+const answered = (state: CheckoutState, { running, slip, endedAt, receiptToken, visitOver }: CheckoutAnswer): CheckoutState => {
   const seen = seenOf(state);
   if (running.state === "paid") {
     return { stage: seen && !seen.tried ? "alreadyPaid" : "paid", ...(receiptToken && { receiptToken }) };
   }
   // A Pickup is over then; a table's bill is open again, with no payment running.
-  if ((running.state === "over" || running.state === "none") && seen && endedAt) {
+  const ended = running.state === "over" ? !visitOver : running.state === "none" && endedAt !== null;
+  if (ended && seen) {
     return { stage: timeRanOut(seen.expiresAt, endedAt) ? "expired" : "stopped" };
   }
   if (running.state !== "open") {
