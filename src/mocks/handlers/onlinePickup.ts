@@ -21,9 +21,12 @@ import { abandoned, awaitingPayment, moved, paid, refunded } from "./pickupStatu
 /** How long the API keeps a checkout open. */
 const CHECKOUT_MINUTES = 30;
 
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
 type MockPickup = {
   pickupToken: string;
   totalCents: number;
+  expiresAt: string;
   /** Stays what the Pickup was started with. */
   checkout: CheckoutKind;
   /** FINISHED: the guest has paid, and Stripe has not reported it yet. */
@@ -80,12 +83,12 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
   const pickups = new Map<string, MockPickup>();
   const starts: StartPickupBody[] = [];
 
-  const payableOn = ({ pickupToken, checkout }: MockPickup, request: Request, slug: string) => ({
+  const payableOn = ({ pickupToken, checkout, expiresAt }: MockPickup, request: Request, slug: string) => ({
     // A `VITE_USE_MOCKS` dev run never leaves for Stripe's page: it comes straight back as if paid.
     url: `${globalThis.location?.origin ?? new URL(request.url).origin}/r/${slug}/pickup/${pickupToken}${
       checkout === "in_app" ? "/checkout" : "?payment=return"
     }`,
-    expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000).toISOString(),
+    expiresAt,
   });
 
   const checkout = (pickup: MockPickup, request: Request, slug: string, wanted?: CheckoutKind): PickupCheckout => {
@@ -121,6 +124,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     const pickup: MockPickup = {
       pickupToken: crypto.randomUUID().replace(/-/g, ""),
       totalCents: status.totalCents,
+      expiresAt: inMinutes(CHECKOUT_MINUTES),
       checkout: body.checkout ?? "hosted",
       state: "UNPAID",
       status,
@@ -273,6 +277,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     finishCheckout: (pickupToken: string) => change(pickupToken, () => ({ state: "FINISHED" })),
     /** A delayed payment, such as a bank debit, that Stripe has not settled yet. */
     keepProcessing: (pickupToken: string) => change(pickupToken, () => ({ state: "PROCESSING" })),
+    /** The guest has this much time left to pay, by the server's clock. */
+    leaveMinutes: (pickupToken: string, minutes: number) =>
+      change(pickupToken, () => ({ expiresAt: inMinutes(minutes) })),
     /** The time to pay has run out, and the server has yet to abandon it. */
     expire: (pickupToken: string) => change(pickupToken, () => ({ state: "EXPIRED" })),
     /** It was abandoned, its delayed payment failed, or its checkout expired. */

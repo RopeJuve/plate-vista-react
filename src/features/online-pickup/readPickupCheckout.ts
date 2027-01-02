@@ -14,5 +14,5 @@ export const readPickupCheckout = async (pickupToken: string, signal: AbortSigna
     fetchPickupCheckout(pickupToken, signal),
     fetchPickupStatus(pickupToken, signal),
   ]);
-  return { running, slip: pickupSlip(pickup) };
+  return { running, slip: pickupSlip(pickup), endedAt: pickup.closedAt };
 };

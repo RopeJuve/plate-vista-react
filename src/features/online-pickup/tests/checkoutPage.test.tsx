@@ -2,30 +2,11 @@ import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DECLINED_CARD, GOOD_CARD, setFakePayment } from "../../../mocks/fakePaymentSettings";
-import { imbissMenu } from "../../../mocks/fixtures/onlinePickup";
 import { publicProfile } from "../../../mocks/fixtures/profile";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import { mockOnlinePickups, mockPickupCheckoutResponse } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
-import { formatCents } from "../../../shared/money/formatCents";
-import { fillFields, openCheckout } from "./openCheckoutPage";
-
-const [margherita, , , , lemonade] = imbissMenu;
-
-/** Mira's two slices and a lemonade, waiting to be paid in the app. */
-const waitingPickup = (checkout: "in_app" | "hosted" = "in_app") => {
-  const restaurant = mockOnlinePickups();
-  const pickupToken = restaurant.place({
-    checkout,
-    items: [
-      { productId: margherita._id, quantity: 2, notes: "Extra hot" },
-      { productId: lemonade._id, quantity: 1, notes: "" },
-    ],
-  });
-  return { ...restaurant, pickupToken };
-};
-
-const payButton = () => screen.findByRole("button", { name: `Pay ${formatCents(2 * 350 + 320)}` });
+import { fillFields, openCheckout, payButton, waitingPickup } from "./openCheckoutPage";
 
 afterEach(() => {
   localStorage.clear();
@@ -84,16 +65,6 @@ describe("the Checkout of a Pickup", () => {
     await user.click(await payButton());
 
     expect(await screen.findByText(`Status of ${pickupToken}`)).toBeInTheDocument();
-  });
-
-  it("goes back to the order without ending the payment", async () => {
-    const { pickupToken, pickups } = waitingPickup();
-    const user = openCheckout(pickupToken);
-
-    await user.click(await screen.findByRole("button", { name: "Back to your order" }));
-
-    expect(screen.getByText("The order page")).toBeInTheDocument();
-    expect(pickups()[0].state).toBe("UNPAID");
   });
 });
 

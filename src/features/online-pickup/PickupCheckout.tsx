@@ -1,10 +1,11 @@
 import { useCallback, useEffect } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import CheckoutPage from "../checkout/CheckoutPage";
 import { useCheckout } from "../checkout/hooks/useCheckout";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
+import { cancelPickupCheckout } from "./cancelPickupCheckout";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
-import { forgetEndedPickup } from "./pickupDraft";
+import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupCheckoutStopped from "./PickupCheckoutStopped";
 import PickupMessagePage from "./PickupMessagePage";
 import PickupNotFound from "./PickupNotFound";
@@ -13,15 +14,16 @@ import { readPickupCheckout } from "./readPickupCheckout";
 type PickupCheckoutProps = { slug: string; pickupToken: string; profile: PublicProfileState };
 
 /**
- * One Pickup on our own Checkout. Once there is nothing left to do here the guest goes on to the
- * Pickup's page, which says that the payment is being confirmed until the server says it is paid.
+ * One Pickup on our own Checkout. Once it is paid the guest goes on to the Pickup's page, which says
+ * that the payment is being confirmed until the server says it is paid. Going back ends the Pickup and
+ * leads to the cart.
  */
 const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => {
-  const navigate = useNavigate();
   const read = useCallback((signal: AbortSignal) => readPickupCheckout(pickupToken, signal), [pickupToken]);
-  const { state, report, retry } = useCheckout(read);
-  const hostedUrl = state.stage === "hosted" ? state.url : null;
-  const expired = state.stage === "expired";
+  const cancel = useCallback(() => cancelPickupCheckout(pickupToken), [pickupToken]);
+  const { state, report, retry, goBack } = useCheckout({ read, cancel });
+  const { stage } = state;
+  const hostedUrl = stage === "hosted" ? state.url : null;
 
   useEffect(() => {
     if (hostedUrl) {
@@ -30,11 +32,13 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
   }, [hostedUrl]);
 
   useEffect(() => {
-    // The same cart needs a new Pickup now.
-    if (expired) {
+    if (stage === "expired" || stage === "stopped" || stage === "cancelled") {
+      // The same cart needs a new Pickup now.
       forgetEndedPickup(slug, pickupToken);
+    } else if (stage === "alreadyPaid") {
+      forgetPaidCart(slug, pickupToken);
     }
-  }, [expired, pickupToken, slug]);
+  }, [pickupToken, slug, stage]);
 
   switch (state.stage) {
     case "loading":
@@ -47,9 +51,21 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
           checkout={state}
           onReport={report}
           backLabel="Back to your order"
-          onBack={() => navigate(pickupOrderPath(slug), { replace: true })}
+          onBack={goBack}
         />
       );
+    case "leaving":
+      return (
+        <PickupMessagePage
+          profile={profile}
+          title="Going back to your order…"
+          text="We're cancelling the payment. Your cart is still here."
+          busy
+          takesFocus
+        />
+      );
+    case "cancelled":
+      return <Navigate to={pickupOrderPath(slug)} replace />;
     case "confirming":
     case "paid":
     case "over":
@@ -59,7 +75,16 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
     case "notFound":
       return <PickupNotFound slug={slug} profile={profile} />;
     default:
-      return <PickupCheckoutStopped slug={slug} profile={profile} state={state} onRetry={retry} />;
+      return (
+        <PickupCheckoutStopped
+          slug={slug}
+          pickupToken={pickupToken}
+          profile={profile}
+          state={state}
+          onRetry={retry}
+          onBack={goBack}
+        />
+      );
   }
 };
 

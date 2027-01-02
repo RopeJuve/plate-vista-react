@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { PlateMark } from "../../Components/rail";
 import GuestFooter from "../restaurant-profile/GuestFooter";
 import RestaurantLogo from "../restaurant-profile/RestaurantLogo";
@@ -11,6 +11,7 @@ const PickupMessagePage = ({
   text,
   action,
   busy = false,
+  takesFocus = false,
 }: {
   profile?: PublicProfileState;
   title: string;
@@ -19,21 +20,42 @@ const PickupMessagePage = ({
   action?: ReactNode;
   /** Something is still going on, and the page will change by itself. */
   busy?: boolean;
-}) => (
-  <div className="flex min-h-dvh flex-col bg-paper text-ink">
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-8">
-        <RestaurantLogo state={profile} />
-      </div>
-      {busy && <PlateMark className="mb-5 h-10 w-10 animate-spin [animation-duration:1.8s]" />}
-      <div role="status">
-        <h1 className="text-balance text-2xl font-extrabold leading-tight tracking-[-0.02em]">{title}</h1>
-        <p className="mt-3 text-pretty text-ink-soft">{text}</p>
-      </div>
-      {action && <div className="mt-7">{action}</div>}
-    </main>
-    <GuestFooter state={profile} />
-  </div>
-);
+  /** It took the place of what the guest was using, so whoever listens or uses a keyboard goes on from here. */
+  takesFocus?: boolean;
+}) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const textId = useId();
+
+  // Also when one message follows another.
+  useEffect(() => {
+    if (takesFocus) {
+      heading.current?.focus();
+    }
+  }, [takesFocus, title]);
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper text-ink">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-14 text-center">
+        <div className="mb-8">
+          <RestaurantLogo state={profile} />
+        </div>
+        {busy && <PlateMark className="mb-5 h-10 w-10 animate-spin [animation-duration:1.8s]" />}
+        <div role="status">
+          <h1
+            ref={heading}
+            tabIndex={takesFocus ? -1 : undefined}
+            aria-describedby={takesFocus ? textId : undefined}
+            className="outline-none text-balance text-2xl font-extrabold leading-tight tracking-[-0.02em]"
+          >
+            {title}
+          </h1>
+          <p id={textId} className="mt-3 text-pretty text-ink-soft">{text}</p>
+        </div>
+        {action && <div className="mt-7">{action}</div>}
+      </main>
+      <GuestFooter state={profile} />
+    </div>
+  );
+};
 
 export default PickupMessagePage;
