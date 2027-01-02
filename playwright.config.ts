@@ -29,6 +29,7 @@ export default defineConfig({
   use: {
     baseURL: appUrl,
     trace: "on-first-retry",
+    screenshot: "only-on-failure",
   },
   webServer: [
     {
