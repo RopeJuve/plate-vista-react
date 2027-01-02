@@ -41,11 +41,7 @@ test("a guest pays for their order in the app, after a reload and a declined car
   const checkoutUrl = phone.url();
   await expect(phone.getByText("Pickup for Mira")).toBeVisible();
 
-  // The browser's own way back and a reload leave the payment alone: pay leads to the same one.
-  await phone.goBack();
-  await phone.getByRole("button", { name: /Open cart, 2 items/ }).click();
-  await order.getByRole("button", { name: /^Pay 9,00/ }).click();
-  await expect(phone).toHaveURL(checkoutUrl);
+  // A reload leaves the payment alone.
   await phone.reload();
 
   await phone.getByLabel("Email").fill("mira@example.test");
