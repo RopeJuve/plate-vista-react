@@ -6,22 +6,8 @@ import type { SessionBill } from "../../shared/realtime/protocol";
 import GuestFooter from "../restaurant-profile/GuestFooter";
 import RestaurantLogo from "../restaurant-profile/RestaurantLogo";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
+import { mergeBillLines } from "./billLines";
 import { useGuestAuth } from "./GuestAuthContext";
-
-/** Every line the guest ordered, merged by product, from the server's bill. */
-const billLines = (bill: SessionBill) => {
-  const lines = new Map<string, { title: string; quantity: number; totalCents: number }>();
-  bill.orders.forEach((order) => {
-    order.items.forEach((item) => {
-      const key = `${item.productId}:${item.unitPriceCents}`;
-      const line = lines.get(key) ?? { title: item.title, quantity: 0, totalCents: 0 };
-      line.quantity += item.quantity;
-      line.totalCents += item.lineTotalCents;
-      lines.set(key, line);
-    });
-  });
-  return [...lines.values()];
-};
 
 export const ThankYou = ({ sessionId, profile }: { sessionId?: string; profile?: PublicProfileState }) => {
   const { session } = useGuestAuth();
@@ -45,7 +31,7 @@ export const ThankYou = ({ sessionId, profile }: { sessionId?: string; profile?:
     };
   }, [sessionId, token]);
 
-  const lines = bill ? billLines(bill) : [];
+  const lines = bill ? mergeBillLines(bill.orders.flatMap(({ items }) => items)) : [];
 
   return (
     <div className="flex min-h-dvh flex-col items-center bg-paper pt-12 text-ink">
@@ -60,10 +46,10 @@ export const ThankYou = ({ sessionId, profile }: { sessionId?: string; profile?:
           <section aria-label="Your bill" className="mt-6 text-left">
             <ul className="space-y-1.5 text-sm">
               {lines.map((line) => (
-                <li key={`${line.title}:${line.totalCents}`} className="flex items-baseline gap-2">
+                <li key={`${line.title}:${line.lineTotalCents}`} className="flex items-baseline gap-2">
                   <span className="font-mono tabular text-ink-soft">{line.quantity}×</span>
                   <span className="min-w-0 flex-1 truncate">{line.title}</span>
-                  <span className="font-mono tabular">{formatCents(line.totalCents)}</span>
+                  <span className="font-mono tabular">{formatCents(line.lineTotalCents)}</span>
                 </li>
               ))}
             </ul>
