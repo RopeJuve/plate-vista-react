@@ -19,6 +19,7 @@ const PUBLIC_REQUESTS = [
   { method: "get", match: (url: string) => /\/r\/[^/]+\/pickup$/.test(url) },
   { method: "post", match: (url: string) => /\/r\/[^/]+\/pickups$/.test(url) },
   { method: "get", match: (url: string) => /\/pickups\/[^/]+$/.test(url) },
+  { method: "get", match: (url: string) => /\/pickups\/[^/]+\/checkout$/.test(url) },
   { method: "post", match: (url: string) => /\/pickups\/[^/]+\/guest-token$/.test(url) },
   { method: "post", match: (url: string) => /\/pickups\/[^/]+\/cancel$/.test(url) },
   { method: "get", match: (url: string) => /\/(refund-)?receipts\/[^/]+$/.test(url) },
