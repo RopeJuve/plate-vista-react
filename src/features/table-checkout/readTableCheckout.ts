@@ -7,7 +7,7 @@ import { billSlip } from "./billSlip";
 
 export type TableVisit = Pick<GuestSession, "sessionId" | "token" | "tableNumber">;
 
-/** The Checkout running for a table's bill, and the bill. Nobody is asked to pay for dishes they can't see, so it takes both. */
+/** The Checkout running for a table's bill, and the bill. Nobody is asked to pay for what they can't see, so it takes both. */
 export const readTableCheckout = async (
   { sessionId, token, tableNumber }: TableVisit,
   signal: AbortSignal

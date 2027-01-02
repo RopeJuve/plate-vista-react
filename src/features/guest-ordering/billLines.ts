@@ -2,7 +2,7 @@ import type { OrderItem } from "../../shared/realtime/protocol";
 
 export type BillLine = Pick<OrderItem, "title" | "quantity" | "lineTotalCents">;
 
-/** One line for each dish at one price, however often the table ordered it. */
+/** One line for each Menu Item at one price, however often the table ordered it. */
 export const mergeBillLines = (items: OrderItem[]): BillLine[] => {
   const lines = new Map<string, BillLine>();
   for (const { productId, unitPriceCents, title, quantity, lineTotalCents } of items) {

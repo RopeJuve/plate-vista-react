@@ -5,7 +5,7 @@ import { payableOrders } from "../guest-ordering/billState";
 import { mergeBillLines } from "../guest-ordering/billLines";
 
 /**
- * A table's bill as it is paid: each dish once, like on the receipt, and nothing that was cancelled. The
+ * A table's bill as it is paid: each Menu Item once, like on the receipt, and nothing that was cancelled. The
  * notes were for the kitchen. `tableNumber` is 0 when this phone doesn't know it.
  */
 export const billSlip = ({ orders }: Pick<SessionBill, "orders">, tableNumber: number): CheckoutSlipContent => ({

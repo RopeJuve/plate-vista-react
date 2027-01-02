@@ -26,7 +26,7 @@ describe("the slip of a table's bill", () => {
     });
   });
 
-  it("keeps a dish apart that got another price in between", () => {
+  it("keeps a Menu Item apart that got another price in between", () => {
     const dearer = { ...secondRound, items: [{ ...wine, unitPriceCents: 800, lineTotalCents: 800 }] };
 
     expect(billSlip({ orders: [order, dearer] }, 4).lines.map(({ lineTotalCents }) => lineTotalCents)).toEqual([

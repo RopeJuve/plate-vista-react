@@ -8,7 +8,7 @@ export const pickupSlip = ({ guestName, items }: Pick<PickupStatus, "guestName" 
   lines: items.map(({ title, quantity, notes, lineTotalCents }) => ({ title, quantity, notes, lineTotalCents })),
 });
 
-/** The Checkout running for a Pickup and what it is for. Nobody is asked to pay for dishes they can't see, so it takes both. */
+/** The Checkout running for a Pickup and what it is for. Nobody is asked to pay for what they can't see, so it takes both. */
 export const readPickupCheckout = async (pickupToken: string, signal: AbortSignal): Promise<CheckoutAnswer> => {
   const [running, pickup] = await Promise.all([
     fetchPickupCheckout(pickupToken, signal),
