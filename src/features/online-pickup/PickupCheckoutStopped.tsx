@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { endsByGoingBack, type CheckoutState } from "../checkout/checkoutState";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
@@ -53,7 +53,7 @@ const PickupCheckoutStopped = ({ slug, pickupToken, profile, state, onRetry, onB
   const paid = state.stage === "alreadyPaid";
 
   return (
-    <PickupMessagePage
+    <GuestMessagePage
       profile={profile}
       {...TEXT[state.stage === "failed" ? state.why : state.stage]}
       takesFocus

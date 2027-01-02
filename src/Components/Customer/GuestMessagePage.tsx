@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { PlateMark } from "../../Components/rail";
-import GuestFooter from "../restaurant-profile/GuestFooter";
-import RestaurantLogo from "../restaurant-profile/RestaurantLogo";
-import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
+import { PlateMark } from "../rail";
+import GuestFooter from "../../features/restaurant-profile/GuestFooter";
+import RestaurantLogo from "../../features/restaurant-profile/RestaurantLogo";
+import type { PublicProfileState } from "../../features/restaurant-profile/hooks/usePublicProfile";
 
-/** A page with one thing to say about ordering ahead, and where and when to find the restaurant instead. */
-const PickupMessagePage = ({
+/** A page with one thing to say to a guest, and where and when to find the restaurant instead. */
+const GuestMessagePage = ({
   profile,
   title,
   text,
@@ -58,4 +58,4 @@ const PickupMessagePage = ({
   );
 };
 
-export default PickupMessagePage;
+export default GuestMessagePage;

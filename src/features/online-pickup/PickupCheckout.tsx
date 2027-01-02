@@ -7,7 +7,7 @@ import { cancelPickupCheckout } from "./cancelPickupCheckout";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupCheckoutStopped from "./PickupCheckoutStopped";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import PickupNotFound from "./PickupNotFound";
 import { readPickupCheckout } from "./readPickupCheckout";
 
@@ -56,7 +56,7 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
       );
     case "leaving":
       return (
-        <PickupMessagePage
+        <GuestMessagePage
           profile={profile}
           title="Going back to your order…"
           text="We're cancelling the payment. This only takes a moment."
@@ -71,7 +71,7 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
     case "over":
       return <Navigate to={pickupStatusPath(slug, pickupToken)} replace />;
     case "hosted":
-      return <PickupMessagePage profile={profile} title="Opening the payment page…" text="This only takes a moment." />;
+      return <GuestMessagePage profile={profile} title="Opening the payment page…" text="This only takes a moment." />;
     case "notFound":
       return <PickupNotFound slug={slug} profile={profile} />;
     default:

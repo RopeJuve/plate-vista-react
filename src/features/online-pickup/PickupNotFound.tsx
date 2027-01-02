@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { pickupOrderPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
 /** For a guest who was about to pay, or went back from it, with a link that leads to no order. */
 const PickupNotFound = ({ slug, profile }: { slug: string; profile?: PublicProfileState }) => (
-  <PickupMessagePage
+  <GuestMessagePage
     profile={profile}
     title="Order not found"
     text="This link doesn't lead to an order. If you were ordering here, your cart is still on this device."

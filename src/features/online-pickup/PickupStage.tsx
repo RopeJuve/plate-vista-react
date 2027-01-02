@@ -5,7 +5,7 @@ import LatePaymentRefunded from "./LatePaymentRefunded";
 import PaidPickup from "./PaidPickup";
 import PickupAbandoned from "./PickupAbandoned";
 import PickupConfirming from "./PickupConfirming";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { Button } from "@/components/ui/button";
 
 /** The screen for where a Pickup stands. */
@@ -22,7 +22,7 @@ const PickupStage = ({
 
   if (problem === "NOT_FOUND") {
     return (
-      <PickupMessagePage
+      <GuestMessagePage
         profile={profile}
         title="Order not found"
         text="There is no pickup order behind this link. Check that you opened the whole link, or ask at the counter."
@@ -31,7 +31,7 @@ const PickupStage = ({
   }
   if (!pickup) {
     return problem ? (
-      <PickupMessagePage
+      <GuestMessagePage
         profile={profile}
         title="We couldn't load your order"
         text="Check your connection. We keep trying."

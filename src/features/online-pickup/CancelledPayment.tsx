@@ -6,7 +6,7 @@ import { useCancelPickup } from "./hooks/useCancelPickup";
 import LatePaymentRefunded from "./LatePaymentRefunded";
 import NothingOrdered from "./NothingOrdered";
 import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
-import PickupMessagePage from "./PickupMessagePage";
+import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import PickupNotFound from "./PickupNotFound";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps)
 
   switch (state.status) {
     case "asking":
-      return <PickupMessagePage profile={profile} title="Checking your payment…" text="This only takes a moment." />;
+      return <GuestMessagePage profile={profile} title="Checking your payment…" text="This only takes a moment." />;
     case "nothingOrdered":
       return <NothingOrdered slug={slug} profile={profile} />;
     case "refunded":
@@ -46,7 +46,7 @@ const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps)
       return <PickupNotFound slug={slug} profile={profile} />;
     case "failed":
       return (
-        <PickupMessagePage
+        <GuestMessagePage
           profile={profile}
           title="We couldn't check your payment"
           text="Please try again, so you know for sure whether your order was placed. Your cart is still here."
