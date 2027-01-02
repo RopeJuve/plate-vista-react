@@ -57,6 +57,8 @@ export default defineConfig({
         VITE_PLATE_VISTA_URL: appUrl,
         // Stripe's fields can't run in a test browser; their stand-in pays on the API's test server.
         VITE_FAKE_PAYMENT_FIELDS: "true",
+        // Guests pay in the app, as they do with our own Checkout switched on.
+        VITE_CHECKOUT: "in_app",
       },
     },
   ],
