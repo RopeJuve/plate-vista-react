@@ -18,3 +18,6 @@ export const publicProfile: PublicProfile = {
   openingHours: { ...noHours, mon: [{ open: "11:00", close: "22:00" }], fri: [{ open: "18:00", close: "02:00" }] },
   timezone: "Europe/Berlin",
 };
+
+/** What guests get unless a test says otherwise: with no hours set it is never closed, whatever the time. */
+export const alwaysOpenProfile: PublicProfile = { ...publicProfile, openingHours: noHours };

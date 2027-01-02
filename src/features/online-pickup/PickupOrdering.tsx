@@ -2,12 +2,15 @@ import MenuBrowser from "../../Components/Customer/MenuBrowser";
 import NavBarCustomer from "../../Components/Customer/NavBarCustomer";
 import Loading from "../../pages/Loading";
 import GuestFooter from "../restaurant-profile/GuestFooter";
+import { useAskAgainByHours } from "../restaurant-profile/hooks/useAskAgainByHours";
 import { usePublicProfile } from "../restaurant-profile/hooks/usePublicProfile";
 import { usePickupAvailability } from "./hooks/usePickupAvailability";
 import NotTakingOrders from "./NotTakingOrders";
 import PickupBadge from "./PickupBadge";
 import PickupCart from "./PickupCart";
 import PickupMessagePage from "./PickupMessagePage";
+import PickupNotNowBanner from "./PickupNotNowBanner";
+import { saysOpen } from "./pickupUnavailable";
 import { Button } from "@/components/ui/button";
 
 type PickupOrderingProps = {
@@ -18,10 +21,11 @@ type PickupOrderingProps = {
   justPaid: boolean;
 };
 
-/** One restaurant's page to order ahead: its menu while it takes online Pickups, else why it doesn't. */
+/** One restaurant's page to order ahead: its menu, to order from while it takes online Pickups and only to read while it doesn't. */
 const PickupOrdering = ({ slug, lastPaid, justPaid }: PickupOrderingProps) => {
   const profile = usePublicProfile(slug);
-  const { state, retry } = usePickupAvailability(slug);
+  const { state, retry, recheck } = usePickupAvailability(slug);
+  useAskAgainByHours(profile.profile, saysOpen(state), recheck);
 
   if (state.status === "loading") {
     return <Loading />;
@@ -45,13 +49,34 @@ const PickupOrdering = ({ slug, lastPaid, justPaid }: PickupOrderingProps) => {
       />
     );
   }
-  if (state.status === "unavailable") {
-    return <NotTakingOrders slug={slug} availability={state} profile={profile} onRetry={retry} />;
+  const notNow = state.status === "unavailable" ? state : null;
+  if (notNow?.reason === "PICKUP_DISABLED") {
+    return <NotTakingOrders slug={slug} profile={profile} />;
+  }
+  // The next opening is told by the restaurant's clock, which comes with its profile.
+  if (notNow?.nextOpensAt && profile.status === "loading") {
+    return <Loading />;
   }
   return (
-    <MenuBrowser header={<NavBarCustomer profile={profile} badge={<PickupBadge />} />}>
+    <MenuBrowser
+      locked={Boolean(notNow)}
+      header={
+        <>
+          <NavBarCustomer profile={profile} badge={<PickupBadge />} />
+          {notNow && (
+            <PickupNotNowBanner slug={slug} availability={notNow} timezone={profile.profile?.timezone} onRetry={retry} />
+          )}
+        </>
+      }
+    >
       <GuestFooter state={profile} />
-      <PickupCart slug={slug} timezone={profile.profile?.timezone} lastPaid={lastPaid} justPaid={justPaid} />
+      <PickupCart
+        slug={slug}
+        timezone={profile.profile?.timezone}
+        lastPaid={lastPaid}
+        justPaid={justPaid}
+        locked={Boolean(notNow)}
+      />
     </MenuBrowser>
   );
 };

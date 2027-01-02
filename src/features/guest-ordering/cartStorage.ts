@@ -25,5 +25,25 @@ export const readCart = (cartId: string): CartLine[] => {
   }
 };
 
+const keptUntil = (cartId: string): number => {
+  try {
+    return Number(JSON.parse(deviceStorage.get(storageKey(cartId)) ?? "{}")?.expiresAt) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+/** Keeps the cart for a few hours, or longer when `keepCartPast` said so. */
 export const saveCart = (cartId: string, items: CartLine[]) =>
-  deviceStorage.set(storageKey(cartId), JSON.stringify({ items, expiresAt: Date.now() + CART_TTL_MS }));
+  deviceStorage.set(
+    storageKey(cartId),
+    JSON.stringify({ items, expiresAt: Math.max(Date.now() + CART_TTL_MS, keptUntil(cartId)) })
+  );
+
+/** The cart can't be ordered before `instant` (the next opening), so it is kept for as long after that as usual. */
+export const keepCartPast = (cartId: string, instant: string) => {
+  const items = readCart(cartId);
+  if (items.length > 0) {
+    deviceStorage.set(storageKey(cartId), JSON.stringify({ items, expiresAt: Date.parse(instant) + CART_TTL_MS }));
+  }
+};

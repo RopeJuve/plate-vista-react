@@ -49,6 +49,8 @@ export type JoinTableResult =
   | { status: "wrongCode" }
   | { status: "tooManyTries" }
   | { status: "notFound" }
+  /** The table is free and it is outside Opening Hours, so it was not opened. */
+  | { status: "closed"; nextOpensAt: string | null }
   | { status: "error"; message: string };
 
 const joinsInFlight = new Map<string, Promise<JoinTableResult>>();
@@ -90,7 +92,7 @@ const requestJoin = async (slug: string, qrCode: string, joinCode?: string): Pro
     localStorage.setItem(guestTokenKey(qrCode), session.token);
     return { status: "joined", session };
   } catch (error) {
-    const response = (error as { response?: { status?: number; data?: { code?: string; message?: string } } })
+    const response = (error as { response?: { status?: number; data?: { code?: string; message?: string; details?: { nextOpensAt?: string | null } } } })
       .response;
     const code = response?.data?.code;
     if (code === "JOIN_CODE_REQUIRED") {
@@ -98,6 +100,9 @@ const requestJoin = async (slug: string, qrCode: string, joinCode?: string): Pro
     }
     if (code === "JOIN_CODE_INVALID") {
       return { status: "wrongCode" };
+    }
+    if (code === "RESTAURANT_CLOSED") {
+      return { status: "closed", nextOpensAt: response?.data?.details?.nextOpensAt ?? null };
     }
     if (response?.status === 429) {
       return { status: "tooManyTries" };

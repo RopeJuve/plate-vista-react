@@ -10,12 +10,15 @@ const CartLines = ({
   itemsById,
   unavailableIds,
   fieldErrors,
+  noMore,
 }: {
   lines: CartLine[];
   itemsById: Record<string, MenuRecord | undefined>;
   unavailableIds: string[];
   /** What the server refused, by field: `items.0.notes`. */
   fieldErrors: Record<string, string>;
+  /** Lines can be made smaller, not bigger. */
+  noMore?: boolean;
 }) => (
   <Chit lift="paper" innerClassName="bg-white px-4 pt-3">
     <ul>
@@ -24,6 +27,7 @@ const CartLines = ({
           key={line.productId}
           line={line}
           menuItem={itemsById[line.productId]}
+          noMore={noMore}
           unavailable={unavailableIds.includes(line.productId)}
           errors={[fieldErrors[`items.${index}.quantity`], fieldErrors[`items.${index}.notes`]].filter(Boolean)}
         />

@@ -8,7 +8,7 @@ import BillOrderCard from "./BillOrderCard";
 import PayOnlineSection from "./PayOnlineSection";
 
 /** Everything the table has ordered so far, with what is still to pay. */
-const BillTab = () => {
+const BillTab = ({ closed }: { /** Outside Opening Hours an order can be cancelled, not changed. */ closed: boolean }) => {
   const { orders, paid, frozen, payingOnCardReader, payOnline } = useGuestBill();
   const { canSend, updateOrder, cancelOrder } = useGuestOrderActions();
   const amendment = useOrderAmendment(updateOrder);
@@ -26,7 +26,14 @@ const BillTab = () => {
           </div>
         )}
         {orders.map((order) => (
-          <BillOrderCard key={order._id} order={order} amendment={amendment} canSend={canSend} onCancel={cancelOrder} />
+          <BillOrderCard
+            key={order._id}
+            order={order}
+            amendment={amendment}
+            canSend={canSend}
+            canEdit={!closed}
+            onCancel={cancelOrder}
+          />
         ))}
       </div>
       <div className="border-t border-ink/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">

@@ -11,7 +11,14 @@ import CartSheet from "./CartSheet";
 import CartTab from "./CartTab";
 import { cn } from "@/lib/utils";
 
-const CartModal = ({ closeModal }: { closeModal: (open: boolean) => void }) => {
+const CartModal = ({
+  closeModal,
+  closed,
+}: {
+  closeModal: (open: boolean) => void;
+  /** Outside Opening Hours guests can't order. */
+  closed: boolean;
+}) => {
   const { session } = useGuestAuth();
   const { cart, clearCart } = useCart();
   const { itemsById } = useMenu();
@@ -81,7 +88,7 @@ const CartModal = ({ closeModal }: { closeModal: (open: boolean) => void }) => {
         </div>
       }
     >
-      {selectedTab === "cart" ? <CartTab placeOrder={placeOrder} /> : <BillTab />}
+      {selectedTab === "cart" ? <CartTab placeOrder={placeOrder} closed={closed} /> : <BillTab closed={closed} />}
     </CartSheet>
   );
 };

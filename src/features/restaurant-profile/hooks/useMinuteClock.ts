@@ -1,12 +1,33 @@
 import { useEffect, useState } from "react";
 
-/** The current time, refreshed every minute, so "Open · until 19:00" turns to Closed on its own. */
+const MINUTE = 60_000;
+
+/**
+ * The current time, refreshed as each minute starts, so "Open · until 19:00" turns to Closed on its own.
+ * It stands still while nobody looks at the page, and catches up once someone does.
+ */
 export const useMinuteClock = () => {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    const refresh = () => {
+      if (!document.hidden) {
+        setNow(new Date());
+      }
+    };
+    const wait = () => {
+      timer = window.setTimeout(() => {
+        refresh();
+        wait();
+      }, MINUTE - (Date.now() % MINUTE));
+    };
+    wait();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
 
   return now;

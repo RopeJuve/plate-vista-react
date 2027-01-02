@@ -1,4 +1,4 @@
-import { nextOpeningLabel } from "./nextOpening";
+import { orderAgainText, type NextOpening } from "../restaurant-profile/nextOpening";
 import type { PickupAvailability } from "./types";
 
 /** What to tell a guest who cannot order ahead now. */
@@ -11,21 +11,12 @@ export type PickupNotice = {
   passing?: boolean;
 };
 
-/** What is known about the restaurant's next opening. */
-export type NextOpening = {
-  nextOpensAt?: string | null;
-  /** The restaurant's own; without it no time is shown, as it could be the wrong one. */
-  timezone?: string | null;
-};
-
 const LATER = "You can still order at the counter.";
 
-const closedNotice = ({ nextOpensAt, timezone }: NextOpening): PickupNotice => ({
+const closedNotice = (opening: NextOpening): PickupNotice => ({
   title: "Closed right now",
   lead: "The restaurant is closed right now.",
-  text: `You can order online again ${
-    nextOpensAt && timezone ? nextOpeningLabel(nextOpensAt, timezone, new Date()) : "once it opens"
-  }.`,
+  text: orderAgainText("You can order online", opening),
   passing: true,
 });
 
@@ -60,3 +51,11 @@ const NOT_NOW: PickupNotice = { title: "Online ordering isn't available right no
 
 export const pickupNotice = (reason: PickupAvailability["reason"], opening: NextOpening = {}): PickupNotice =>
   (reason && NOTICES[reason]?.(opening)) || NOT_NOW;
+
+/** What the API's answer says about the Opening Hours; null when it is about something else. */
+export const saysOpen = ({ status, reason }: { status: string; reason?: PickupAvailability["reason"] }): boolean | null => {
+  if (status === "available") {
+    return true;
+  }
+  return status === "unavailable" && reason === "RESTAURANT_CLOSED" ? false : null;
+};

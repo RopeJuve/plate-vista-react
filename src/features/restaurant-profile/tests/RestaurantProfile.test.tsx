@@ -73,8 +73,8 @@ describe("Restaurant profile page", () => {
 
   it("says that only online pickup follows the opening hours", async () => {
     renderPage();
-    expect(await screen.findByText(/can order pickup online only while you are/)).toBeInTheDocument();
-    expect(screen.getByText(/Tables and the counter don't depend on it/)).toBeInTheDocument();
+    expect(await screen.findByText(/guests can see your menu but can't order, online or at a table/)).toBeInTheDocument();
+    expect(screen.getByText(/Staff still can/)).toBeInTheDocument();
   });
 
   it("refuses overlapping times before sending anything", async () => {

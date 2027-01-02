@@ -9,14 +9,20 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** What the guest is about to order, and the button that sends it to the kitchen. */
-const CartTab = ({ placeOrder }: { placeOrder: PlaceOrder }) => {
+const CartTab = ({ placeOrder, closed }: { placeOrder: PlaceOrder; /** Outside Opening Hours. */ closed: boolean }) => {
   const { cart, clearCart } = useCart();
   const { itemsById } = useMenu();
   const { paid, frozen } = useGuestBill();
   const { phase, blocking, canSend, canPlace, fieldErrors, unavailableIds, place } = placeOrder;
-  // A paid or frozen bill takes no orders, whatever else the cart has to say.
-  const locked = Boolean(paid) || frozen;
-  const message = paid ? errorMessage("BILL_PAID") : frozen ? errorMessage("BILL_FROZEN") : placeOrder.message;
+  // A paid or frozen bill takes no orders, nor does a closed restaurant, whatever else the cart has to say.
+  const locked = Boolean(paid) || frozen || closed;
+  const message = paid
+    ? errorMessage("BILL_PAID")
+    : frozen
+      ? errorMessage("BILL_FROZEN")
+      : closed
+        ? errorMessage("RESTAURANT_CLOSED")
+        : placeOrder.message;
 
   return (
     <>
@@ -46,7 +52,13 @@ const CartTab = ({ placeOrder }: { placeOrder: PlaceOrder }) => {
           </div>
         )}
         {cart.length > 0 && (
-          <CartLines lines={cart} itemsById={itemsById} unavailableIds={unavailableIds} fieldErrors={fieldErrors} />
+          <CartLines
+            lines={cart}
+            itemsById={itemsById}
+            unavailableIds={unavailableIds}
+            fieldErrors={fieldErrors}
+            noMore={closed}
+          />
         )}
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-2 border-t border-ink/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">

@@ -17,10 +17,12 @@ type PickupCartProps = {
   lastPaid: string | null;
   /** It was paid in another tab while this page was open. */
   justPaid: boolean;
+  /** No order can be started now: the cart stays, but doesn't open. */
+  locked: boolean;
 };
 
 /** The bar with the guest's pickup order, and the sheet they pay from. */
-const PickupCart = ({ slug, timezone, lastPaid, justPaid }: PickupCartProps) => {
+const PickupCart = ({ slug, timezone, lastPaid, justPaid, locked }: PickupCartProps) => {
   const { cart } = useCart();
   const { items, loading, error } = useMenu();
   const draft = usePickupDraft(slug);
@@ -48,11 +50,13 @@ const PickupCart = ({ slug, timezone, lastPaid, justPaid }: PickupCartProps) => 
             count={count}
             totalCents={linesTotalCents(cart, draft.dishesById)}
             onOpen={() => setOpen(true)}
+            disabled={locked}
           />
         </CartDock>
       )}
       {count === 0 && justPaid && lastPaid && <OrderPaidNote slug={slug} pickupToken={lastPaid} />}
-      {open && (
+      {/* A guest already on their way to the payment page goes on. */}
+      {open && (!locked || checkout.pending) && (
         <CartSheet
           label="Your order"
           heading={<h2 className="flex-1 text-xl font-extrabold tracking-[-0.02em]">Your order</h2>}
