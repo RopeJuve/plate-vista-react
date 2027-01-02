@@ -7,6 +7,7 @@ import LatePaymentRefunded from "./LatePaymentRefunded";
 import NothingOrdered from "./NothingOrdered";
 import { forgetEndedPickup, forgetPaidCart } from "./pickupDraft";
 import PickupMessagePage from "./PickupMessagePage";
+import PickupNotFound from "./PickupNotFound";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
 import { Button } from "@/components/ui/button";
 
@@ -42,18 +43,7 @@ const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps)
     case "processing":
       return <Navigate to={`${pickupStatusPath(slug, pickupToken)}?${PAYMENT_PARAM}=return`} replace />;
     case "notFound":
-      return (
-        <PickupMessagePage
-          profile={profile}
-          title="Order not found"
-          text="This link doesn't lead to an order. If you were ordering here, your cart is still on this device."
-          action={
-            <Button asChild variant="outline" className="h-11 px-6">
-              <Link to={pickupOrderPath(slug)}>Back to the menu</Link>
-            </Button>
-          }
-        />
-      );
+      return <PickupNotFound slug={slug} profile={profile} />;
     case "failed":
       return (
         <PickupMessagePage

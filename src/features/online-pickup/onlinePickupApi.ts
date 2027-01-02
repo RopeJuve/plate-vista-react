@@ -1,5 +1,6 @@
 import api from "../../shared/api/client";
 import { fetchWsTicket } from "../../shared/api/wsTicket";
+import type { RunningCheckout } from "../checkout/types";
 import type {
   PickupAvailability,
   PickupCancellation,
@@ -47,6 +48,16 @@ export const cancelPickup = async (pickupToken: string) =>
 export const fetchPickupStatus = async (pickupToken: string, signal?: AbortSignal) =>
   (
     await api.get<PickupStatus>(pickupEndpoint(pickupToken), {
+      signal,
+      skipErrorToast: true,
+      timeout: STATUS_TIMEOUT_MS,
+    })
+  ).data;
+
+/** The Checkout that is running for a Pickup, if any. Only reads: it never starts or ends one. */
+export const fetchPickupCheckout = async (pickupToken: string, signal?: AbortSignal) =>
+  (
+    await api.get<RunningCheckout>(`${pickupEndpoint(pickupToken)}/checkout`, {
       signal,
       skipErrorToast: true,
       timeout: STATUS_TIMEOUT_MS,

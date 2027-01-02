@@ -1,4 +1,5 @@
 import type { OrderCreateItemInput, OrderStatus, Station } from "../../shared/realtime/protocol";
+import type { CheckoutKind, StripeFields } from "../checkout/types";
 
 /**
  * Ordering ahead over HTTP, without a table: `docs/payments-contract.md` → "Online Pickups"
@@ -30,6 +31,8 @@ export interface StartPickupBody {
   /** 1–60 characters. */
   guestName: string;
   items: OrderCreateItemInput[];
+  /** Hosted when left out. A repeat keeps the kind the Pickup was started with. */
+  checkout?: CheckoutKind;
 }
 
 /** `POST /r/:slug/pickups` → 201 (new) or 200 (the same clientOrderId again). */
@@ -39,9 +42,16 @@ export type PickupCheckout = {
   /** What the guest is charged, from the server's own prices. */
   totalCents: number;
 } & (
-  | { paid: false; /** Stripe Checkout */ url: string; expiresAt: string }
+  | {
+      paid: false;
+      /** Stripe's page, or this Pickup's own Checkout page in this app. */
+      url: string;
+      expiresAt: string;
+      /** Only when the request said `in_app`; null when the Checkout that runs is a hosted one. */
+      stripeFields?: StripeFields | null;
+    }
   /** The Pickup of a repeated clientOrderId was paid meanwhile. */
-  | { paid: true; url: null; expiresAt: null }
+  | { paid: true; url: null; expiresAt: null; stripeFields?: null }
 );
 
 export type StartPickupErrorCode =
@@ -59,6 +69,8 @@ export type StartPickupErrorCode =
   | "BILL_PAYING_ONLINE"
   | "BILL_EMPTY"
   | "PAYMENT_PROVIDER_ERROR"
+  /** Only for an in-app Checkout: the server can't show Stripe's fields. */
+  | "STRIPE_NOT_CONFIGURED"
   | "RATE_LIMITED";
 
 export interface StartPickupErrorBody {

@@ -7,6 +7,7 @@ import { imbissMenu } from "../../../mocks/fixtures/onlinePickup";
 import { createMockRealtime } from "../../../test/mockRealtime";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 import PickupOrderPage from "../PickupOrderPage";
+import CheckoutProbe from "./CheckoutProbe";
 import StatusProbe from "./StatusProbe";
 
 const [margherita] = imbissMenu;
@@ -23,6 +24,7 @@ export const openPage = (slug = "pizza-eck") => {
         <Routes>
           <Route path="/r/:slug/pickup" element={<PickupOrderPage />} />
           <Route path="/r/:slug/pickup/:pickupToken" element={<StatusProbe />} />
+          <Route path="/r/:slug/pickup/:pickupToken/checkout" element={<CheckoutProbe />} />
         </Routes>
       </RealtimeTestProviders>
     </ContextProvider>
@@ -87,6 +89,7 @@ afterEach(() => {
   cleanup();
   Object.defineProperty(window, "location", { configurable: true, value: realLocation });
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   localStorage.clear();
 });

@@ -1,4 +1,5 @@
 import type { OrderCreateItemInput } from "../../shared/realtime/protocol";
+import { checkoutKind } from "../checkout/checkoutSetting";
 import type { EarlierAttempt } from "./cancelAnswer";
 import { endPickup } from "./endPickup";
 import { oneTabAtATime } from "./oneTabAtATime";
@@ -70,7 +71,13 @@ const settleAndStart = async ({ slug, items, guestName, lastPaid }: PickupToSend
 
   const start = async (): Promise<SentPickup> => {
     const attempt = attemptFor(slug, items, guestName);
-    const checkout = await startPickup(slug, { clientOrderId: attempt.clientOrderId, guestName, items });
+    const checkout = await startPickup(slug, {
+      clientOrderId: attempt.clientOrderId,
+      guestName,
+      items,
+      // Left out for the hosted one, as before there was a choice.
+      ...(checkoutKind() === "in_app" && { checkout: "in_app" }),
+    });
     if (checkout.paid) {
       return paid(slug, checkout.pickupToken);
     }
