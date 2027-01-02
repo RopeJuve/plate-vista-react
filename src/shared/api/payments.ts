@@ -5,7 +5,7 @@
  * under `/api/v1`; the tenant comes from the auth token. Amounts are integer cents.
  */
 
-import type { StripeFields } from "../../features/checkout/types";
+import type { StripeFields } from "./checkout";
 
 /** `NORMAL` is the standard German VAT rate, `REDUCED_1` the first reduced rate. */
 export type VatRate = "NORMAL" | "REDUCED_1";

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { plateVistaConfig } from "../../Config/plateVista.config";
 import api from "../../shared/api/client";
-import type { CheckoutKind, RunningCheckout } from "../checkout/types";
+import type { CheckoutKind, RunningCheckout } from "../../shared/api/checkout";
 import type { OnlinePaymentStart, ReceiptTokenPaid } from "../../shared/api/payments";
 
 /** The server asks Stripe first, so this can take a moment. */

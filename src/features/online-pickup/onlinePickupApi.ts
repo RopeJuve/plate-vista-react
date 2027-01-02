@@ -1,6 +1,6 @@
 import api from "../../shared/api/client";
 import { fetchWsTicket } from "../../shared/api/wsTicket";
-import type { RunningCheckout } from "../checkout/types";
+import type { RunningCheckout } from "../../shared/api/checkout";
 import type {
   PickupAvailability,
   PickupCancellation,

@@ -12,7 +12,7 @@ import {
   type PaymentEnd,
 } from "../checkoutState";
 import type { PaymentReport } from "../paymentReport";
-import type { RunningCheckout } from "../types";
+import type { RunningCheckout } from "../../../shared/api/checkout";
 
 const slip = { owner: "Pickup for Mira", lines: [{ title: "Lager", quantity: 2, notes: "", lineTotalCents: 900 }] };
 

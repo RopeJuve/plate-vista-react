@@ -1,4 +1,4 @@
-import type { CheckoutKind } from "./types";
+import type { CheckoutKind } from "../../shared/api/checkout";
 
 type Env = Pick<ImportMetaEnv, "VITE_CHECKOUT">;
 

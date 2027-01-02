@@ -7,7 +7,7 @@ import type {
   PayoutOnboardingLink,
   ReceiptTokenPaying,
 } from "../../shared/api/payments";
-import type { RunningCheckout } from "../../features/checkout/types";
+import type { RunningCheckout } from "../../shared/api/checkout";
 import { lateRefunds, payoutAccounts } from "../fixtures/onlinePayments";
 import { apiPaths } from "./paths";
 

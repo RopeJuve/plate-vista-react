@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { CheckoutKind, RunningCheckout, StripeFields } from "../../features/checkout/types";
+import type { CheckoutKind, RunningCheckout, StripeFields } from "../../shared/api/checkout";
 import type { OnlinePaymentStart, PaymentMethod } from "../../shared/api/payments";
 import type { Order, SessionBill } from "../../shared/realtime/protocol";
 import { SESSION_ID, unpaidBill } from "../fixtures/bill";

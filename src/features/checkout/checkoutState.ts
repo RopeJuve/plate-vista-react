@@ -1,5 +1,6 @@
 import type { PaymentReport } from "./paymentReport";
-import type { CheckoutSlipContent, RunningCheckout, StripeFields } from "./types";
+import type { RunningCheckout, StripeFields } from "../../shared/api/checkout";
+import type { CheckoutSlipContent } from "./types";
 
 /**
  * Where a guest stands on the Checkout page. The server's answer decides every stage; what Stripe's

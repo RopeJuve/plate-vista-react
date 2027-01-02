@@ -1,6 +1,6 @@
 import { fetchBill } from "../../shared/api/bill";
 import type { CheckoutAnswer } from "../checkout/checkoutState";
-import type { RunningCheckout } from "../checkout/types";
+import type { RunningCheckout } from "../../shared/api/checkout";
 import type { GuestSession } from "../guest-ordering/types";
 import { fetchRunningOnlinePayment, READ_TIMEOUT_MS } from "../payments/onlinePaymentApi";
 import { billSlip } from "./billSlip";

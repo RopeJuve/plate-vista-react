@@ -1,4 +1,4 @@
-import type { StripeFields } from "./types";
+import type { StripeFields } from "../../shared/api/checkout";
 
 /** What Stripe's fields tell the page, in our own words. None of it says that something is paid: only the server does. */
 export type PaymentReport =

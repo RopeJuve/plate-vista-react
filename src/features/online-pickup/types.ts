@@ -1,5 +1,5 @@
 import type { OrderCreateItemInput, OrderStatus, Station } from "../../shared/realtime/protocol";
-import type { CheckoutKind, StripeFields } from "../checkout/types";
+import type { CheckoutKind, StripeFields } from "../../shared/api/checkout";
 
 /**
  * Ordering ahead over HTTP, without a table: `docs/payments-contract.md` → "Online Pickups"
