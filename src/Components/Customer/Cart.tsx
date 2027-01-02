@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import { ReceiptText } from "lucide-react";
 import { useCart } from "../../contexts/CartContext";
 import CartBarButton from "./CartBarButton";
@@ -9,7 +8,7 @@ import { useMenu } from "../../features/guest-ordering/MenuProvider";
 import { useGuestBill } from "../../features/guest-ordering/GuestBillProvider";
 import { payableOrders } from "../../features/guest-ordering/billState";
 import { countItems, linesTotalCents } from "../../features/guest-ordering/cartLines";
-import { showsBill } from "../../features/guest-ordering/guestTablePaths";
+import { useSentToBill } from "../../features/guest-ordering/hooks/useSentToBill";
 import { formatCents } from "../../shared/money/formatCents";
 
 /** The bar along the bottom of the menu that opens the guest's order and bill. */
@@ -17,9 +16,8 @@ const Cart = ({ closed }: { /** Outside Opening Hours: the order can't be sent, 
   const { cart } = useCart();
   const { itemsById } = useMenu();
   const { orders } = useGuestBill();
-  const { state } = useLocation();
   /** Back from paying, the guest finds the bill as they left it. */
-  const [atBill, setAtBill] = useState(() => showsBill(state));
+  const [atBill, setAtBill] = useState(useSentToBill());
   const [showCart, setShowCart] = useState(atBill);
   const count = countItems(cart);
   const totalCents = linesTotalCents(cart, itemsById);
