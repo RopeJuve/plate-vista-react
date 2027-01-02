@@ -174,7 +174,7 @@ describe("a connection that is lost while paying", () => {
     backOnline(handlers);
 
     expect(await payButton()).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("That payment didn't go through.");
+    expect(screen.getByRole("alert")).toHaveTextContent("you haven't been charged");
   });
 });
 
