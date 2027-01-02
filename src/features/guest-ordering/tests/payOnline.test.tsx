@@ -14,6 +14,7 @@ import { server } from "../../../mocks/server";
 import { formatCents } from "../../../shared/money/formatCents";
 import { ProtocolError, type EventData } from "../../../shared/realtime/protocol";
 import { createMockRealtime } from "../../../test/mockRealtime";
+import { recordLocationAssign, restoreLocation } from "../../../test/recordLocationAssign";
 import RealtimeTestProviders from "../../../test/RealtimeTestProviders";
 
 const GUEST_PATH = "/r/demo/t/qr-table-4";
@@ -35,8 +36,7 @@ const menuItem = {
 
 const ReceiptProbe = () => <p>Receipt {useParams().receiptToken}</p>;
 
-const realLocation = window.location;
-let assign: ReturnType<typeof vi.fn>;
+let assign: ReturnType<typeof recordLocationAssign>;
 
 /** Every online payment start the guest page sent, with its auth header. */
 const recordStarts = () => {
@@ -101,25 +101,12 @@ beforeEach(() => {
       disconnect() {}
     }
   );
-  // `location.assign` cannot be spied on in jsdom, so the test swaps in a location that records it.
-  assign = vi.fn();
-  Object.defineProperty(window, "location", {
-    configurable: true,
-    value: new Proxy({} as Location, {
-      get: (_, key) => {
-        if (key === "assign") {
-          return assign;
-        }
-        const value = Reflect.get(realLocation, key, realLocation);
-        return typeof value === "function" ? value.bind(realLocation) : value;
-      },
-    }),
-  });
+  assign = recordLocationAssign();
 });
 
 afterEach(() => {
   cleanup();
-  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  restoreLocation();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
