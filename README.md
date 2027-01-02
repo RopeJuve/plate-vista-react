@@ -13,7 +13,7 @@ Copy `.env.example` to `.env` and set:
 | `VITE_PLATE_VISTA_URL` | Public frontend origin used in table QR codes |
 | `VITE_DEVELOPMENT_URL` | Local API origin |
 | `VITE_DEVELOPMENT_WS_URL` | Local WebSocket URL |
-| `VITE_CHECKOUT` | Optional. Where guests pay for a Pickup: `in_app` for our own Checkout with Stripe's fields in it, anything else or nothing for Stripe's hosted page. Switching is a redeploy. `in_app` needs Stripe's publishable key on the API |
+| `VITE_CHECKOUT` | Optional. Where guests pay online, for a Pickup or a table's bill: `in_app` for our own Checkout with Stripe's fields in it, anything else or nothing for Stripe's hosted page. A payment that runs is continued where it was started. Switching is a redeploy. `in_app` needs Stripe's publishable key on the API |
 | `VITE_GOOGLE_MAPS_EMBED_KEY` | Optional. Google Maps Embed API key (restrict it to your domain) for the map guests can load in the footer; without it they get an "Open in Google Maps" link only |
 | `VITE_IMPRINT_URL` | Optional. Plate Vista's legal notice (Impressum), linked in the guest footer |
 | `VITE_PRIVACY_URL` | Optional. Plate Vista's privacy policy, linked in the guest footer |
@@ -24,7 +24,7 @@ The production build fails if the production API, WebSocket, or frontend URL is 
 
 - **admin** — `/admin/*` (orders, tables, employees, menu, QR codes, statistics)
 - **bar** / **kitchen** — `/bar` monitoring, `/bar/table/:id` table service, `/bar/counter` counter orders (`/bar/counter/:sessionId` changes an unpaid one) and `/bar/pickup/:sessionId` one Pickup's payment, number and receipt
-- **guest** — `/table/:n` after `POST /auth/table/:n`
+- **guest at a table** — `/r/:slug/t/:qrCode`, where the table's QR code leads: menu, order and bill. With `VITE_CHECKOUT=in_app` they pay the bill on `/r/:slug/t/:qrCode/checkout`, which works like a Pickup's: going back opens the bill for orders again, and opening or reloading it changes nothing. A phone that has not joined the table is led to the table's page
 - **guest ordering ahead** — `/r/:slug/pickup`, public: menu, cart, name, then Stripe; one Pickup's own page is `/r/:slug/pickup/:pickupToken`, where the guest follows it live from the payment to the handover. With `VITE_CHECKOUT=in_app` they pay on `/r/:slug/pickup/:pickupToken/checkout`; going back from there, also with the browser's own button, cancels the payment, and opening or reloading it never does
 
 Staff login is `POST /auth/employee/login`. The JWT is sent as `Authorization: Bearer <token>` on all non-public requests. Employee tokens last one hour.
