@@ -5,7 +5,7 @@ import type { NextOpening } from "../restaurant-profile/nextOpening";
 import { pickupNotice } from "./pickupUnavailable";
 import type { StartPickupErrorBody } from "./types";
 
-/** Why a guest's order did not get to the payment page, and what on their order it is about. */
+/** Why a guest's order did not get to the Checkout, and what on their order it is about. */
 export type StartPickupProblem = {
   message: string;
   /** What is wrong with the name. */

@@ -53,7 +53,7 @@ export const usePayForPickup = ({ slug, timezone, lastPaid, guestName, shownTota
     setPending(false);
   }, []);
 
-  // Back from the payment page, a browser may show this page as it was left: still on its way there.
+  // Back from the Checkout, a browser may show this page as it was left: still on its way there.
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -90,7 +90,7 @@ export const usePayForPickup = ({ slug, timezone, lastPaid, guestName, shownTota
       } else if (sent.checkout.stripeFields) {
         navigate(pickupCheckoutPath(slug, sent.checkout.pickupToken));
       } else {
-        // Stays pending: the browser is leaving for the payment page.
+        // Stays pending: the browser is leaving for the Checkout.
         window.location.assign(sent.checkout.url);
       }
     } catch (error) {

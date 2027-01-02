@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 type CancelledPaymentProps = { slug: string; pickupToken: string; profile?: PublicProfileState };
 
 /**
- * Where the guest lands after going back from the payment page. It ends their Pickup on the server
+ * Where the guest lands after going back from the Checkout. It ends their Pickup on the server
  * and tells them what became of it, or takes them to its page when they did pay.
  */
 const CancelledPayment = ({ slug, pickupToken, profile }: CancelledPaymentProps) => {

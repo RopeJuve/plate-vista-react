@@ -1,6 +1,6 @@
 import { AlertCircle } from "lucide-react";
 
-/** Tells a guest back from the payment page that their online payment didn't go through, so the bill is still open. */
+/** Tells a guest back from the Checkout that their online payment didn't go through, so the bill is still open. */
 const PaymentNotCompletedBanner = () => (
   <div className="mx-auto mt-3 w-full max-w-3xl px-4 sm:px-6" role="status">
     <div className="flex items-center gap-x-4 rounded-lg bg-alert/10 px-4 py-3 text-ink">

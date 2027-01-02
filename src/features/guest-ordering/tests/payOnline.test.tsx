@@ -160,7 +160,7 @@ describe("guest paying online", () => {
     expect(screen.queryByRole("button", { name: /Pay online/ })).not.toBeInTheDocument();
   });
 
-  it("sends one request with the guest token on a double tap and goes to the payment page", async () => {
+  it("sends one request with the guest token on a double tap and goes to the Checkout", async () => {
     const starts = recordStarts();
     server.use(
       http.post(apiPaths.onlinePayment, async () => {
@@ -240,7 +240,7 @@ describe("guest at a frozen bill", () => {
     expect(await addSoup()).toBeEnabled();
   });
 
-  it("continues to the same payment page from the banner", async () => {
+  it("continues to the same Checkout from the banner", async () => {
     const starts = recordStarts();
     mockBillResponse(200, frozenBill);
     const { user } = renderGuest();

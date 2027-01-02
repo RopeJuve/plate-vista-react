@@ -39,7 +39,7 @@ const paid = (slug: string, pickupToken: string): SentPickup => {
 const endAttempt = async (slug: string, attempt: PickupAttempt): Promise<SentPickup | null> => {
   const { clientOrderId, pickupToken } = attempt;
   if (!pickupToken) {
-    // Its answer never arrived, so nobody has a payment page for it.
+    // Its answer never arrived, so nobody has a Checkout for it.
     forgetAttempt(slug, clientOrderId);
     return null;
   }

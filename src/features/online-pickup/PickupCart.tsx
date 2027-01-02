@@ -55,7 +55,7 @@ const PickupCart = ({ slug, timezone, lastPaid, justPaid, locked }: PickupCartPr
         </CartDock>
       )}
       {count === 0 && justPaid && lastPaid && <OrderPaidNote slug={slug} pickupToken={lastPaid} />}
-      {/* A guest already on their way to the payment page goes on. */}
+      {/* A guest already on their way to the Checkout goes on. */}
       {open && (!locked || checkout.pending) && (
         <CartSheet
           label="Your order"

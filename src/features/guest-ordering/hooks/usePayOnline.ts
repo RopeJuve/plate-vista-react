@@ -40,7 +40,7 @@ export const usePayOnline = () => {
     setMessage("");
     try {
       const { url, stripeFields } = await startOnlinePayment(session.sessionId, session.token, checkoutKind());
-      // Stays pending: the guest is leaving for the payment page.
+      // Stays pending: the guest is leaving for the Checkout.
       if (stripeFields) {
         navigate(tableCheckoutPath(session));
       } else {

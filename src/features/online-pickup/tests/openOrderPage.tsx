@@ -13,7 +13,7 @@ import StatusProbe from "./StatusProbe";
 
 const [margherita] = imbissMenu;
 
-/** Records where the page sent the browser: the payment page. */
+/** Records where the page sent the browser: the Checkout. */
 export let assign: ReturnType<typeof recordLocationAssign>;
 
 export const openPage = (slug = "pizza-eck") => {

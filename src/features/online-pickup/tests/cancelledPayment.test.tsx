@@ -29,7 +29,7 @@ const openApp = (path: string) => {
   return userEvent.setup();
 };
 
-/** Two slices for Mira, sent to the payment page: the device is as the guest left it. */
+/** Two slices for Mira, sent to the Checkout: the device is as the guest left it. */
 const goToPayment = async () => {
   localStorage.setItem(`cart:pickup:${SLUG}`, JSON.stringify(items));
   localStorage.setItem(`pickup:${SLUG}`, JSON.stringify({ guestName: "Mira" }));
@@ -65,7 +65,7 @@ beforeEach(() => {
   );
 });
 
-describe("going back from the payment page", () => {
+describe("going back from the Checkout", () => {
   it("says nothing was ordered, and leads back to the cart as it was", async () => {
     mockOnlinePickups();
     const user = goBack(await goToPayment());

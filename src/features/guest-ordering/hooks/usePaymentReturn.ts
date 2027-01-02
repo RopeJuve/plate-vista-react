@@ -20,7 +20,7 @@ import {
 export type PaymentReturnStage = "IDLE" | "CONFIRMING" | "TIMED_OUT" | "NOT_COMPLETED";
 
 /**
- * Handles the guest coming back from the payment page. `?payment=return` waits for the
+ * Handles the guest coming back from the Checkout. `?payment=return` waits for the
  * payment: `bill.paid` (in `GuestBillProvider`) or a receipt token moves to the receipt,
  * and the receipt token is asked for every 2 s for up to a minute. `?payment=cancelled`
  * unfreezes the bill once, or waits for the payment if it is already going through.

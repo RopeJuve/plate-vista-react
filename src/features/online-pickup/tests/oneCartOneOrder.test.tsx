@@ -14,7 +14,7 @@ afterEach(() => vi.restoreAllMocks());
 const SLUG = "pizza-eck";
 const [margherita, salami] = imbissMenu;
 
-/** Mira's Margherita slice, sent to the payment page from another tab of the same browser. */
+/** Mira's Margherita slice, sent to the Checkout from another tab of the same browser. */
 const sendFromAnotherTab = async () => {
   const items = [{ productId: margherita._id, quantity: 1, notes: "" }];
   const attempt = attemptFor(SLUG, items, "Mira");
@@ -87,7 +87,7 @@ describe("a cart that was paid for in another tab", () => {
   });
 });
 
-/** The guest went to the payment page and used the browser's own way back, which tells the server nothing. */
+/** The guest went to the Checkout and used the browser's own way back, which tells the server nothing. */
 const backFromPayment = async () => {
   const restaurant = mockOnlinePickups();
   const { user, cart } = await readyToPay();

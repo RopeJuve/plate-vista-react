@@ -69,7 +69,7 @@ const recordCalls = () => {
   return calls;
 };
 
-/** A guest of table 4 coming back from the payment page with `?payment=<arrival>`. */
+/** A guest of table 4 coming back from the Checkout with `?payment=<arrival>`. */
 const renderGuest = (arrival: string) => {
   server.use(
     http.post("*/auth/table/:qrCode", () =>
@@ -232,7 +232,7 @@ describe("guest back from paying online (?payment=return)", () => {
   });
 });
 
-describe("guest who went back from the payment page (?payment=cancelled)", () => {
+describe("guest who went back from the Checkout (?payment=cancelled)", () => {
   it("cancels once with the guest token and shows the page unfrozen", async () => {
     let cancelled = false;
     server.use(

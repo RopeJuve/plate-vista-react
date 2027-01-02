@@ -10,7 +10,7 @@ import type { PickupDraftState } from "./hooks/usePickupDraft";
 import { pickupOrderMessage } from "./pickupOrderMessage";
 import { Button } from "@/components/ui/button";
 
-/** The guest's order before it is paid: what is in it, whose it is, and the way to the payment page. */
+/** The guest's order before it is paid: what is in it, whose it is, and the way to the Checkout. */
 const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: PayForPickup }) => {
   const { cart } = useCart();
   const { guestName, setGuestName, dishesById } = draft;
@@ -49,7 +49,7 @@ const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: P
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit} noValidate>
       {/* The scrolling is the wrapper's: a fieldset won't shrink below its content. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-2">
-        {/* On its way to the payment page, the order stays as it was sent. */}
+        {/* On its way to the Checkout, the order stays as it was sent. */}
         <fieldset disabled={pending} className="min-w-0">
           <CartLines
             lines={cart}
