@@ -1,11 +1,6 @@
-import { Link } from "react-router-dom";
-import { endsByGoingBack, type CheckoutState } from "../checkout/checkoutState";
+import CheckoutStopped, { type StoppedState, type StoppedTexts } from "../checkout/CheckoutStopped";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
-import GuestMessagePage from "../../Components/Customer/GuestMessagePage";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
-import { Button } from "@/components/ui/button";
-
-type StoppedState = Extract<CheckoutState, { stage: "expired" | "stopped" | "alreadyPaid" | "none" | "failed" }>;
 
 type PickupCheckoutStoppedProps = {
   slug: string;
@@ -16,7 +11,7 @@ type PickupCheckoutStoppedProps = {
   onBack: () => void;
 };
 
-const TEXT = {
+const TEXTS: StoppedTexts = {
   expired: {
     title: "Time to pay ran out",
     text: "Nothing was ordered. Your cart is still here, so you can go back and pay again.",
@@ -47,38 +42,14 @@ const TEXT = {
   },
 };
 
-/** The Checkout when the guest can't pay on it now: why, and the way on. */
-const PickupCheckoutStopped = ({ slug, pickupToken, profile, state, onRetry, onBack }: PickupCheckoutStoppedProps) => {
-  const failed = state.stage === "failed";
-  const paid = state.stage === "alreadyPaid";
-
-  return (
-    <GuestMessagePage
-      profile={profile}
-      {...TEXT[state.stage === "failed" ? state.why : state.stage]}
-      takesFocus
-      action={
-        <div className="flex flex-col items-center gap-2">
-          {failed && (
-            <Button type="button" className="h-11 px-6" onClick={onRetry}>
-              Try again
-            </Button>
-          )}
-          {endsByGoingBack(state) ? (
-            <Button type="button" variant="ghost" className="h-11 px-6" onClick={onBack}>
-              Back to your order
-            </Button>
-          ) : (
-            <Button asChild variant={failed ? "ghost" : "default"} className="h-11 px-6">
-              <Link to={paid ? pickupStatusPath(slug, pickupToken) : pickupOrderPath(slug)}>
-                {paid ? "See your order" : "Back to your order"}
-              </Link>
-            </Button>
-          )}
-        </div>
-      }
-    />
-  );
-};
+/** A Pickup's Checkout when the guest can't pay on it now: what that means for their order. */
+const PickupCheckoutStopped = ({ slug, pickupToken, ...page }: PickupCheckoutStoppedProps) => (
+  <CheckoutStopped
+    {...page}
+    texts={TEXTS}
+    back={{ label: "Back to your order", to: pickupOrderPath(slug) }}
+    paid={{ label: "See your order", to: pickupStatusPath(slug, pickupToken) }}
+  />
+);
 
 export default PickupCheckoutStopped;

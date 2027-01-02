@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import CheckoutPage from "../checkout/CheckoutPage";
+import HostedCheckout from "../checkout/HostedCheckout";
 import { useCheckout } from "../checkout/hooks/useCheckout";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import { cancelPickupCheckout } from "./cancelPickupCheckout";
@@ -23,13 +24,6 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
   const cancel = useCallback(() => cancelPickupCheckout(pickupToken), [pickupToken]);
   const { state, report, retry, goBack } = useCheckout({ read, cancel });
   const { stage } = state;
-  const hostedUrl = stage === "hosted" ? state.url : null;
-
-  useEffect(() => {
-    if (hostedUrl) {
-      window.location.assign(hostedUrl);
-    }
-  }, [hostedUrl]);
 
   useEffect(() => {
     if (stage === "expired" || stage === "stopped" || stage === "cancelled") {
@@ -71,7 +65,7 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
     case "over":
       return <Navigate to={pickupStatusPath(slug, pickupToken)} replace />;
     case "hosted":
-      return <GuestMessagePage profile={profile} title="Opening the payment page…" text="This only takes a moment." />;
+      return <HostedCheckout url={state.url} profile={profile} />;
     case "notFound":
       return <PickupNotFound slug={slug} profile={profile} />;
     default:
