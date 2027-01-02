@@ -8,14 +8,19 @@ import api from "./client";
  * Staff calls go through the shared client; a guest passes their table token,
  * which only reads its own session.
  */
-export const fetchBill = async (sessionId: string, guestToken?: string): Promise<SessionBill> => {
+export const fetchBill = async (
+  sessionId: string,
+  guestToken?: string,
+  options: { signal?: AbortSignal; timeout?: number } = {}
+): Promise<SessionBill> => {
   const path = `/sessions/${encodeURIComponent(sessionId)}/bill`;
   if (!guestToken) {
-    const { data } = await api.get<SessionBill>(path);
+    const { data } = await api.get<SessionBill>(path, options);
     return data;
   }
   const base = String(plateVistaConfig.VITE_VERCEL_API_URL || "").replace(/\/$/, "");
   const { data } = await axios.get<SessionBill>(`${base}${path}`, {
+    ...options,
     headers: { Authorization: `Bearer ${guestToken}` },
   });
   return data;

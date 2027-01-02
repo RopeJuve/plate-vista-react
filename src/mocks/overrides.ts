@@ -3,6 +3,7 @@ import type { RestaurantSettings } from "../shared/restaurant-settings/restauran
 import { mockPickupRestaurant } from "./handlers/onlinePickup";
 import { mockRefundablePickup } from "./handlers/refunds";
 import { settingsHandlers } from "./handlers/restaurantSettings";
+import { mockTableBill } from "./handlers/tableBill";
 import { apiPaths, type ApiPath } from "./handlers/paths";
 import { server } from "./server";
 
@@ -122,6 +123,17 @@ export const mockStartOnlinePaymentResponse = (status: number, body?: unknown) =
 
 export const mockCancelOnlinePaymentResponse = (status: number, body?: unknown) =>
   mockResponse("post", "cancelOnlinePayment", status, body);
+
+/** Any answer of `GET /sessions/:id/online-payment` but the Checkout itself. */
+export const mockRunningOnlinePaymentResponse = (status: number, body?: unknown) =>
+  mockResponse("get", "onlinePayment", status, body);
+
+/** A table with a bill to pay online; the controls start its payment from another phone, and play Stripe and the staff. */
+export const mockTable = (options?: Parameters<typeof mockTableBill>[0]) => {
+  const table = mockTableBill(options);
+  server.use(...table.handlers);
+  return table;
+};
 
 /** `mockReceiptTokenResponse(202, { status: "PAYING" })`, `(200, { receiptToken })` or `(404, { code: "NOT_FOUND" })`. */
 export const mockReceiptTokenResponse = (status: number, body?: unknown) =>

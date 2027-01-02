@@ -24,6 +24,7 @@ export const apiPaths = {
   pickupGuestToken: "*/pickups/:pickupToken/guest-token",
   pickupCheckout: "*/pickups/:pickupToken/checkout",
   cancelPickup: "*/pickups/:pickupToken/cancel",
+  joinTable: "*/auth/table/:qrCode",
   /** Not the API's: what `FakePaymentFields` asks in place of Stripe, as on the API's full-stack test server. */
   fakeStripePay: "*/__e2e/checkout/:checkoutId/pay",
   tse: "*/tse",

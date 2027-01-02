@@ -1,7 +1,11 @@
 import axios from "axios";
 import { plateVistaConfig } from "../../Config/plateVista.config";
 import api from "../../shared/api/client";
+import type { CheckoutKind, RunningCheckout } from "../checkout/types";
 import type { OnlinePaymentStart, ReceiptTokenPaid } from "../../shared/api/payments";
+
+/** The server asks Stripe first, so this can take a moment. */
+export const READ_TIMEOUT_MS = 15_000;
 
 const onlinePaymentPath = (sessionId: string) => `/sessions/${encodeURIComponent(sessionId)}/online-payment`;
 
@@ -9,12 +13,12 @@ const onlinePaymentPath = (sessionId: string) => `/sessions/${encodeURIComponent
  * POSTs as staff through the shared client, or as a guest with their table token,
  * the same way `fetchBill` does. Callers show their own errors.
  */
-const post = async <T>(path: string, guestToken?: string): Promise<T> => {
+const post = async <T>(path: string, guestToken?: string, body?: object): Promise<T> => {
   if (!guestToken) {
-    return (await api.post<T>(path, undefined, { skipErrorToast: true })).data;
+    return (await api.post<T>(path, body, { skipErrorToast: true })).data;
   }
   const base = String(plateVistaConfig.VITE_VERCEL_API_URL || "").replace(/\/$/, "");
-  const { data } = await axios.post<T>(`${base}${path}`, undefined, {
+  const { data } = await axios.post<T>(`${base}${path}`, body, {
     headers: { Authorization: `Bearer ${guestToken}` },
   });
   return data;
@@ -22,10 +26,26 @@ const post = async <T>(path: string, guestToken?: string): Promise<T> => {
 
 /**
  * `POST /sessions/:id/online-payment` → where to send the browser to pay, and when that
- * link expires. On a bill that is already frozen it answers with the same link again.
+ * link expires. On a bill that is already frozen it answers with the same link again, whichever
+ * Checkout was asked for. Without `in_app` the request is the one every server knows.
  */
-export const startOnlinePayment = (sessionId: string, guestToken?: string) =>
-  post<OnlinePaymentStart>(onlinePaymentPath(sessionId), guestToken);
+export const startOnlinePayment = (sessionId: string, guestToken?: string, checkout: CheckoutKind = "hosted") =>
+  post<OnlinePaymentStart>(
+    onlinePaymentPath(sessionId),
+    guestToken,
+    checkout === "in_app" ? { checkout } : undefined
+  );
+
+/** `GET /sessions/:id/online-payment`: the Checkout that is running for the bill, if any. Starts and freezes nothing. */
+export const fetchRunningOnlinePayment = async (sessionId: string, guestToken: string, signal?: AbortSignal) => {
+  const base = String(plateVistaConfig.VITE_VERCEL_API_URL || "").replace(/\/$/, "");
+  const { data } = await axios.get<RunningCheckout>(`${base}${onlinePaymentPath(sessionId)}`, {
+    headers: { Authorization: `Bearer ${guestToken}` },
+    signal,
+    timeout: READ_TIMEOUT_MS,
+  });
+  return data;
+};
 
 /** `POST /sessions/:id/online-payment/cancel`: unfreezes the bill (also fine when it was not frozen). */
 export const cancelOnlinePayment = async (sessionId: string, guestToken?: string): Promise<void> => {

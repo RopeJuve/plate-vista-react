@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { clearTokens, saveTokens } from "../../../shared/api/tokens";
 import { recordRequests } from "../../../test/recordRequests";
-import { mockReceiptTokenResponse } from "../../../mocks/overrides";
-import { cancelOnlinePayment, fetchReceiptToken, startOnlinePayment } from "../onlinePaymentApi";
+import { mockReceiptTokenResponse, mockTable } from "../../../mocks/overrides";
+import { cancelOnlinePayment, fetchReceiptToken, fetchRunningOnlinePayment, startOnlinePayment } from "../onlinePaymentApi";
 
 const requests = recordRequests();
 
@@ -31,6 +31,31 @@ describe("startOnlinePayment", () => {
       method: "POST",
       path: "/sessions/session%202/online-payment",
       authorization: "Bearer staff-token",
+    });
+  });
+});
+
+describe("which Checkout a guest asks for", () => {
+  it("names the one in the app, and nothing for the hosted one", async () => {
+    const { starts } = mockTable();
+
+    await startOnlinePayment("session-1", "guest-token", "hosted");
+    await startOnlinePayment("session-1", "guest-token", "in_app");
+
+    expect(starts).toEqual([undefined, { checkout: "in_app" }]);
+  });
+});
+
+describe("fetchRunningOnlinePayment", () => {
+  it("reads with the table token, and starts nothing", async () => {
+    await expect(fetchRunningOnlinePayment("session-1", "guest-token")).resolves.toEqual({
+      state: "none",
+      checkout: null,
+    });
+    await expect(requests.only()).resolves.toMatchObject({
+      method: "GET",
+      path: "/sessions/session-1/online-payment",
+      authorization: "Bearer guest-token",
     });
   });
 });
