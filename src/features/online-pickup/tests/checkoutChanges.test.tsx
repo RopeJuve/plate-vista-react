@@ -180,7 +180,7 @@ describe("a connection that is lost while paying", () => {
     backOnline(handlers);
 
     expect(await payButton()).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("you haven't been charged");
+    expect(screen.getByRole("alert")).toHaveTextContent("you won't be charged twice");
   });
 });
 

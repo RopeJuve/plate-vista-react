@@ -142,7 +142,7 @@ test("after a lost connection the page finds out what happened before the guest 
 
   await guest.setOffline(false);
 
-  await expect(phone.getByRole("alert")).toContainText("you haven't been charged");
+  await expect(phone.getByRole("alert")).toContainText("you won't be charged twice");
   await typeCard(phone);
   await pay(phone).click();
   await expect(phone.getByRole("heading", { name: "Confirming your payment…" })).toBeVisible();

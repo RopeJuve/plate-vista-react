@@ -46,7 +46,7 @@ const loadFailed = told({ type: "loadFailed" });
 const readFailed: CheckoutEvent = { type: "readFailed", notFound: false };
 const wentBack: CheckoutEvent = { type: "wentBack" };
 const retried: CheckoutEvent = { type: "retried" };
-const DIDNT_GO_THROUGH = /^That payment didn't go through/;
+const NOT_RECEIVED = /^We haven't received that payment/;
 
 describe("opening the Checkout", () => {
   it("shows the fields of a payment that is still open", () => {
@@ -109,11 +109,11 @@ describe("a try to pay", () => {
     expect(checkoutReducer(unsure, closed("confirming"))).toEqual({ stage: "confirming" });
     expect(checkoutReducer(unsure, answered(open()))).toMatchObject({
       stage: "open",
-      message: expect.stringMatching(DIDNT_GO_THROUGH),
+      message: expect.stringMatching(NOT_RECEIVED),
     });
     expect([retried, answered(open())].reduce(checkoutReducer, unsure)).toMatchObject({
       stage: "open",
-      message: expect.stringMatching(DIDNT_GO_THROUGH),
+      message: expect.stringMatching(NOT_RECEIVED),
     });
   });
 });

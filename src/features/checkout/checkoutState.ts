@@ -102,7 +102,7 @@ export const OPENING: CheckoutState = { stage: "loading", seen: null };
 const NO_REASON = "That payment didn't go through. Check your details, or pay another way.";
 
 /** The page lost sight of a try, as with a lost connection, and the payment turned out to be still open. */
-const NOT_CHARGED = "That payment didn't go through, and you haven't been charged. You can try again.";
+const TRY_AGAIN = "We haven't received that payment. You can try again, and you won't be charged twice.";
 
 /** Stripe keeps whole seconds, so a payment may end up to one second before the time we were given. */
 const ROUNDING_MS = 1_000;
@@ -198,7 +198,7 @@ const answered = (state: CheckoutState, answer: CheckoutAnswer): CheckoutState =
     canPay: false,
     activity: null,
     tried: false,
-    message: state.stage !== "open" && seen?.tried ? NOT_CHARGED : "",
+    message: state.stage !== "open" && seen?.tried ? TRY_AGAIN : "",
   };
 };
 
