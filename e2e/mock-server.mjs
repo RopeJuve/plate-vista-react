@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
 import { pickupStatus } from "./mock-pickup-status.mjs";
 import { mockRefunds } from "./mock-refunds.mjs";
+import { mockTablePayments } from "./mock-table-payments.mjs";
 
 const PORT = 5099;
 const restaurant = {
@@ -51,7 +52,7 @@ const importedItems = [
 const proposedCategories = [{ id: "new-wein", name: "Wein", station: "bar", vatRate: "NORMAL", confirmed: false }];
 
 /** Fault injection for the E2E only — see POST /_test/faults. */
-const faults = { dropNextOrderCreate: false, failNextBoard: false, declineNextRefund: false };
+const faults = { dropNextOrderCreate: false, failNextBoard: false, declineNextRefund: false, payBillsOnline: false };
 
 const menu = [
   {
@@ -118,6 +119,8 @@ const openSession = (table) => {
     openedAt: new Date().toISOString(),
     closedAt: null,
     joinCode: makeJoinCode(),
+    slug: restaurant.slug,
+    qrCode: table.qrCode,
   };
   sessions.set(session._id, session);
   table.status = "occupied";
@@ -305,7 +308,7 @@ const readBody = (req) =>
 const board = () => ({
   // Protocol 2.4: each open session says whether its bill is paid.
   sessions: [...sessions.values()]
-    .filter((session) => session.status === "open")
+    .filter(isSeated)
     .map(boardSession),
   orders: [...orders.values()].filter((order) => !order.held && sessions.get(order.sessionId)?.status !== "closed"),
   recentlyClosed: [...sessions.values()]
@@ -412,7 +415,7 @@ const buildOrder = (payload, identity) => {
   const tableId = payload.tableId || session?.tableId || identity.tableId;
   const table = tables.find((item) => item._id === tableId);
   let active =
-    session || [...sessions.values()].find((item) => item.tableId === tableId && item.status === "open");
+    session || [...sessions.values()].find((item) => item.tableId === tableId && isSeated(item));
   if (!active && table) {
     active = openSession(table);
   }
@@ -422,6 +425,9 @@ const buildOrder = (payload, identity) => {
 };
 
 const refunds = mockRefunds({ sessions, orders, faults, restaurant, emitToStaff, emitToGuest, closePickup });
+const tablePayments = mockTablePayments({ sessions, faults, sessionTotal, emitToStaff, emitToGuest, port: PORT });
+/** Open, or frozen while someone pays it online. */
+const isSeated = ({ status }) => status === "open" || status === "paying";
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
@@ -438,7 +444,13 @@ const server = http.createServer(async (req, res) => {
 
   // Stands in for Stripe Checkout: the amount, paying, and the ways back to the app.
   if (path.startsWith("/stripe/")) {
-    const checkout = [...onlinePickups.values()].find(({ pickupToken }) => path.endsWith(pickupToken));
+    if (req.method === "POST" && tablePayments.confirm(path.slice("/stripe/".length))) {
+      sendJson(res, 200, {});
+      return;
+    }
+    const checkout =
+      [...onlinePickups.values()].find(({ pickupToken }) => path.endsWith(pickupToken)) ??
+      tablePayments.hosted(path.slice("/stripe/".length));
     const page = url.searchParams.get("page");
     // Stripe tells the server in its own time: a spec posts here once the payment is to be confirmed.
     if (checkout && req.method === "POST") {
@@ -464,6 +476,11 @@ const server = http.createServer(async (req, res) => {
   // The same for our own Checkout, as on the API's full-stack test server. Stripe's word comes later here too.
   const payInApp = req.method === "POST" && path.match(/^\/__e2e\/checkout\/cs_test_(\w+)\/pay$/);
   if (payInApp) {
+    const tableAnswer = tablePayments.payInApp(payInApp[1]);
+    if (tableAnswer) {
+      sendJson(res, ...tableAnswer);
+      return;
+    }
     const checkout = checkoutOf(payInApp[1]);
     const open = checkout && runningCheckout(checkout).state === "open";
     if (open) {
@@ -491,7 +508,9 @@ const server = http.createServer(async (req, res) => {
     faults.dropNextOrderCreate = false;
     faults.failNextBoard = false;
     faults.declineNextRefund = false;
+    faults.payBillsOnline = false;
     refunds.reset();
+    tablePayments.reset();
     menu.splice(0, menu.length, ...initialMenu.map((item) => ({ ...item })));
     categories.length = 1;
     importDraft = null;
@@ -530,6 +549,18 @@ const server = http.createServer(async (req, res) => {
   const refundAnswer = refunds.answer({ method: req.method, route, body, user: readToken(req) });
   if (refundAnswer) {
     sendJson(res, ...refundAnswer);
+    return;
+  }
+
+  const onlinePaymentAnswer = tablePayments.answer({
+    method: req.method,
+    route,
+    body,
+    user: readToken(req),
+    origin: req.headers.origin,
+  });
+  if (onlinePaymentAnswer) {
+    sendJson(res, ...onlinePaymentAnswer);
     return;
   }
 
@@ -666,7 +697,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { message: "Table not found" });
       return;
     }
-    let session = [...sessions.values()].find((item) => item.tableId === table._id && item.status === "open");
+    let session = [...sessions.values()].find((item) => item.tableId === table._id && isSeated(item));
     let opened = false;
     if (!session) {
       session = openSession(table);
@@ -727,6 +758,7 @@ const server = http.createServer(async (req, res) => {
       ),
       totalCents: sessionTotal(sessionId),
       payment: session.payment ?? null,
+      canPayOnline: tablePayments.isPayable(session),
       // A guest's token does not see them.
       ...(!payload.sessionId && { refunds: refunds.ofBill(sessionId) }),
     });
@@ -1269,6 +1301,7 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    tablePayments.end(sessionId);
     session.status = "closed";
     session.closedAt = new Date().toISOString();
     const table = tables.find((item) => item._id === session.tableId);
@@ -1284,6 +1317,7 @@ const server = http.createServer(async (req, res) => {
     faults.dropNextOrderCreate = Boolean(body.dropNextOrderCreate);
     faults.failNextBoard = Boolean(body.failNextBoard);
     faults.declineNextRefund = Boolean(body.declineNextRefund);
+    faults.payBillsOnline = Boolean(body.payBillsOnline);
     sendJson(res, 200, { ...faults });
     return;
   }
@@ -1401,9 +1435,10 @@ server.on("upgrade", (req, socket, head) => {
           );
           return;
         }
-        const refusal = message.payload?.pickup
+        const frozen = sessions.get(identity.sessionId)?.status === "paying" && "BILL_FROZEN";
+        const refusal = frozen || (message.payload?.pickup
           ? (!settings.pickupEnabled && "PICKUP_DISABLED") || (costsNothing(message.payload.items) && "BILL_EMPTY")
-          : message.payload?.tableId && !settings.tablesEnabled && "TABLES_DISABLED";
+          : message.payload?.tableId && !settings.tablesEnabled && "TABLES_DISABLED");
         if (refusal) {
           ws.send(
             JSON.stringify({ type: "ack", requestId: message.requestId, ok: false, error: { code: refusal, message: refusal } })
