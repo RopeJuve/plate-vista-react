@@ -37,7 +37,7 @@ const SlipLines = ({ lines }: Pick<CheckoutSlipContent, "lines">) => {
             <Chevron className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 underline decoration-ink/30 underline-offset-4">
-            {unfolded ? "Show fewer items" : `Show ${folded.items} more items`}
+            {unfolded ? "Show fewer" : `Show ${folded.items} more`}
           </span>
           {!unfolded && <span className="shrink-0 font-mono tabular">{formatCents(folded.cents)}</span>}
         </button>

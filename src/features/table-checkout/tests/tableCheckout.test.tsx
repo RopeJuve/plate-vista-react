@@ -79,7 +79,7 @@ describe("the Checkout of a table's bill", () => {
     }));
     payingTable({ orders: [{ ...order, items, totalCents: 12 * 650 }] });
     const { user } = openCheckout();
-    const more = await screen.findByRole("button", { name: /^Show 7 more items\s*45,50/ });
+    const more = await screen.findByRole("button", { name: /^Show 7 more\s*45,50/ });
     expect(screen.queryByText("Dish 12")).not.toBeInTheDocument();
 
     await user.click(more);

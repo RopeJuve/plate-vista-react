@@ -23,7 +23,7 @@ const TEXTS: StoppedTexts = {
   },
   alreadyPaid: {
     title: "This bill is already paid",
-    text: "Someone else paid it, so you don't need to pay again.",
+    text: "It was paid in the meantime, so you don't need to pay again.",
   },
   none: {
     title: "There is no payment to continue",
