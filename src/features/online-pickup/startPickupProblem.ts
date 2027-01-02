@@ -1,7 +1,8 @@
 import { errorAnswer } from "../../shared/api/errorAnswer";
 import { formatCents } from "../../shared/money/formatCents";
 import type { EarlierAttempt } from "./cancelAnswer";
-import { pickupNotice, type NextOpening } from "./pickupUnavailable";
+import type { NextOpening } from "../restaurant-profile/nextOpening";
+import { pickupNotice } from "./pickupUnavailable";
 import type { StartPickupErrorBody } from "./types";
 
 /** Why a guest's order did not get to the payment page, and what on their order it is about. */

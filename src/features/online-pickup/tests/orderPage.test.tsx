@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { imbissMenu, startPickupErrors } from "../../../mocks/fixtures/onlinePickup";
+import { publicProfile } from "../../../mocks/fixtures/profile";
 import { apiPaths } from "../../../mocks/handlers/paths";
 import {
   mockOnlinePickups,
@@ -12,9 +13,12 @@ import {
 } from "../../../mocks/overrides";
 import { server } from "../../../mocks/server";
 import { formatCents } from "../../../shared/money/formatCents";
+import { emptyHours } from "../../restaurant-profile/openingHours";
 import { add, assign, openCart, openPage, payButton, readyToPay, reload } from "./openOrderPage";
 
 const [margherita, salami, , salad] = imbissMenu;
+
+const addButton = () => screen.findByRole("button", { name: `Add ${margherita.title} to cart` });
 
 describe("ordering ahead", () => {
   it("sends the cart with its note and the guest's name, and goes to the payment page", async () => {
@@ -59,17 +63,24 @@ describe("the order page before a cart is filled", () => {
     expect(screen.queryByRole("heading", { name: /^Margherita slice/ })).not.toBeInTheDocument();
   });
 
+  it("says so instead of showing the menu when pickup is switched off", async () => {
+    mockOnlinePickups({ reason: "PICKUP_DISABLED" });
+    openPage();
+
+    expect(await screen.findByRole("heading", { name: "No online orders here" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /to cart$/ })).not.toBeInTheDocument();
+  });
+
   it.each([
-    ["PICKUP_DISABLED", "No online orders here"],
     ["ONLINE_PAYMENT_UNAVAILABLE", "Online ordering isn't available right now"],
     ["PICKUP_UNAVAILABLE", "No pickup orders right now"],
     ["A_REASON_ADDED_LATER", "Online ordering isn't available right now"],
-  ])("says so instead of showing the menu when the answer is %s", async (reason, title) => {
+  ])("says so above a menu to read only when the answer is %s", async (reason, title) => {
     mockOnlinePickups({ reason });
     openPage();
 
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /to cart$/ })).not.toBeInTheDocument();
+    expect(await addButton()).toBeDisabled();
   });
 
   it("says when a closed restaurant next opens, by its own clock", async () => {
@@ -79,7 +90,7 @@ describe("the order page before a cart is filled", () => {
 
     expect(await screen.findByRole("heading", { name: "Closed right now" })).toBeInTheDocument();
     expect(await screen.findByText(/order online again tomorrow at 11:00/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /to cart$/ })).not.toBeInTheDocument();
+    expect(await addButton()).toBeDisabled();
   });
 
   it.each([
@@ -99,7 +110,7 @@ describe("the order page before a cart is filled", () => {
     expect(await screen.findByText(/order online again once it opens/)).toBeInTheDocument();
   });
 
-  it("says when online ordering is paused, and shows the menu once it goes on", async () => {
+  it("says when online ordering is paused, and takes orders once it goes on", async () => {
     mockOnlinePickups({ reason: "ONLINE_PICKUP_PAUSED" });
     const user = openPage();
 
@@ -108,7 +119,8 @@ describe("the order page before a cart is filled", () => {
     mockOnlinePickups();
     await user.click(screen.getByRole("button", { name: "Check again" }));
 
-    expect(await screen.findByRole("heading", { name: /^Margherita slice/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/is paused/)).not.toBeInTheDocument());
+    expect(await addButton()).toBeEnabled();
   });
 
   it("says when there is no such restaurant", async () => {
@@ -127,6 +139,56 @@ describe("the order page before a cart is filled", () => {
     await user.click(again);
 
     expect(await screen.findByRole("heading", { name: /^Margherita slice/ })).toBeInTheDocument();
+  });
+});
+
+describe("when the restaurant closes and opens while the page is open", () => {
+  const hours = { ...publicProfile, openingHours: { ...emptyHours(), mon: [{ open: "11:00", close: "22:00" }] } };
+  // A Monday in winter: Berlin is one hour ahead of UTC.
+  const CLOSING = "2027-01-11T21:00:00Z";
+  const NEXT_MONDAY = "2027-01-18T10:00:00.000Z";
+
+  /** The page comes back into view at `time`, which reads the clock again. */
+  const lookAt = (time: string) => {
+    vi.setSystemTime(time);
+    fireEvent(document, new Event("visibilitychange"));
+  };
+
+  it("locks the menu and the cart at closing time, keeps the cart, and unlocks at the next opening", async () => {
+    vi.setSystemTime("2027-01-11T20:55:00Z");
+    mockPublicProfileResponse(200, hours);
+    const { stopTaking } = mockOnlinePickups();
+    const user = openPage();
+    await add(user, margherita.title);
+    expect(screen.getByRole("button", { name: /^Open cart/ })).toBeEnabled();
+
+    stopTaking("RESTAURANT_CLOSED", NEXT_MONDAY);
+    lookAt(CLOSING);
+
+    expect(await screen.findByText(/order online again on Monday, 18 January at 11:00.*Your cart stays/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Open cart, 1 items/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Add ${margherita.title} to cart` })).toBeDisabled();
+
+    stopTaking("");
+    lookAt(NEXT_MONDAY);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Open cart, 1 items/ })).toBeEnabled());
+    expect(screen.queryByText("Closed right now")).not.toBeInTheDocument();
+  });
+
+  it("still has the cart when the guest comes back a week later to order", async () => {
+    vi.setSystemTime("2027-01-11T20:55:00Z");
+    const { stopTaking } = mockOnlinePickups();
+    await add(openPage(), margherita.title);
+    stopTaking("RESTAURANT_CLOSED", NEXT_MONDAY);
+    reload();
+    await screen.findByText(/Your cart stays on this device/);
+
+    vi.setSystemTime("2027-01-18T10:30:00Z");
+    stopTaking("");
+    reload();
+
+    expect(await screen.findByRole("button", { name: /^Open cart, 1 items/ })).toBeEnabled();
   });
 });
 

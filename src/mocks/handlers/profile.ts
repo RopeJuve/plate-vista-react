@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { RestaurantProfileInput } from "../../features/restaurant-profile/types";
-import { emptyProfile, publicProfile } from "../fixtures/profile";
+import { alwaysOpenProfile, emptyProfile } from "../fixtures/profile";
 import { apiPaths } from "./paths";
 
 export const profileHandlers = [
@@ -13,5 +13,5 @@ export const profileHandlers = [
       usesLegalAddress: !body.address,
     });
   }),
-  http.get(apiPaths.publicProfile, () => HttpResponse.json(publicProfile)),
+  http.get(apiPaths.publicProfile, () => HttpResponse.json(alwaysOpenProfile)),
 ];

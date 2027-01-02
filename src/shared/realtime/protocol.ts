@@ -334,6 +334,8 @@ export type ErrorCode =
   | "PICKUP_DISABLED"
   /** The server is not set up for Pickups yet. Its message says so. */
   | "PICKUP_UNAVAILABLE"
+  /** A guest placing or changing an order outside Opening Hours. Never answered to staff. */
+  | "RESTAURANT_CLOSED"
   | "RATE_LIMITED"
   | "INTERNAL"
   | "TIMEOUT";

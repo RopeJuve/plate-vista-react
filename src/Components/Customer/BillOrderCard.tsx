@@ -15,17 +15,20 @@ const BillOrderCard = ({
   order,
   amendment,
   canSend,
+  canEdit,
   onCancel,
 }: {
   order: BillOrder;
   amendment: OrderAmendment;
   canSend: boolean;
+  /** What is in the order can be changed now. */
+  canEdit: boolean;
   /** Resolves true once the order is cancelled. */
   onCancel: (orderId: string, reason: string) => Promise<boolean>;
 }) => {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
-  const editing = amendment.isAmending(order);
+  const editing = canEdit && amendment.isAmending(order);
   const tickets = ticketsOf(order);
   const split = tickets.length > 1;
   const cancelled = tickets.filter((ticket) => ticket.status === "cancelled");
@@ -98,22 +101,24 @@ const BillOrderCard = ({
                 Save changes
               </Button>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="border-ink/15"
-              onClick={() => (editing ? amendment.discard() : amendment.begin(order))}
-            >
-              {editing ? (
-                "Discard"
-              ) : (
-                <>
-                  <Pencil aria-hidden="true" />
-                  Edit
-                </>
-              )}
-            </Button>
+            {canEdit && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-ink/15"
+                onClick={() => (editing ? amendment.discard() : amendment.begin(order))}
+              >
+                {editing ? (
+                  "Discard"
+                ) : (
+                  <>
+                    <Pencil aria-hidden="true" />
+                    Edit
+                  </>
+                )}
+              </Button>
+            )}
             {!editing && (
               <Button
                 type="button"

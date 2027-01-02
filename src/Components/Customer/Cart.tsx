@@ -11,7 +11,7 @@ import { countItems, linesTotalCents } from "../../features/guest-ordering/cartL
 import { formatCents } from "../../shared/money/formatCents";
 
 /** The bar along the bottom of the menu that opens the guest's order and bill. */
-const Cart = () => {
+const Cart = ({ closed }: { /** Outside Opening Hours: the order can't be sent, the bill can be paid. */ closed: boolean }) => {
   const { cart } = useCart();
   const { itemsById } = useMenu();
   const { orders } = useGuestBill();
@@ -37,7 +37,7 @@ const Cart = () => {
           </button>
         )}
       </CartDock>
-      {showCart && <CartModal closeModal={setShowCart} />}
+      {showCart && <CartModal closeModal={setShowCart} closed={closed} />}
     </>
   );
 };

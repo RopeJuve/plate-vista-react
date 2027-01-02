@@ -82,6 +82,10 @@ export const openStatus = (hours: OpeningHours, timezone: string, now: Date): Op
   return null;
 };
 
+/** Whether guests can order now by the hours they are shown. A restaurant with none set is never closed. */
+export const isOpenAt = (hours: OpeningHours, timezone: string, now: Date): boolean =>
+  openStatus(hours, timezone, now)?.open ?? true;
+
 /** `times` is one "11:00–15:00" per range, or ["Closed"]. */
 export type WeekRow = { day: Weekday; label: string; times: string[]; today: boolean };
 

@@ -7,6 +7,7 @@ import { JoinCodeForm } from "../../features/guest-ordering/JoinCode";
 import { MenuProvider } from "../../features/guest-ordering/MenuProvider";
 import { useRealtime } from "../../shared/realtime/RealtimeProvider";
 import Loading from "../../pages/Loading";
+import ClosedTableMenu from "./ClosedTableMenu";
 import GuestNotice from "./GuestNotice";
 import GuestSessionShell from "./GuestSessionShell";
 
@@ -15,7 +16,7 @@ const Customer = () => {
   const { slug = "", qrCode = "" } = useParams();
   const { session } = useGuestAuth();
   const { fatalMessage } = useRealtime();
-  const { joinState, error, join } = useJoinTable(slug, qrCode);
+  const { joinState, error, nextOpensAt, join, joinAgain } = useJoinTable(slug, qrCode);
 
   if (fatalMessage || error) {
     return <GuestNotice message={fatalMessage || error} />;
@@ -29,6 +30,10 @@ const Customer = () => {
         onSubmit={(code) => void join(code)}
       />
     );
+  }
+
+  if (joinState === "closed") {
+    return <ClosedTableMenu slug={slug} qrCode={qrCode} nextOpensAt={nextOpensAt} onJoinAgain={joinAgain} />;
   }
 
   if (joinState !== "joined" || !session?.sessionId) {

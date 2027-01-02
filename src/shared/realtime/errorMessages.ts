@@ -53,6 +53,8 @@ export const errorMessage = (
       return "Pickup is switched off, so no counter orders can be taken.";
     case "TABLES_DISABLED":
       return "Table service is switched off, so no table orders can be taken.";
+    case "RESTAURANT_CLOSED":
+      return "The restaurant is closed right now, so nothing more can be ordered. Please ask your staff if you need anything.";
     case "BILL_FROZEN":
       return "Someone at this table is paying online, so the bill can't change right now.";
     case "BILL_PAYING_ONLINE":

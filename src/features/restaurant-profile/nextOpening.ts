@@ -36,3 +36,14 @@ export const nextOpeningLabel = (nextOpensAt: string, timezone: string, now: Dat
   const date = daysAhead < 7 ? "" : `, ${opening.day} ${opening.month}`;
   return `on ${opening.weekday}${date} at ${time}`;
 };
+
+/** What is known about the restaurant's next opening. */
+export type NextOpening = {
+  nextOpensAt?: string | null;
+  /** The restaurant's own; without it no time is shown, as it could be the wrong one. */
+  timezone?: string | null;
+};
+
+/** "You can order again tomorrow at 11:00.", with `what` for its beginning. */
+export const orderAgainText = (what: string, { nextOpensAt, timezone }: NextOpening): string =>
+  `${what} again ${nextOpensAt && timezone ? nextOpeningLabel(nextOpensAt, timezone, new Date()) : "once it opens"}.`;

@@ -14,11 +14,14 @@ const CartLineRow = ({
   menuItem,
   unavailable,
   errors,
+  noMore = false,
 }: {
   line: CartLine;
   menuItem?: MenuRecord;
   unavailable: boolean;
   errors: string[];
+  /** Nothing can be added right now. */
+  noMore?: boolean;
 }) => {
   const { setQuantity, setNotes, removeLine } = useCart();
   const [noteOpen, setNoteOpen] = useState(false);
@@ -45,6 +48,7 @@ const CartLineRow = ({
         <QtyStepper
           value={line.quantity}
           label={title}
+          max={noMore ? line.quantity : undefined}
           onDecrease={() => setQuantity(line.productId, line.quantity - 1)}
           onIncrease={() => setQuantity(line.productId, line.quantity + 1)}
         />
