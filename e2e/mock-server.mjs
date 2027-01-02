@@ -177,13 +177,34 @@ const releasePickup = (session, order) => {
 };
 
 /** What `POST /r/:slug/pickups` tells of it. */
-const checkoutAnswer = ({ pickupToken, paid, url, expiresAt, totalCents }) => ({
+const checkoutAnswer = ({ pickupToken, paid, url, expiresAt, totalCents, inApp }, wanted) => ({
   pickupToken,
   paid,
   url,
   expiresAt,
   totalCents,
+  // Only for a client that asked for our own Checkout.
+  ...(wanted === "in_app" && { stripeFields: inApp && !paid ? stripeFieldsOf(pickupToken) : null }),
 });
+
+/** The fake of Stripe's fields in the app pays with the part before "_secret_", on /__e2e/checkout/:id/pay. */
+const stripeFieldsOf = (pickupToken) => ({
+  clientSecret: `cs_test_${pickupToken}_secret_e2e`,
+  stripeAccountId: "acct_e2e",
+  publishableKey: "pk_test_e2e",
+});
+
+/** `GET /pickups/:pickupToken/checkout`: only reads. */
+const runningCheckout = ({ paid, abandoned, finished, processing, url, expiresAt, totalCents, pickupToken, inApp }) => {
+  if (paid || abandoned) {
+    return { state: paid ? "paid" : "over", checkout: null };
+  }
+  if (finished || processing) {
+    return { state: "confirming", checkout: null };
+  }
+  const stripeFields = inApp ? stripeFieldsOf(pickupToken) : null;
+  return { state: "open", checkout: { url, expiresAt, totalCents, stripeFields } };
+};
 
 const checkoutOf = (token) => [...onlinePickups.values()].find(({ pickupToken }) => pickupToken === token);
 
@@ -437,6 +458,18 @@ const server = http.createServer(async (req, res) => {
     res.end(
       `<h1>Mock Checkout</h1><p>${checkout?.totalCents} cents</p><a href="${page}?payment=cancelled">Go back</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;pay">Pay</a> <a href="${path}?page=${encodeURIComponent(page)}&amp;debit">Bank debit</a>`
     );
+    return;
+  }
+
+  // The same for our own Checkout, as on the API's full-stack test server. Stripe's word comes later here too.
+  const payInApp = req.method === "POST" && path.match(/^\/__e2e\/checkout\/cs_test_(\w+)\/pay$/);
+  if (payInApp) {
+    const checkout = checkoutOf(payInApp[1]);
+    const open = checkout && runningCheckout(checkout).state === "open";
+    if (open) {
+      checkout.finished = true;
+    }
+    sendJson(res, open ? 200 : 409, { status: open ? "complete" : "expired" });
     return;
   }
 
@@ -832,7 +865,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (started) {
       const processing = askStripe(started);
-      sendJson(res, processing ? 409 : 200, processing ? STILL_PROCESSING : checkoutAnswer(started));
+      sendJson(res, processing ? 409 : 200, processing ? STILL_PROCESSING : checkoutAnswer(started, body.checkout));
       return;
     }
     if (pickupReason) {
@@ -847,10 +880,12 @@ const server = http.createServer(async (req, res) => {
     }
     const pickupToken = randomUUID().replaceAll("-", "");
     const page = `${req.headers.origin}/r/${startPickup[1]}/pickup/${pickupToken}`;
+    const inApp = body.checkout === "in_app";
     const checkout = {
       pickupToken,
       paid: false,
-      url: `http://127.0.0.1:${PORT}/stripe/${pickupToken}?page=${encodeURIComponent(page)}`,
+      inApp,
+      url: inApp ? `${page}/checkout` : `http://127.0.0.1:${PORT}/stripe/${pickupToken}?page=${encodeURIComponent(page)}`,
       expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
       totalCents: lines.reduce((sum, { item, quantity }) => sum + item.priceCents * quantity, 0),
       placed: body,
@@ -858,16 +893,20 @@ const server = http.createServer(async (req, res) => {
       sessionId: `online-${pickupToken}`,
     };
     onlinePickups.set(body.clientOrderId, checkout);
-    sendJson(res, 201, checkoutAnswer(checkout));
+    sendJson(res, 201, checkoutAnswer(checkout, body.checkout));
     return;
   }
 
   // Following an online Pickup (docs/payments-contract.md), by the token in its link alone.
-  const followed = route.match(/^\/pickups\/([^/]+)(\/guest-token)?$/);
+  const followed = route.match(/^\/pickups\/([^/]+)(\/guest-token|\/checkout)?$/);
   if (followed) {
     const checkout = checkoutOf(followed[1]);
     if (!checkout) {
       sendJson(res, 404, { code: "NOT_FOUND", message: "Not found" });
+      return;
+    }
+    if (followed[2] === "/checkout") {
+      sendJson(res, 200, runningCheckout(checkout));
       return;
     }
     if (followed[2]) {
