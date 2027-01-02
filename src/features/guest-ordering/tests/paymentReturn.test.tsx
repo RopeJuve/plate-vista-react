@@ -206,6 +206,18 @@ describe("guest back from paying online (?payment=return)", () => {
     expect(await screen.findByText("Receipt receipt-token-3")).toBeInTheDocument();
   });
 
+  it("hears that a delayed payment failed after all, long after it stopped asking", async () => {
+    const { realtime } = renderGuest("return");
+    await screen.findByText(CONFIRMING);
+    await advance(60_000);
+    await screen.findByText(ASK_STAFF);
+    mockReceiptTokenResponse(404, { code: "NOT_FOUND" });
+
+    realtime.emit("bill.unfrozen", { sessionId: SESSION_ID, reason: "FAILED" });
+
+    expect(await screen.findByText(NOT_COMPLETED)).toBeInTheDocument();
+  });
+
   it("removes the parameter once handled, and stops checking when the page goes away", async () => {
     const calls = recordCalls();
     const { user } = renderGuest("return");
