@@ -31,6 +31,8 @@ type MockPickup = {
   checkout: CheckoutKind;
   /** FINISHED: the guest has paid, and Stripe has not reported it yet. */
   state: keyof typeof STRIPE_STATE;
+  /** The time to pay has run out, and nobody has asked Stripe yet how it ended. */
+  timeUp: boolean;
   /** What the guest's page is told. */
   status: PickupStatus;
 };
@@ -49,7 +51,6 @@ const STRIPE_STATE = {
   UNPAID: "open",
   FINISHED: "confirming",
   PROCESSING: "confirming",
-  EXPIRED: "expired",
   PAID: "paid",
   CLOSED: "over",
 } as const;
@@ -119,6 +120,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
   const recordPayment = (pickupToken: string) =>
     change(pickupToken, ({ status }) => ({ state: "PAID", status: paid(status, (lastNumber += 1)) }));
 
+  const abandon = (pickupToken: string) =>
+    change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) }));
+
   const create = (body: StartPickupBody): MockPickup => {
     const status = awaitingPayment(body, items);
     const pickup: MockPickup = {
@@ -127,6 +131,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       expiresAt: inMinutes(CHECKOUT_MINUTES),
       checkout: body.checkout ?? "hosted",
       state: "UNPAID",
+      timeUp: false,
       status,
     };
     pickups.set(body.clientOrderId, pickup);
@@ -157,6 +162,9 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (started) {
         if (started.state === "FINISHED") {
           recordPayment(started.pickupToken);
+        }
+        if (started.state === "UNPAID" && started.timeUp) {
+          abandon(started.pickupToken);
         }
         if (started.state === "CLOSED") {
           return refuse(startPickupErrors.sessionClosed);
@@ -191,7 +199,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
       if (!pickup) {
         return refuse(pickupErrors.notFound);
       }
-      const state = STRIPE_STATE[pickup.state];
+      const state = pickup.timeUp && !["PAID", "CLOSED"].includes(pickup.state) ? "expired" : STRIPE_STATE[pickup.state];
       return HttpResponse.json<RunningCheckout>(
         state === "open"
           ? {
@@ -208,7 +216,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     }),
     http.post(apiPaths.fakeStripePay, ({ params }) => {
       const pickup = byToken(String(params.checkoutId).replace("cs_test_", ""));
-      if (pickup?.state !== "UNPAID") {
+      if (pickup?.state !== "UNPAID" || pickup.timeUp) {
         return HttpResponse.json({ status: pickup ? "expired" : "unknown" }, { status: pickup ? 409 : 404 });
       }
       pickup.state = "FINISHED";
@@ -239,7 +247,7 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
         recordPayment(pickup.pickupToken);
       }
       if (pickup.state === "UNPAID") {
-        Object.assign(pickup, { state: "CLOSED", status: abandoned(pickup.status) });
+        abandon(pickup.pickupToken);
       }
       return HttpResponse.json<PickupCancellation>({
         paid: pickup.state === "PAID",
@@ -280,10 +288,10 @@ export const mockPickupRestaurant = ({ menu = imbissMenu, reason = null, nextOpe
     /** The guest has this much time left to pay, by the server's clock. */
     leaveMinutes: (pickupToken: string, minutes: number) =>
       change(pickupToken, () => ({ expiresAt: inMinutes(minutes) })),
-    /** The time to pay has run out, and the server has yet to abandon it. */
-    expire: (pickupToken: string) => change(pickupToken, () => ({ state: "EXPIRED" })),
+    /** The time to pay has run out. The server calls it expired, whatever Stripe has, until a repeat or a cancel asks Stripe. */
+    expire: (pickupToken: string) => change(pickupToken, () => ({ timeUp: true })),
     /** It was abandoned, its delayed payment failed, or its checkout expired. */
-    close: (pickupToken: string) => change(pickupToken, ({ status }) => ({ state: "CLOSED", status: abandoned(status) })),
+    close: abandon,
     /** Money arrived for a Pickup that was already over, and was given back. */
     refundLate: (pickupToken: string, amountCents: number) =>
       change(pickupToken, ({ status }) => ({

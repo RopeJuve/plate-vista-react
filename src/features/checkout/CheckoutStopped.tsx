@@ -40,7 +40,7 @@ const CheckoutStopped = ({ profile, state, message, back, paid, onRetry, onBack 
             </Button>
           )}
           {endsByGoingBack(state) ? (
-            <Button type="button" variant="ghost" className="h-11 px-6" onClick={onBack}>
+            <Button type="button" variant={failed ? "ghost" : "default"} className="h-11 px-6" onClick={onBack}>
               {back.label}
             </Button>
           ) : (

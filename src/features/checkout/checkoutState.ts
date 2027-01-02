@@ -37,6 +37,12 @@ export type CheckoutState =
   | { stage: "paid"; receiptToken?: string }
   /** Paid by someone else, or in another tab, while the guest had the fields in front of them. */
   | { stage: "alreadyPaid"; receiptToken?: string }
+  /**
+   * The server calls the time over, but nobody has settled how the payment ended: Stripe may not have been
+   * asked, so the guest may have paid. Going back asks, and a start that is repeated does too.
+   */
+  | { stage: "timeUp"; seen: Seen }
+  /** The time ran out, and the payment ended unpaid. */
   | { stage: "expired" }
   /** Cancelled by someone else, or in another tab, while the guest had the fields in front of them. */
   | { stage: "stopped" }
@@ -157,9 +163,12 @@ const answered = (state: CheckoutState, answer: CheckoutAnswer): CheckoutState =
   if (running.state === "confirming" && seen && !seen.tried) {
     return state.stage === "beingConfirmed" ? state : { stage: "beingConfirmed", seen };
   }
-  if (running.state !== "open") {
+  if (running.state === "expired") {
     // Without Stripe's word, the server calls a finished payment expired once its time is up.
-    return running.state === "expired" && state.stage === "beingConfirmed" ? state : { stage: running.state };
+    return state.stage === "beingConfirmed" ? state : { stage: "timeUp", seen };
+  }
+  if (running.state !== "open") {
+    return { stage: running.state };
   }
   const { url, expiresAt, totalCents, stripeFields } = running.checkout;
   if (staysAsItIs(state, expiresAt)) {
@@ -198,6 +207,21 @@ const answeredAfterwards = (state: CheckoutState, { running, receiptToken, visit
     return { stage: "alreadyPaid", ...(receiptToken && { receiptToken }) };
   }
   return running.state === "over" && visitOver ? { stage: "over" } : state;
+};
+
+/** The payment whose time is up is settled once the server has none any more, or runs another one. */
+const answeredWhenTimeIsUp = (
+  state: Extract<CheckoutState, { stage: "timeUp" }>,
+  answer: CheckoutAnswer
+): CheckoutState => {
+  const { running } = answer;
+  if (running.state === "expired") {
+    return state;
+  }
+  const isAnother = running.state === "open" && state.seen && running.checkout.expiresAt !== state.seen.expiresAt;
+  return running.state === "none" || running.state === "over" || isAnother
+    ? answeredAfterwards({ stage: "expired" }, answer)
+    : answered(state, answer);
 };
 
 const reported = (state: OpenCheckout, report: PaymentReport): CheckoutState => {
@@ -242,6 +266,9 @@ export const checkoutReducer = (state: CheckoutState, event: CheckoutEvent): Che
       if (isOver(state)) {
         return answeredAfterwards(state, event);
       }
+      if (state.stage === "timeUp") {
+        return answeredWhenTimeIsUp(state, event);
+      }
       return isUndecided(state) || isWaiting(state) ? answered(state, event) : state;
     case "readFailed":
       return isUndecided(state) ? readFailed(state, event.notFound) : state;
@@ -254,7 +281,7 @@ export const checkoutReducer = (state: CheckoutState, event: CheckoutEvent): Che
       }
       return isUndecided(state) ? { stage: "loading", seen: seenOf(state) } : state;
     case "wentBack":
-      return isUndecided(state) ? { stage: "leaving", seen: seenOf(state) } : state;
+      return isUndecided(state) || state.stage === "timeUp" ? { stage: "leaving", seen: seenOf(state) } : state;
     case "cancelAnswered":
       if (state.stage !== "leaving") {
         return state;
@@ -273,17 +300,21 @@ export const needsAnswer = (state: CheckoutState) =>
 export const isWatched = (state: CheckoutState) =>
   (state.stage === "open" && state.activity !== "checking") ||
   (state.stage === "failed" && state.why === "unsure") ||
+  state.stage === "timeUp" ||
   isWaiting(state);
 
 /** An event about the bill is worth asking the server for, also when the page no longer asks by itself. */
 export const hearsNews = (state: CheckoutState) => isWatched(state) || state.stage === "failed" || isOver(state);
 
 /**
- * A guest who goes back from here gives up paying, so the server is asked to cancel. If it couldn't be
+ * A guest who goes back from here gives up paying, so the server is asked to cancel, which also settles a
+ * payment whose time is up. If it couldn't be
  * reached for that, they may leave anyway: the payment ends by itself.
  */
 export const endsByGoingBack = (state: CheckoutState) =>
-  state.stage === "leaving" || (isUndecided(state) && !(state.stage === "failed" && state.why === "notCancelled"));
+  state.stage === "leaving" ||
+  state.stage === "timeUp" ||
+  (isUndecided(state) && !(state.stage === "failed" && state.why === "notCancelled"));
 
 /** Until when the guest can pay, as far as this page has heard. */
 export const payableUntil = (state: CheckoutState) => seenOf(state)?.expiresAt ?? null;

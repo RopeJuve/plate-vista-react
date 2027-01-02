@@ -4,7 +4,16 @@ import type { CheckoutState } from "./checkoutState";
 export type StoppedState = Extract<
   CheckoutState,
   {
-    stage: "expired" | "stopped" | "alreadyPaid" | "none" | "failed" | "beingConfirmed" | "settling" | "paymentFailed";
+    stage:
+      | "timeUp"
+      | "expired"
+      | "stopped"
+      | "alreadyPaid"
+      | "none"
+      | "failed"
+      | "beingConfirmed"
+      | "settling"
+      | "paymentFailed";
   }
 >;
 

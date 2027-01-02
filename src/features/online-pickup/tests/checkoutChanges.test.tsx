@@ -51,8 +51,8 @@ describe("the time to pay", () => {
     expect(fieldsShown()).toBe(true);
   });
 
-  it("takes the fields away when it runs out, and leads to a new payment for the same cart", async () => {
-    const { pickupToken, leaveMinutes, expire } = waitingPickup();
+  it("takes the fields away when it runs out, and leads to a new payment only once it is known how this one ended", async () => {
+    const { pickupToken, leaveMinutes, expire, close } = waitingPickup();
     sentFromHere(pickupToken);
     leaveMinutes(pickupToken, 1);
     openCheckout(pickupToken);
@@ -63,6 +63,12 @@ describe("the time to pay", () => {
 
     expect(await heading("Time to pay ran out")).toHaveFocus();
     expect(fieldsShown()).toBe(false);
+    expect(screen.queryByText(/Nothing was ordered/)).not.toBeInTheDocument();
+    expect(latestPickupToken(SLUG)).toBe(pickupToken);
+
+    close(pickupToken);
+    await wait(15_000);
+    expect(screen.getByText(/Nothing was ordered/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to your order" })).toHaveAttribute("href", "/r/pizza-eck/pickup");
     expect(latestPickupToken(SLUG)).toBeUndefined();
   });

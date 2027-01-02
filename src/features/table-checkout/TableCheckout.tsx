@@ -16,7 +16,7 @@ import { useLiveTableCheckout } from "./hooks/useLiveTableCheckout";
 import TableCheckoutStopped from "./TableCheckoutStopped";
 
 /** What the server only says to a guest of this table. */
-const ACCEPTED: CheckoutState["stage"][] = ["open", "none", "expired", "over"];
+const ACCEPTED: CheckoutState["stage"][] = ["open", "none", "timeUp", "over"];
 
 /**
  * One table's bill on our own Checkout. Once it is paid the guest goes on to the receipt, by way of the

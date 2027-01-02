@@ -27,7 +27,8 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
 
   useEffect(() => {
     if (stage === "expired" || stage === "stopped" || stage === "cancelled") {
-      // The same cart needs a new Pickup now.
+      // It is settled: the same cart needs a new Pickup now. Before that, as when only the time is up, another
+      // one could be paid on top of this.
       forgetEndedPickup(slug, pickupToken);
     } else if (stage === "alreadyPaid") {
       forgetPaidCart(slug, pickupToken);

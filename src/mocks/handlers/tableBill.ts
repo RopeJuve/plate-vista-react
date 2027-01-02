@@ -18,11 +18,18 @@ const refuse = ({ status, body }: { status: number; body: object }) => HttpRespo
 const notFound = () => refuse({ status: 404, body: { code: "NOT_FOUND" } });
 
 /** FINISHED: the guest has paid, and Stripe has not reported it yet. PROCESSING: a delayed payment, such as a bank debit. */
-type Stage = "OPEN" | "FINISHED" | "PROCESSING" | "EXPIRED";
+type Stage = "OPEN" | "FINISHED" | "PROCESSING";
 
-type MockAttempt = { id: number; kind: CheckoutKind; expiresAt: string; stage: Stage };
+type MockAttempt = {
+  id: number;
+  kind: CheckoutKind;
+  expiresAt: string;
+  stage: Stage;
+  /** The time to pay has run out, and the bill is still frozen: nobody has asked Stripe yet how it ended. */
+  timeUp: boolean;
+};
 
-const STRIPE_STATE = { FINISHED: "confirming", PROCESSING: "confirming", EXPIRED: "expired" } as const;
+const STRIPE_STATE = { FINISHED: "confirming", PROCESSING: "confirming" } as const;
 
 const stripeFieldsOf = ({ id, kind }: MockAttempt): StripeFields | null =>
   kind === "in_app"
@@ -53,8 +60,15 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     paid = method;
     attempt = null;
   };
+  /** Stripe is asked first, and a payment it has taken is recorded: the bill is open again then, and paid. */
+  const settle = () => {
+    if (attempt?.stage === "FINISHED") {
+      recordPayment();
+    }
+    attempt = null;
+  };
   const start = (kind: CheckoutKind): MockAttempt =>
-    (attempt ??= { id: (started += 1), kind, expiresAt: inMinutes(CHECKOUT_MINUTES), stage: "OPEN" });
+    (attempt ??= { id: (started += 1), kind, expiresAt: inMinutes(CHECKOUT_MINUTES), stage: "OPEN", timeUp: false });
   const change = (next: Partial<MockAttempt>) => {
     if (attempt) attempt = { ...attempt, ...next };
   };
@@ -74,6 +88,7 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     if (paid) return { state: "paid", checkout: null };
     if (closed) return { state: "over", checkout: null };
     if (!attempt) return { state: "none", checkout: null };
+    if (attempt.timeUp) return { state: "expired", checkout: null };
     if (attempt.stage !== "OPEN") return { state: STRIPE_STATE[attempt.stage], checkout: null };
     const { expiresAt } = attempt;
     return {
@@ -105,7 +120,13 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
       const text = await request.text();
       const body = text ? (JSON.parse(text) as { checkout?: CheckoutKind }) : undefined;
       starts.push(body);
-      if (paid || closed) {
+      if (attempt?.timeUp && body?.checkout === "in_app") {
+        if (attempt.stage === "PROCESSING") {
+          return refuse(onlinePaymentErrors.billPayingOnline);
+        }
+        settle();
+      }
+      if (paid || closed || attempt?.timeUp) {
         return refuse(onlinePaymentErrors.unavailable);
       }
       const current = start(body?.checkout ?? "hosted");
@@ -121,11 +142,7 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
       if (attempt?.stage === "PROCESSING") {
         return refuse(onlinePaymentErrors.billPayingOnline);
       }
-      // Stripe is asked first, and a payment it has taken is recorded: the bill is open again then, and paid.
-      if (attempt?.stage === "FINISHED") {
-        recordPayment();
-      }
-      attempt = null;
+      settle();
       return HttpResponse.json({ status: closed ? "closed" : "open" });
     }),
     http.get(apiPaths.receiptToken, () => {
@@ -138,7 +155,7 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
       return attempt ? HttpResponse.json({ status: "PAYING" }, { status: 202 }) : notFound();
     }),
     http.post(apiPaths.fakeStripePay, () => {
-      if (attempt?.stage !== "OPEN") {
+      if (attempt?.stage !== "OPEN" || attempt.timeUp) {
         return HttpResponse.json({ status: "expired" }, { status: 409 });
       }
       change({ stage: "FINISHED" });
@@ -163,8 +180,8 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     /** Staff take cash or a card; a payment that ran is stopped first. */
     payStaff: (method: Exclude<PaymentMethod, "ONLINE"> = "CASH") => recordPayment(method),
     leaveMinutes: (minutes: number) => change({ expiresAt: inMinutes(minutes) }),
-    /** The time to pay has run out, and the bill has yet to open again. */
-    expire: () => change({ stage: "EXPIRED" }),
+    /** The time to pay has run out, and the bill has yet to open again. The server calls it expired, whatever Stripe has. */
+    expire: () => change({ timeUp: true }),
     /** Staff close the table. */
     close: () => {
       attempt = null;

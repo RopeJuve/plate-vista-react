@@ -196,7 +196,62 @@ describe("the time to pay a bill", () => {
 
     expect(await heading("Time to pay ran out")).toHaveFocus();
     expect(fieldsShown()).toBe(false);
-    expect(screen.getByRole("link", { name: "Back to your bill" })).toHaveAttribute("href", "/r/demo/t/qr-table-4");
+    expect(screen.getByRole("button", { name: "Back to your bill" })).toBeInTheDocument();
+  });
+
+  const afterTheTime = async (arrange: (table: ReturnType<typeof mockTable>) => void = () => undefined) => {
+    const table = payingTable();
+    const { user } = openCheckout();
+    await payButton();
+    await wait(50);
+    arrange(table);
+    table.expire();
+    await wait(15_000);
+    await heading("Time to pay ran out");
+    return { ...table, user, goBack: () => user.click(screen.getByRole("button", { name: "Back to your bill" })) };
+  };
+
+  it("leads back to an open bill though Stripe has yet to report that it ran out", async () => {
+    const { goBack, stageNow } = await afterTheTime();
+    await goBack();
+
+    expect(await atTheBill()).toBeInTheDocument();
+    expect(stageNow()).toBe("NONE");
+  });
+
+  it.each([
+    ["went through just before", "finishCheckout"],
+    ["is still processed", "keepProcessing"],
+  ] as const)("says nothing wrong to a guest whose payment %s, and leads to the confirmation", async (_, happen) => {
+    const { goBack } = await afterTheTime((table) => table[happen]());
+    expect(screen.queryByText(/isn't paid/)).not.toBeInTheDocument();
+    await goBack();
+
+    expect(await waitingForReceipt()).toBeInTheDocument();
+  });
+
+  it("can be asked about again when the server can't reach Stripe", async () => {
+    const { goBack, handlers, user } = await afterTheTime();
+    mockCancelOnlinePaymentResponse(onlinePaymentErrors.providerError.status, onlinePaymentErrors.providerError.body);
+    await goBack();
+    await heading("We couldn't check your payment");
+
+    server.use(...handlers);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await atTheBill()).toBeInTheDocument();
+  });
+
+  it("leaves the next payment alone that someone else at the table started since", async () => {
+    const { stop, start, stageNow, cancels, user } = await afterTheTime();
+    stop();
+    start();
+    await wait(15_000);
+    await user.click(await screen.findByRole("link", { name: "Back to your bill" }));
+
+    expect(await atTheBill()).toBeInTheDocument();
+    expect(cancels).toEqual([]);
+    expect(stageNow()).toBe("OPEN");
   });
 
   it("is also what ran out when the bill is open again by the time the page asks", async () => {

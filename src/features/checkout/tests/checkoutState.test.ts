@@ -57,7 +57,7 @@ describe("opening the Checkout", () => {
     expect(after(answered(open(null)))).toEqual({ stage: "hosted", url: "https://pay.test/1" });
   });
 
-  it.each(["confirming", "expired", "paid", "none", "over"] as const)("believes the server when it says %s", (state) => {
+  it.each(["confirming", "paid", "none", "over"] as const)("believes the server when it says %s", (state) => {
     expect(after(closed(state))).toEqual({ stage: state });
   });
 
@@ -127,7 +127,7 @@ describe("fields that don't load", () => {
   });
 
   it("may be those of a payment that is over", () => {
-    expect(after(answered(open()), loadFailed, closed("expired"))).toEqual({ stage: "expired" });
+    expect(after(answered(open()), loadFailed, closed("expired"))).toMatchObject({ stage: "timeUp" });
   });
 
   it("leave the guest unsure when they had pressed pay", () => {
@@ -175,7 +175,6 @@ describe("what happens elsewhere while the page is open", () => {
   });
 
   it("is time running out when the server ended it after that, whatever the phone's clock says", () => {
-    expect(after(...ready, closed("expired"))).toEqual({ stage: "expired" });
     expect(after(...ready, closed("over", "2027-01-02T12:30:02.000Z"))).toEqual({ stage: "expired" });
   });
 
@@ -207,11 +206,11 @@ describe("what happens elsewhere while the page is open", () => {
   it("is not looked for while an answer is on its way, or once there is nothing to pay", () => {
     expect(isWatched(OPENING)).toBe(false);
     expect(isWatched(after(...ready, paying, declined))).toBe(false);
-    expect(isWatched(after(...ready, closed("expired")))).toBe(false);
+    expect(isWatched(after(...ready, ended("expired")))).toBe(false);
   });
 
   it("ignores fields that are gone", () => {
-    expect(after(...ready, closed("expired"), told({ type: "complete" }))).toEqual({ stage: "expired" });
+    expect(after(...ready, ended("expired"), told({ type: "complete" }))).toEqual({ stage: "expired" });
   });
 });
 
@@ -283,6 +282,42 @@ describe("a payment that someone else finished", () => {
   });
 });
 
+describe("a payment whose time is up by the server's clock", () => {
+  const timeUp = after(...ready, closed("expired"));
+  const tried = after(...ready, paying, unclear, closed("expired"));
+  const next = open("secret-2");
+  const another = answered({ ...next, checkout: { ...next.checkout, expiresAt: "2027-01-02T13:10:00.000Z" } } as RunningCheckout);
+
+  it("is not settled: the page keeps asking, and so does going back", () => {
+    expect(timeUp).toMatchObject({ stage: "timeUp" });
+    expect(after(closed("expired"))).toEqual({ stage: "timeUp", seen: null });
+    expect(isWatched(timeUp)).toBe(true);
+    expect(endsByGoingBack(timeUp)).toBe(true);
+    expect(checkoutReducer(timeUp, wentBack)).toMatchObject({ stage: "leaving" });
+    expect(checkoutReducer(timeUp, closed("expired"))).toBe(timeUp);
+  });
+
+  it.each([
+    ["the Pickup is over", closed("over", "2027-01-02T12:31:00.000Z")],
+    ["the bill is open again", ended()],
+    ["someone ended it on their way back", ended("stopped")],
+    ["another payment runs", another],
+  ])("is settled, and still ran out, once %s", (_, event) => {
+    expect(checkoutReducer(timeUp, event)).toEqual({ stage: "expired" });
+  });
+
+  it("is the guest's own once they tried to pay and Stripe has it", () => {
+    expect(checkoutReducer(tried, finished)).toEqual({ stage: "confirming" });
+    expect(checkoutReducer(tried, closed("paid"))).toEqual({ stage: "paid" });
+    expect(checkoutReducer(tried, paidToStaff)).toEqual({ stage: "alreadyPaid" });
+    expect(checkoutReducer(timeUp, closed("paid"))).toEqual({ stage: "alreadyPaid" });
+  });
+
+  it("no longer matters when staff closed the table", () => {
+    expect(checkoutReducer(timeUp, tableClosed)).toEqual({ stage: "over" });
+  });
+});
+
 describe("money that staff took while the guest was paying", () => {
   it("is never this guest's own payment", () => {
     expect(after(...ready, paying, paidToStaff)).toEqual({ stage: "alreadyPaid" });
@@ -345,7 +380,7 @@ describe("going back", () => {
   });
 
   it("just goes back when there is nothing left to end, or ending it was tried", () => {
-    expect(endsByGoingBack(after(closed("expired")))).toBe(false);
+    expect(endsByGoingBack(after(...ready, ended("expired")))).toBe(false);
     expect(endsByGoingBack(after(...ready, closed("paid")))).toBe(false);
     expect(endsByGoingBack(after(...ready, wentBack, cancelAnswered("failed")))).toBe(false);
   });

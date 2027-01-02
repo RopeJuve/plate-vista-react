@@ -14,6 +14,10 @@ type TableCheckoutStoppedProps = {
 };
 
 const TEXTS: StoppedTexts = {
+  timeUp: {
+    title: "Time to pay ran out",
+    text: "Going back checks first whether a payment went through. If none did, you can order more or pay again.",
+  },
   expired: {
     title: "Time to pay ran out",
     text: "The bill isn't paid. Go back to it to order more or to pay again.",

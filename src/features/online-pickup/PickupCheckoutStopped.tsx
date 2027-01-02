@@ -16,6 +16,10 @@ type PickupCheckoutStoppedProps = {
 };
 
 const TEXTS: StoppedTexts<PickupStopped> = {
+  timeUp: {
+    title: "Time to pay ran out",
+    text: "Going back checks first whether a payment went through. If none did, your cart is still here and you can pay again.",
+  },
   expired: {
     title: "Time to pay ran out",
     text: "Nothing was ordered. Your cart is still here, so you can go back and pay again.",

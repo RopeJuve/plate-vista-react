@@ -113,7 +113,9 @@ describe("opening or coming back to the Checkout", () => {
     openCheckout(pickupToken);
 
     expect(await screen.findByRole("heading", { name: "Time to pay ran out" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to your order" })).toHaveAttribute("href", "/r/pizza-eck/pickup");
+    expect(screen.getByRole("button", { name: "Back to your order" })).toBeInTheDocument();
+    // They may come back from their bank, where they did pay.
+    expect(screen.queryByText(/Nothing was ordered/)).not.toBeInTheDocument();
   });
 
   it("says when there is no such order, or nothing to pay", async () => {

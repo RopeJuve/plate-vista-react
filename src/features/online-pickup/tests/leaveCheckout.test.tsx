@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,23 @@ const backButton = () => screen.findByRole("button", { name: "Back to your order
 const atOrder = () => waitFor(() => expect(window.location.pathname).toBe("/r/pizza-eck/pickup"), { timeout: 5000 });
 const browserBack = () => act(() => window.history.back());
 
+const openApp = (path: string) => {
+  window.history.pushState({}, "", path);
+  render(
+    <ContextProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ContextProvider>
+  );
+  return userEvent.setup();
+};
+
+const payFromCart = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: /^Open cart, 2 items/ }, { timeout: 5000 }));
+  await user.click(screen.getByRole("button", { name: /^Pay / }));
+};
+
 /** Two slices for Mira, from the cart to the Checkout as a guest gets there. */
 const goToCheckout = async (arrivedAt = "Pay for your order") => {
   const restaurant = mockOnlinePickups();
@@ -26,17 +43,8 @@ const goToCheckout = async (arrivedAt = "Pay for your order") => {
     JSON.stringify([{ productId: margherita._id, quantity: 2, notes: "Extra hot" }])
   );
   localStorage.setItem("pickup:pizza-eck", JSON.stringify({ guestName: "Mira" }));
-  window.history.pushState({}, "", "/r/pizza-eck/pickup");
-  render(
-    <ContextProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </ContextProvider>
-  );
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: /^Open cart, 2 items/ }, { timeout: 5000 }));
-  await user.click(screen.getByRole("button", { name: /^Pay / }));
+  const user = openApp("/r/pizza-eck/pickup");
+  await payFromCart(user);
   await heading(arrivedAt);
   const [{ pickupToken }] = restaurant.pickups();
   return { ...restaurant, user, pickupToken, stateNow: () => restaurant.pickups()[0].state };
@@ -116,6 +124,53 @@ describe.each([
   });
 });
 
+/** The guest looks at the page again once their time to pay is over. */
+const timeRunsOut = async ({ expire, pickupToken }: Awaited<ReturnType<typeof goToCheckout>>) => {
+  expire(pickupToken);
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await heading("Time to pay ran out");
+};
+
+/** From the restaurant's QR code, so without the Checkout's own way back. */
+const payTheSameCartAgain = async () => {
+  cleanup();
+  await payFromCart(openApp("/r/pizza-eck/pickup"));
+};
+
+describe("paying the same cart again after the time ran out", () => {
+  it("leads to the order when the first payment had gone through", async () => {
+    const checkout = await goToCheckout();
+    checkout.finishCheckout(checkout.pickupToken);
+    await timeRunsOut(checkout);
+
+    await payTheSameCartAgain();
+
+    expect(await heading("Pickup 47")).toBeInTheDocument();
+    expect(checkout.pickups()).toHaveLength(1);
+  });
+
+  it("doesn't start another payment while the first is still processed", async () => {
+    const checkout = await goToCheckout();
+    checkout.keepProcessing(checkout.pickupToken);
+    await timeRunsOut(checkout);
+
+    await payTheSameCartAgain();
+
+    expect(await screen.findByRole("link", { name: "See your order" })).toBeInTheDocument();
+    expect(checkout.pickups()).toHaveLength(1);
+  });
+
+  it("starts a new payment by itself when the first was never made", async () => {
+    const checkout = await goToCheckout();
+    await timeRunsOut(checkout);
+
+    await payTheSameCartAgain();
+
+    await heading("Pay for your order");
+    expect(checkout.pickups().map(({ state }) => state)).toEqual(["CLOSED", "UNPAID"]);
+  });
+});
+
 describe("going back from the Checkout", () => {
   it("is possible while a payment is under way, and its outcome is the server's to say", async () => {
     const checkout = await goToCheckout();
@@ -156,22 +211,26 @@ describe("going back from the Checkout", () => {
     expect(await heading("Your payment was refunded")).toBeInTheDocument();
   });
 
-  it("with the browser after the time ran out needs nothing from the server", async () => {
+  it.each([
+    ["the page's own button", async (user: ReturnType<typeof userEvent.setup>) => user.click(await backButton())],
+    ["the browser", async () => browserBack()],
+  ])("after the time ran out with %s finds the payment that went through", async (_, goBack) => {
     const checkout = await goToCheckout();
-    const cancelled = vi.fn();
-    server.use(
-      http.post(apiPaths.cancelPickup, () => {
-        cancelled();
-        return HttpResponse.json({ paid: false, latePaymentRefund: null });
-      })
-    );
-    checkout.expire(checkout.pickupToken);
-    act(() => void document.dispatchEvent(new Event("visibilitychange")));
-    await heading("Time to pay ran out");
+    checkout.finishCheckout(checkout.pickupToken);
+    await timeRunsOut(checkout);
 
-    browserBack();
+    await goBack(checkout.user);
 
-    await atOrder();
-    expect(cancelled).not.toHaveBeenCalled();
+    expect(await heading("Pickup 47")).toBeInTheDocument();
+  });
+
+  it("after the time ran out ends the payment nobody made, and keeps the cart", async () => {
+    const checkout = await goToCheckout();
+    await timeRunsOut(checkout);
+
+    await checkout.user.click(await backButton());
+
+    await expectCartKept(checkout.user);
+    expect(checkout.stateNow()).toBe("CLOSED");
   });
 });
