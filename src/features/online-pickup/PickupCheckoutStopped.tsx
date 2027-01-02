@@ -1,17 +1,21 @@
-import CheckoutStopped, { type StoppedState, type StoppedTexts } from "../checkout/CheckoutStopped";
+import CheckoutStopped from "../checkout/CheckoutStopped";
+import { messageFor, type StoppedState, type StoppedTexts } from "../checkout/stoppedMessage";
 import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicProfile";
 import { pickupOrderPath, pickupStatusPath } from "./guestPickupPaths";
+
+/** The others only happen to a bill that several people can settle. */
+type PickupStopped = Exclude<StoppedState, { stage: "beingConfirmed" | "settling" | "paymentFailed" }>;
 
 type PickupCheckoutStoppedProps = {
   slug: string;
   pickupToken: string;
   profile: PublicProfileState;
-  state: StoppedState;
+  state: PickupStopped;
   onRetry: () => void;
   onBack: () => void;
 };
 
-const TEXTS: StoppedTexts = {
+const TEXTS: StoppedTexts<PickupStopped> = {
   expired: {
     title: "Time to pay ran out",
     text: "Nothing was ordered. Your cart is still here, so you can go back and pay again.",
@@ -43,10 +47,11 @@ const TEXTS: StoppedTexts = {
 };
 
 /** A Pickup's Checkout when the guest can't pay on it now: what that means for their order. */
-const PickupCheckoutStopped = ({ slug, pickupToken, ...page }: PickupCheckoutStoppedProps) => (
+const PickupCheckoutStopped = ({ slug, pickupToken, state, ...page }: PickupCheckoutStoppedProps) => (
   <CheckoutStopped
     {...page}
-    texts={TEXTS}
+    state={state}
+    message={messageFor(TEXTS, state)}
     back={{ label: "Back to your order", to: pickupOrderPath(slug) }}
     paid={{ label: "See your order", to: pickupStatusPath(slug, pickupToken) }}
   />

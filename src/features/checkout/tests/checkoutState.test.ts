@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutReducer,
   endsByGoingBack,
+  hearsNews,
   isWatched,
   needsAnswer,
   OPENING,
   type CheckoutEvent,
   type CheckoutState,
   type CancelOutcome,
+  type PaymentEnd,
 } from "../checkoutState";
 import type { PaymentReport } from "../paymentReport";
 import type { RunningCheckout } from "../types";
@@ -149,7 +151,6 @@ describe("what happens elsewhere while the page is open", () => {
 
   it("takes the fields away when it was paid", () => {
     expect(after(...ready, closed("paid"))).toEqual({ stage: "alreadyPaid" });
-    expect(after(...ready, closed("confirming"))).toEqual({ stage: "confirming" });
   });
 
   it("keeps the receipt that came with the answer", () => {
@@ -211,6 +212,105 @@ describe("what happens elsewhere while the page is open", () => {
 
   it("ignores fields that are gone", () => {
     expect(after(...ready, closed("expired"), told({ type: "complete" }))).toEqual({ stage: "expired" });
+  });
+});
+
+/** What the table's Checkout answers once its bill is open again, and the phone's time then. */
+const ended = (endedBy?: PaymentEnd, at = "12:10:00"): CheckoutEvent => ({
+  type: "answered",
+  running: { state: "none", checkout: null },
+  slip,
+  endedAt: `2027-01-02T${at}.000Z`,
+  endedBy,
+});
+const finished = closed("confirming");
+const paidToStaff: CheckoutEvent = { ...closed("paid"), paidToStaff: true } as CheckoutEvent;
+const tableClosed: CheckoutEvent = { ...closed("over"), visitOver: true } as CheckoutEvent;
+
+describe("how a payment ended, as the server tells it", () => {
+  it.each([
+    ["stopped", "stopped"],
+    ["expired", "expired"],
+    ["failed", "paymentFailed"],
+  ] as const)("%s, whatever the phone's clock says", (endedBy, stage) => {
+    expect(after(...ready, ended(endedBy, "12:10:00"))).toEqual({ stage });
+    expect(after(...ready, ended(endedBy, "12:31:00"))).toEqual({ stage });
+  });
+
+  it("waits a moment when staff took over, as their payment or the closed table comes right after", () => {
+    const settling = after(...ready, ended("staff"));
+    expect(settling).toMatchObject({ stage: "settling" });
+    expect(isWatched(settling)).toBe(true);
+    expect(endsByGoingBack(settling)).toBe(false);
+
+    expect(checkoutReducer(settling, paidToStaff)).toEqual({ stage: "alreadyPaid" });
+    expect(checkoutReducer(settling, tableClosed)).toEqual({ stage: "over" });
+    expect(checkoutReducer(settling, ended("staff", "12:10:02"))).toBe(settling);
+    expect(checkoutReducer(settling, ended("staff", "12:10:09"))).toEqual({ stage: "stopped" });
+  });
+
+  it("was this guest's own doing when they went back and only the answer got lost", () => {
+    const notCancelled = after(...ready, wentBack, cancelAnswered("failed"));
+    expect(hearsNews(notCancelled)).toBe(true);
+
+    expect(checkoutReducer(notCancelled, ended("stopped"))).toEqual({ stage: "cancelled" });
+    expect(checkoutReducer(notCancelled, answered(open()))).toBe(notCancelled);
+  });
+});
+
+describe("a payment that someone else finished", () => {
+  const beingConfirmed = after(...ready, finished);
+
+  it("is not this guest's own, and not paid yet", () => {
+    expect(beingConfirmed).toMatchObject({ stage: "beingConfirmed" });
+    expect(isWatched(beingConfirmed)).toBe(true);
+    expect(endsByGoingBack(beingConfirmed)).toBe(false);
+    expect(checkoutReducer(beingConfirmed, closed("paid"))).toEqual({ stage: "alreadyPaid" });
+  });
+
+  it("is this guest's own once they tried to pay", () => {
+    expect(after(...ready, paying, finished)).toEqual({ stage: "confirming" });
+  });
+
+  it("stays finished while the server can't ask Stripe and calls it open or expired", () => {
+    expect(checkoutReducer(beingConfirmed, answered(open()))).toBe(beingConfirmed);
+    expect(checkoutReducer(beingConfirmed, closed("expired"))).toBe(beingConfirmed);
+  });
+
+  it("didn't go through when the bill is open again, also when nobody says why", () => {
+    expect(checkoutReducer(beingConfirmed, ended("failed"))).toEqual({ stage: "paymentFailed" });
+    expect(checkoutReducer(beingConfirmed, ended())).toEqual({ stage: "paymentFailed" });
+  });
+});
+
+describe("money that staff took while the guest was paying", () => {
+  it("is never this guest's own payment", () => {
+    expect(after(...ready, paying, paidToStaff)).toEqual({ stage: "alreadyPaid" });
+  });
+});
+
+describe("news once the page has said that the payment is over", () => {
+  it.each([
+    ["stopped", after(...ready, ended("stopped"))],
+    ["expired", after(...ready, ended("expired"))],
+    ["paymentFailed", after(...ready, ended("failed"))],
+    ["none", after(closed("none"))],
+  ])("%s: only a paid bill or a closed table changes it", (_, state) => {
+    expect(hearsNews(state)).toBe(true);
+    expect(isWatched(state)).toBe(false);
+
+    expect(checkoutReducer(state, closed("paid"))).toEqual({ stage: "alreadyPaid" });
+    expect(checkoutReducer(state, tableClosed)).toEqual({ stage: "over" });
+    for (const event of [answered(open("secret-2")), finished, ended("staff"), ended("expired"), closed("over")]) {
+      expect(checkoutReducer(state, event)).toBe(state);
+    }
+  });
+
+  it("leaves fields that didn't load alone while the same payment runs", () => {
+    const notLoaded = after(answered(open()), loadFailed, answered(open()));
+    expect(hearsNews(notLoaded)).toBe(true);
+    expect(checkoutReducer(notLoaded, answered(open()))).toBe(notLoaded);
+    expect(checkoutReducer(notLoaded, closed("paid"))).toEqual({ stage: "alreadyPaid" });
   });
 });
 

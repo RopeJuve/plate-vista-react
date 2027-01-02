@@ -61,8 +61,12 @@ const PickupCheckout = ({ slug, pickupToken, profile }: PickupCheckoutProps) => 
     case "cancelled":
       return <Navigate to={pickupOrderPath(slug)} replace />;
     case "confirming":
+    case "beingConfirmed":
+    case "settling":
+    case "paymentFailed":
     case "paid":
     case "over":
+      // The Pickup's own page says how it stands, and follows it.
       return <Navigate to={pickupStatusPath(slug, pickupToken)} replace />;
     case "hosted":
       return <HostedCheckout url={state.url} profile={profile} />;

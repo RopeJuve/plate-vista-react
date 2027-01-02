@@ -1,4 +1,5 @@
-import CheckoutStopped, { type StoppedState, type StoppedTexts } from "../checkout/CheckoutStopped";
+import CheckoutStopped from "../checkout/CheckoutStopped";
+import { messageFor, type StoppedState, type StoppedTexts } from "../checkout/stoppedMessage";
 import { guestTablePath, paymentReturnPath, SHOW_BILL } from "../guest-ordering/guestTablePaths";
 import type { GuestSession } from "../guest-ordering/types";
 import { receiptPath } from "../payments/billPayment";
@@ -25,6 +26,18 @@ const TEXTS: StoppedTexts = {
     title: "This bill is already paid",
     text: "It was paid in the meantime, so you don't need to pay again.",
   },
+  beingConfirmed: {
+    title: "This bill is being paid",
+    text: "The payment is being confirmed, so there is nothing for you to pay now. This page changes when it's done.",
+  },
+  settling: {
+    title: "Checking your bill…",
+    text: "The staff have taken over the bill, so it can't be paid here now. This only takes a moment.",
+  },
+  paymentFailed: {
+    title: "The payment didn't go through",
+    text: "The bill isn't paid. Go back to it to pay again or to order more.",
+  },
   none: {
     title: "There is no payment to continue",
     text: "Nobody is paying this bill online right now. Go back to it to pay or to order more.",
@@ -48,7 +61,7 @@ const TableCheckoutStopped = ({ session, state, ...page }: TableCheckoutStoppedP
   <CheckoutStopped
     {...page}
     state={state}
-    texts={TEXTS}
+    message={messageFor(TEXTS, state)}
     back={{ label: "Back to your bill", to: guestTablePath(session), state: SHOW_BILL }}
     paid={{
       label: "See the receipt",

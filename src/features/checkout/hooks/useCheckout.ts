@@ -15,6 +15,8 @@ type CheckoutRequests = {
   read: (signal: AbortSignal) => Promise<CheckoutAnswer>;
   /** Asks the server to cancel the payment, and says where that leaves it. Never rejects, and is safe to repeat. */
   cancel: () => Promise<CancelOutcome>;
+  /** Goes up when something happened elsewhere that may have changed the payment: the server is asked at once. */
+  news?: number;
 };
 
 /**
@@ -22,11 +24,11 @@ type CheckoutRequests = {
  * function between renders. Only `goBack`, which the browser's own way back calls too, cancels anything:
  * opening, reloading or returning to the page never does.
  */
-export const useCheckout = ({ read, cancel }: CheckoutRequests) => {
+export const useCheckout = ({ read, cancel, news }: CheckoutRequests) => {
   const [state, dispatch] = useReducer(checkoutReducer, OPENING);
   const leaving = state.stage === "leaving";
 
-  useRunningCheckout(state, dispatch, read);
+  useRunningCheckout(state, dispatch, read, news);
 
   useEffect(() => {
     if (!leaving) {
