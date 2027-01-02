@@ -288,6 +288,7 @@ describe("going back from a table's Checkout", () => {
     const table = payingTable();
     const { user } = openCheckout();
     await payButton();
+    await wait(50);
     arrange(table);
     await user.click(screen.getByRole("button", { name: "Back to your bill" }));
     return { ...table, user };

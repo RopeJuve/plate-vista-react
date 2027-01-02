@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { CheckoutKind, RunningCheckout, StripeFields } from "../../features/checkout/types";
-import type { OnlinePaymentStart } from "../../shared/api/payments";
+import type { OnlinePaymentStart, PaymentMethod } from "../../shared/api/payments";
 import type { Order, SessionBill } from "../../shared/realtime/protocol";
 import { SESSION_ID, unpaidBill } from "../fixtures/bill";
 import { onlinePaymentErrors } from "../fixtures/onlinePayments";
@@ -44,13 +44,13 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     .reduce((sum, order) => sum + order.totalCents, 0);
   let attempt: MockAttempt | null = null;
   let started = 0;
-  let paid = false;
+  let paid: PaymentMethod | null = null;
   let closed = false;
   const starts: unknown[] = [];
   const cancels: (string | null)[] = [];
 
-  const recordPayment = () => {
-    paid = true;
+  const recordPayment = (method: PaymentMethod = "ONLINE") => {
+    paid = method;
     attempt = null;
   };
   const start = (kind: CheckoutKind): MockAttempt =>
@@ -66,7 +66,7 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     session: { ...unpaidBill.session, status: closed ? "closed" : attempt ? "paying" : "open" },
     orders: orders.filter(({ status }) => status !== "cancelled"),
     totalCents,
-    payment: paid ? { ...payment, method: "ONLINE", amountCents: totalCents } : null,
+    payment: paid ? { ...payment, method: paid, amountCents: totalCents } : null,
     canPayOnline: !attempt && !paid && !closed,
   });
 
@@ -158,8 +158,10 @@ export const mockTableBill = ({ orders = unpaidBill.orders }: { orders?: Order[]
     stop: () => void (attempt = null),
     finishCheckout: () => change({ stage: "FINISHED" }),
     keepProcessing: () => change({ stage: "PROCESSING" }),
-    /** Stripe's word for the payment arrives, or staff take cash or a card. */
-    markPaid: recordPayment,
+    /** Stripe's word for the payment arrives. */
+    markPaid: () => recordPayment(),
+    /** Staff take cash or a card; a payment that ran is stopped first. */
+    payStaff: (method: Exclude<PaymentMethod, "ONLINE"> = "CASH") => recordPayment(method),
     leaveMinutes: (minutes: number) => change({ expiresAt: inMinutes(minutes) }),
     /** The time to pay has run out, and the bill has yet to open again. */
     expire: () => change({ stage: "EXPIRED" }),

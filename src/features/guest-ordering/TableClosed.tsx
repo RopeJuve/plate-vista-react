@@ -9,10 +9,13 @@ const TableClosed = ({
   sessionId,
   qrCode,
   profile,
+  takesFocus,
 }: {
   sessionId: string;
   qrCode: string;
   profile: PublicProfileState;
+  /** It took the place of what the guest was using, so whoever listens or uses a keyboard goes on from here. */
+  takesFocus?: boolean;
 }) => {
   const { disconnect } = useRealtime();
 
@@ -21,7 +24,7 @@ const TableClosed = ({
     disconnect();
   }, [disconnect, qrCode, sessionId]);
 
-  return <ThankYou sessionId={sessionId} profile={profile} />;
+  return <ThankYou takesFocus={takesFocus} sessionId={sessionId} profile={profile} />;
 };
 
 export default TableClosed;

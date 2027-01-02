@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Chit } from "../../Components/rail";
 import { fetchBill } from "../../shared/api/bill";
 import { formatCents } from "../../shared/money/formatCents";
@@ -9,10 +9,25 @@ import type { PublicProfileState } from "../restaurant-profile/hooks/usePublicPr
 import { mergeBillLines } from "./billLines";
 import { useGuestAuth } from "./GuestAuthContext";
 
-export const ThankYou = ({ sessionId, profile }: { sessionId?: string; profile?: PublicProfileState }) => {
+export const ThankYou = ({
+  sessionId,
+  profile,
+  takesFocus = false,
+}: {
+  sessionId?: string;
+  profile?: PublicProfileState;
+  takesFocus?: boolean;
+}) => {
+  const heading = useRef<HTMLHeadingElement>(null);
   const { session } = useGuestAuth();
   const token = session?.token;
   const [bill, setBill] = useState<SessionBill | null>(null);
+
+  useLayoutEffect(() => {
+    if (takesFocus) {
+      heading.current?.focus();
+    }
+  }, [takesFocus]);
 
   useEffect(() => {
     if (!sessionId || !token) {
@@ -39,9 +54,16 @@ export const ThankYou = ({ sessionId, profile }: { sessionId?: string; profile?:
         <RestaurantLogo state={profile} />
       </div>
       <Chit printed lift="paper" className="w-[calc(100%-3rem)] max-w-sm" innerClassName="bg-white px-6 pt-8 text-center">
-        <h1 className="text-4xl font-black tracking-[-0.03em]">Thank you</h1>
+        <h1
+          ref={heading}
+          tabIndex={takesFocus ? -1 : undefined}
+          aria-describedby={takesFocus ? "table-closed" : undefined}
+          className="text-4xl font-black tracking-[-0.03em] outline-none"
+        >
+          Thank you
+        </h1>
         <div className="perf my-5" />
-        <p className="text-ink-soft">This table is closed. Ask the staff if you need anything else.</p>
+        <p id="table-closed" className="text-ink-soft">This table is closed. Ask the staff if you need anything else.</p>
         {bill && lines.length > 0 && (
           <section aria-label="Your bill" className="mt-6 text-left">
             <ul className="space-y-1.5 text-sm">
