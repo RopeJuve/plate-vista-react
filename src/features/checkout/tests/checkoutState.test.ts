@@ -152,6 +152,18 @@ describe("what happens elsewhere while the page is open", () => {
     expect(after(...ready, closed("confirming"))).toEqual({ stage: "confirming" });
   });
 
+  it("keeps the receipt that came with the answer", () => {
+    const paid: CheckoutEvent = {
+      type: "answered",
+      running: { state: "paid", checkout: null },
+      slip,
+      endedAt: null,
+      receiptToken: "receipt-1",
+    };
+    expect(after(...ready, paid)).toEqual({ stage: "alreadyPaid", receiptToken: "receipt-1" });
+    expect(after(paid)).toEqual({ stage: "paid", receiptToken: "receipt-1" });
+  });
+
   it("is not told apart from the guest's own try", () => {
     expect(after(...ready, paying, closed("paid"))).toEqual({ stage: "paid" });
     expect(after(...ready, paying, unclear, readFailed, closed("paid"))).toEqual({ stage: "paid" });
@@ -164,6 +176,16 @@ describe("what happens elsewhere while the page is open", () => {
   it("is time running out when the server ended it after that, whatever the phone's clock says", () => {
     expect(after(...ready, closed("expired"))).toEqual({ stage: "expired" });
     expect(after(...ready, closed("over", "2027-01-02T12:30:02.000Z"))).toEqual({ stage: "expired" });
+  });
+
+  it("ends like a Pickup that is over when a table's bill is open again", () => {
+    expect(after(...ready, closed("none", "2027-01-02T12:10:00.000Z"))).toEqual({ stage: "stopped" });
+    expect(after(...ready, closed("none", "2027-01-02T12:30:02.000Z"))).toEqual({ stage: "expired" });
+    expect(after(closed("none", "2027-01-02T12:10:00.000Z"))).toEqual({ stage: "none" });
+  });
+
+  it("is over without a word about the payment when staff closed the table", () => {
+    expect(after(...ready, closed("over"))).toEqual({ stage: "over" });
   });
 
   it("no longer matters once Stripe's fields are done", () => {

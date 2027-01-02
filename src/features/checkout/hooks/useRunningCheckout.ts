@@ -3,6 +3,9 @@ import { errorAnswer } from "../../../shared/api/errorAnswer";
 import { isWatched, needsAnswer, payableUntil, type CheckoutAnswer, type CheckoutEvent, type CheckoutState } from "../checkoutState";
 import { nextLookMs } from "../timeToPay";
 
+/** There is nothing behind this address for this guest: no such payment, or a table token that ran out. */
+const isUnknown = (status?: number) => status === 404 || status === 401;
+
 /**
  * Asks the server where the payment stands: at once when the page can't go on without knowing, and
  * otherwise from time to time, when the time is up, and when the guest or their connection is back.
@@ -24,7 +27,7 @@ export const useRunningCheckout = (
     const settle = (event: CheckoutEvent) => !controller.signal.aborted && dispatch(event);
     read(controller.signal).then(
       (answer) => settle({ type: "answered", ...answer }),
-      (error) => settle({ type: "readFailed", notFound: errorAnswer(error)?.status === 404 })
+      (error) => settle({ type: "readFailed", notFound: isUnknown(errorAnswer(error)?.status) })
     );
     return () => controller.abort();
   }, [asking, dispatch, read]);

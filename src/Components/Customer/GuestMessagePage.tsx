@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { PlateMark } from "../rail";
 import GuestFooter from "../../features/restaurant-profile/GuestFooter";
 import RestaurantLogo from "../../features/restaurant-profile/RestaurantLogo";
@@ -26,8 +26,8 @@ const GuestMessagePage = ({
   const heading = useRef<HTMLHeadingElement>(null);
   const textId = useId();
 
-  // Also when one message follows another.
-  useEffect(() => {
+  // Before anyone hears or sees the page. Also when one message follows another.
+  useLayoutEffect(() => {
     if (takesFocus) {
       heading.current?.focus();
     }

@@ -33,9 +33,10 @@ export type CheckoutState =
   /** It was started on Stripe's hosted page, and goes on there. */
   | { stage: "hosted"; url: string }
   | { stage: "confirming" }
-  | { stage: "paid" }
+  /** `receiptToken`: of a table's bill, when it was read along. */
+  | { stage: "paid"; receiptToken?: string }
   /** Paid by someone else, or in another tab, while the guest had the fields in front of them. */
-  | { stage: "alreadyPaid" }
+  | { stage: "alreadyPaid"; receiptToken?: string }
   | { stage: "expired" }
   /** Cancelled by someone else, or in another tab, while the guest had the fields in front of them. */
   | { stage: "stopped" }
@@ -54,8 +55,13 @@ export type CheckoutState =
 export type CheckoutAnswer = {
   running: RunningCheckout;
   slip: CheckoutSlipContent;
-  /** When the server ended what was to be paid, if it did. */
+  /**
+   * When what this guest was paying ended, for telling a stopped payment from one whose time ran out.
+   * Null when it is not over, or when that makes no difference to where the guest goes.
+   */
   endedAt: string | null;
+  /** The receipt of a paid bill. A Pickup has its own page instead. */
+  receiptToken?: string;
 };
 
 /** What the server made of a guest going back. `failed`: it didn't say. */
@@ -86,16 +92,16 @@ const seenOf = (state: CheckoutState): Seen => {
   return "seen" in state ? state.seen : null;
 };
 
-/** Both times are the server's, so the phone's clock has no say in it. */
-const timeRanOut = (expiresAt: string, endedAt: string | null) =>
-  endedAt !== null && Date.parse(endedAt) >= Date.parse(expiresAt) - ROUNDING_MS;
+const timeRanOut = (expiresAt: string, endedAt: string) =>
+  Date.parse(endedAt) >= Date.parse(expiresAt) - ROUNDING_MS;
 
-const answered = (state: CheckoutState, { running, slip, endedAt }: CheckoutAnswer): CheckoutState => {
+const answered = (state: CheckoutState, { running, slip, endedAt, receiptToken }: CheckoutAnswer): CheckoutState => {
   const seen = seenOf(state);
   if (running.state === "paid") {
-    return { stage: seen && !seen.tried ? "alreadyPaid" : "paid" };
+    return { stage: seen && !seen.tried ? "alreadyPaid" : "paid", ...(receiptToken && { receiptToken }) };
   }
-  if (running.state === "over" && seen) {
+  // A Pickup is over then; a table's bill is open again, with no payment running.
+  if ((running.state === "over" || running.state === "none") && seen && endedAt) {
     return { stage: timeRanOut(seen.expiresAt, endedAt) ? "expired" : "stopped" };
   }
   if (running.state !== "open") {
