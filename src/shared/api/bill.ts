@@ -1,7 +1,6 @@
-import axios from "axios";
-import { plateVistaConfig } from "../../Config/plateVista.config";
 import type { SessionBill } from "../realtime/protocol";
 import api from "./client";
+import { guestRequest } from "./guestRequest";
 
 /**
  * `GET /sessions/:sessionId/bill`. Works for open and closed tables.
@@ -18,10 +17,5 @@ export const fetchBill = async (
     const { data } = await api.get<SessionBill>(path, options);
     return data;
   }
-  const base = String(plateVistaConfig.VITE_VERCEL_API_URL || "").replace(/\/$/, "");
-  const { data } = await axios.get<SessionBill>(`${base}${path}`, {
-    ...options,
-    headers: { Authorization: `Bearer ${guestToken}` },
-  });
-  return data;
+  return (await guestRequest<SessionBill>(path, guestToken, options)).data;
 };

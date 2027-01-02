@@ -1,6 +1,5 @@
-import axios from "axios";
-import { plateVistaConfig } from "../../Config/plateVista.config";
 import api from "./client";
+import { guestRequest } from "./guestRequest";
 
 const readTicket = (data: unknown) => {
   const ticket = (data as { ticket?: unknown } | null)?.ticket;
@@ -22,11 +21,6 @@ export const fetchWsTicket = async (guestToken?: string): Promise<string> => {
     const { data } = await api.post("/ws-ticket", {});
     return readTicket(data);
   }
-  const base = String(plateVistaConfig.VITE_VERCEL_API_URL || "").replace(/\/$/, "");
-  const { data } = await axios.post(
-    `${base}/ws-ticket`,
-    {},
-    { headers: { Authorization: `Bearer ${guestToken}` } }
-  );
+  const { data } = await guestRequest("/ws-ticket", guestToken, { method: "POST", data: {} });
   return readTicket(data);
 };
