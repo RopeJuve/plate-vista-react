@@ -22,7 +22,10 @@ export const apiPaths = {
   startPickup: "*/r/:slug/pickups",
   pickupStatus: "*/pickups/:pickupToken",
   pickupGuestToken: "*/pickups/:pickupToken/guest-token",
+  pickupCheckout: "*/pickups/:pickupToken/checkout",
   cancelPickup: "*/pickups/:pickupToken/cancel",
+  /** Not the API's: what `FakePaymentFields` asks in place of Stripe, as on the API's full-stack test server. */
+  fakeStripePay: "*/__e2e/checkout/:checkoutId/pay",
   tse: "*/tse",
   tseSetup: "*/tse/setup",
   tseFailed: "*/tse/failed",

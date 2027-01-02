@@ -18,8 +18,45 @@ const mswDevWorker = (): Plugin => ({
   },
 });
 
+/**
+ * `VITE_FAKE_PAYMENT_FIELDS=true npm run dev` shows `src/mocks/FakePaymentFields` where Stripe's fields
+ * would be, and so does `VITE_USE_MOCKS=true`, as no Stripe knows the payments of the mocks. Only the dev
+ * server does this: whatever a build is given, it has Stripe's own fields.
+ */
+const fakePaymentFields = (): Plugin => {
+  let wanted = false;
+  return {
+    name: "fake-payment-fields",
+    apply: "serve",
+    enforce: "pre",
+    configResolved({ env }) {
+      wanted = env.VITE_FAKE_PAYMENT_FIELDS === "true" || env.VITE_USE_MOCKS === "true";
+    },
+    resolveId(source) {
+      return wanted && source.endsWith("/StripePaymentFields")
+        ? path.resolve(__dirname, "src/mocks/FakePaymentFields.tsx")
+        : null;
+    },
+  };
+};
+
+/** Stops a build that would ship anything of `src/mocks/`, such as payment fields that take no payment. */
+const noMocksInBuild = (): Plugin => ({
+  name: "no-mocks-in-build",
+  apply: "build",
+  generateBundle(_, bundle) {
+    const mocks = path.resolve(__dirname, "src/mocks") + path.sep;
+    for (const chunk of Object.values(bundle)) {
+      const shipped = chunk.type === "chunk" && Object.keys(chunk.modules).find((id) => path.normalize(id).startsWith(mocks));
+      if (shipped) {
+        this.error(`${shipped} is for development and tests, and can't be part of a build.`);
+      }
+    }
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), mswDevWorker()],
+  plugins: [react(), mswDevWorker(), fakePaymentFields(), noMocksInBuild()],
   resolve: {
     // More specific aliases must come first. Linux/Netlify is case-sensitive:
     // `@/components` lives on disk as `src/Components`.

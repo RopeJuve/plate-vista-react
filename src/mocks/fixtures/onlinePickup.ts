@@ -62,6 +62,11 @@ export const startPickupErrors = {
     code: "PAYMENT_PROVIDER_ERROR",
     message: "The payment provider could not start the online payment",
   }),
+  /** Only for `checkout: "in_app"`. */
+  stripeNotConfigured: error(503, {
+    code: "STRIPE_NOT_CONFIGURED",
+    message: "Online payments are not configured on this server",
+  }),
   rateLimited: error(429, {
     code: "RATE_LIMITED",
     message: "Too many orders were started from here, please try again later",
