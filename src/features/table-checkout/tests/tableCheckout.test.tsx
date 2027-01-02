@@ -388,5 +388,5 @@ it("goes on with a payment that runs on the hosted page", async () => {
   openCheckout();
 
   await waitFor(() => expect(assign).toHaveBeenCalledWith(HOSTED_URL));
-  expect(screen.getByRole("link", { name: "Open the payment page" })).toHaveAttribute("href", HOSTED_URL);
+  expect(screen.getByRole("link", { name: "Open your payment" })).toHaveAttribute("href", HOSTED_URL);
 });

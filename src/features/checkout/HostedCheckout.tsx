@@ -9,12 +9,12 @@ const HostedCheckout = ({ url, profile }: { url: string; profile: PublicProfileS
   return (
     <GuestMessagePage
       profile={profile}
-      title="Opening the payment page…"
+      title="Opening your payment…"
       text="This only takes a moment."
       // For a guest who comes back here, and finds the page as they left it.
       action={
         <a href={url} className="inline-flex h-11 items-center px-3 text-sm font-semibold underline underline-offset-4">
-          Open the payment page
+          Open your payment
         </a>
       }
     />

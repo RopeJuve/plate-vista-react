@@ -234,7 +234,7 @@ describe("one cart, one order", () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(starts).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Opening the payment page…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Opening your payment…" })).toBeDisabled();
   });
 
   it("finds the same Pickup again when the answer was lost", async () => {

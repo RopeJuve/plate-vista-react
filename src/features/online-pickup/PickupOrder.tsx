@@ -79,7 +79,7 @@ const PickupOrder = ({ draft, checkout }: { draft: PickupDraftState; checkout: P
           </Button>
         ) : (
           <Button type="submit" size="xl" className="w-full" disabled={pending || check.blocking}>
-            {pending ? "Opening the payment page…" : `Pay ${formatCents(totalCents)}`}
+            {pending ? "Opening your payment…" : `Pay ${formatCents(totalCents)}`}
           </Button>
         )}
         <p className="mt-2 text-center text-xs text-ink-soft">
